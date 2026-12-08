@@ -1,0 +1,1699 @@
+'use strict';
+/* =====================================================================
+   PIÑATA BRAWL · main.js — Flujo del juego (GDD §11, §15, §19):
+   logo → título → menú → selección → control → escenario → VS → combate →
+   resultados (revancha / cambiar / repetición) · arcade · entrenamiento ·
+   tutorial · opciones · créditos.
+   ===================================================================== */
+let scene = 'loading', lockT = 0;
+function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); scene = id; lockT = 6; $('#root').classList.toggle('menuback', ['panel', 'select', 'ctrl', 'arts', 'stages'].includes(id)); }
+const PLAYABLE = Object.keys(CHARS).filter(k => CHARS[k].playable);
+const SRCX = k => { if (SRC[k]) return SRC[k]; const c = IMG[k]; if (!c || !c.toDataURL) return ''; try { return c._url || (c._url = c.toDataURL()); } catch (e) { return SRC.s_icon; } };
+
+/* Configuración de la partida en curso */
+const G = { recSlots: [null, null, null, null, null], playOn: [false, false, false, false, false],
+  mode: 'versus', vsHuman: true,
+  p1: { id: 'llama', ctrl: 'AUTO' }, p2: { id: 'yogetta', ctrl: 'AUTO', cpu: false, level: 2 },
+  stage: 'carnival', tset: { dummy: 'stand', block: 'none', refill: true, meter: 'inf', boxes: false, reset: 'center' },
+  arc: null,
+};
+const MODE_NAME = { arcade: 'ARCADE', versus: 'VERSUS', cpu: 'VERSUS CPU', training: 'ENTRENAMIENTO', fiesta: 'PRÁCTICA FIESTALITY', tutorial: 'TUTORIAL', cpucpu: 'CPU VS CPU', online: 'ONLINE' };
+
+/* =====================================================================
+   LISTAS DE MENÚ (sirven para menú, opciones, pausa y resultados)
+   item: { label, value()?, act()?, adj(d)?, desc?, dis? }
+   ===================================================================== */
+function mkList(box, descEl, items, back, small) {
+  const L = { box, descEl, items, back, small, idx: 0 };
+  while (L.items[L.idx] && L.items[L.idx].dis) L.idx++;
+  listRender(L); return L;
+}
+function listRender(L) {
+  if (L._r) { const p0 = L.box.querySelector('.it'); if (p0) L.sty = p0.style.cssText; } L._r = true;   // conserva el tamaño de letra al navegar
+  L.box.innerHTML = '';
+  L.items.forEach((it, i) => {
+    const d = document.createElement('div');
+    if (L.sty) d.style.cssText = L.sty;
+    d.className = 'it' + (L.small ? ' small' : '') + (i === L.idx ? ' sel' : '') + (i === L.shown && i !== L.idx ? ' was' : '') + (it.dis ? ' dis' : '') + (it.head ? ' head' : '');
+    const v = it.value ? it.value() : null;
+    d.innerHTML = `<span class="lb">${it.label}</span>` + (v != null ? `<span class="v">${it.adj ? '<b class="ar" data-d="-1">◀</b><span class="vv">' + v + '</span><b class="ar" data-d="1">▶</b>' : v}</span>` : '');
+    d.querySelectorAll('.ar').forEach(a => a.addEventListener('pointerdown', e => {   // tap / click en las flechas: cambia el valor hacia ese lado
+      e.preventDefault(); e.stopPropagation(); ac(); if (it.dis || !it.adj) return; L.idx = i; it.adj(+a.dataset.d); SFX.move(); saveSettings(); if (L === curList()) listRender(L);
+    }));
+    d.addEventListener('pointerenter', () => { if (MOUSE_ON && !it.dis && L.idx !== i) { L.idx = i; SFX.move(); listRender(L); } });
+    d.addEventListener('pointerdown', e => { e.preventDefault(); ac(); if (it.dis) return; L.idx = i; listActivate(L, 1); });
+    L.box.appendChild(d);
+  });
+  L.shown = L.idx;
+  if (L.descEl) { const it = L.items[L.idx]; L.descEl.textContent = (it && it.desc) || ''; }
+}
+function listActivate(L, d) {
+  const it = L.items[L.idx]; if (!it || it.dis) return;
+  if (it.act) { SFX.confirm(); it.act(); } else if (it.adj) { it.adj(d); SFX.move(); saveSettings(); }
+  if (L === curList()) listRender(L);
+}
+function listUpdate(L, I) {
+  const n = L.items.length; if (!n) { if (I.back && L.back) { SFX.back(); L.back(); } return; }
+  const mv = dir => { let k = L.idx; for (let t = 0; t < n; t++) { k = (k + dir + n) % n; if (!L.items[k].dis) break; } if (k !== L.idx) { L.idx = k; SFX.move(); listRender(L); } };
+  if (I.up) mv(-1); else if (I.down) mv(1);
+  else if (I.left || I.right) { const it = L.items[L.idx]; if (it && it.adj) { it.adj(I.left ? -1 : 1); SFX.move(); saveSettings(); listRender(L); } }
+  else if (I.ok) listActivate(L, 1);
+  else if (I.back && L.back) { SFX.back(); L.back(); }
+}
+let PANEL = null, credY = 0;
+function curList() { if (scene === 'panel') return PANEL; if (scene === 'fight' && FT) return FT.list; return null; }
+function openPanel(title, items, back, opt = {}) {
+  show('panel'); { for (const id of ['#netfaces', '#netinfo']) { const el = $(id); if (el) el.remove(); } $('#panel').classList.remove('netroom'); } $('#panel h1').textContent = title; $('#panel').classList.toggle('logo', !!opt.logo); $('#panel').classList.toggle('opts', !!opt.opts); $('#panel').classList.toggle('home', !!opt.home);
+  const sc = $('#panel .scroll'); sc.classList.toggle('on', !!opt.scroll);
+  if (opt.scroll) { const inn = sc.querySelector('.in'); inn.innerHTML = opt.scroll; inn.style.top = '0px'; credY = 0; }
+  PANEL = mkList($('#panel .items'), $('#panel .desc'), items, back, opt.small);
+  $('#panel .items').style.top = opt.top || '150px';
+}
+const onoff = v => v ? 'SÍ' : 'NO';
+
+/* ---------- Menú principal ---------- */
+function buildLogoConfetti() {
+  const box = $('#logoBox .cf'); if (box.childElementCount) return;
+  const cols = ['#ffd21a', '#ff3fc0', '#29c6f6'];
+  for (let i = 0; i < 26; i++) {
+    const e = document.createElement('i'), rib = Math.random() < .4;
+    e.style.left = (Math.random() * 100) + '%'; e.style.background = cols[i % 3];
+    e.style.width = (rib ? 6 : 8 + Math.random() * 6) + 'px'; e.style.height = (rib ? 16 + Math.random() * 8 : 8 + Math.random() * 6) + 'px'; if (rib) e.style.borderRadius = '6px';
+    e.style.animationDuration = (2.2 + Math.random() * 2) + 's'; e.style.animationDelay = (-Math.random() * 4) + 's'; box.appendChild(e);
+  }
+}
+function mainMenu(idx = 0) {
+  G.trials = false;
+  buildLogoConfetti();
+  if (curTrack !== 'title') setTrack('title').catch(() => {});
+  openPanel('PIÑATA BRAWL', [
+    { label: 'ARCADE', desc: 'Elige una piñata y vence a cinco rivales para ganar el Golden Candy.', act: () => { G.mode = 'arcade'; enterSelect(); } },
+    { label: 'VERSUS', desc: 'Combate local: contra otro jugador o contra la CPU.', act: versusMenu },
+    { label: 'ONLINE', desc: 'Juega contra otra persona por internet, conectando las dos PCs directamente.', act: () => netMenu() },
+    { label: 'ENTRENAMIENTO', desc: 'Entrenamiento libre, trials de cada personaje y práctica de Fiestality.', act: trainingMenu },
+    { label: 'TUTORIAL', desc: 'Aprende paso a paso: moverte, bloquear, agarrar, especiales, combos y súper.', act: () => { G.mode = 'tutorial'; enterSelect(); } },
+    { label: 'MINIJUEGOS', desc: 'Juegos extra de Piñata Brawl. El primero: PIÑATA STREETS, un beat \'em up de 8 bits.', act: () => minigamesMenu() },
+    { label: 'OPCIONES', desc: 'Volumen, anunciador, vibración, accesibilidad, control por defecto y teclas.', act: () => optionsMenu() },
+    { label: 'CRÉDITOS', desc: '', act: credits },
+    { label: 'SALIR AL ESCRITORIO', desc: 'Cierra el juego y vuelve al escritorio.', act: quitToDesktop },
+  ], () => { show('title'); setTrack('crowd').catch(() => {}); }, { logo: true, home: true, top: '244px' });
+  PANEL.idx = idx; listRender(PANEL);
+}
+function minigamesMenu(idx = 0) {
+  if (curTrack !== 'title') setTrack('title').catch(() => {});
+  openPanel('MINIJUEGOS', [
+    { label: '1 · PIÑATA STREETS', desc: 'Beat \'em up de 8 bits: recorre la Calle Dulce a golpes y recupera el Golden Candy que robó la Banda Gomita.', act: () => buEnter() },
+    { label: 'VOLVER', act: () => mainMenu(5) },
+  ], () => mainMenu(5), { logo: true, top: '270px' });
+  PANEL.idx = idx; listRender(PANEL);
+}
+function trainingMenu() {
+  openPanel('ENTRENAMIENTO', [
+    { label: 'ENTRENAMIENTO LIBRE', desc: 'Muñeco configurable, grabación de acciones, cambio de escenario, cajas de colisión, historial de entradas y frame data.', act: () => { G.mode = 'training'; G.trials = false; enterSelect(); } },
+    { label: 'TRIALS', desc: 'Retos de cada personaje: de los golpes básicos y especiales hasta combos completos.', act: () => { G.mode = 'training'; G.trials = true; enterSelect(); } },
+    { label: 'PRÁCTICA FIESTALITY', desc: 'El rival empieza aturdido en DALE DALE DALE: practica el comando de remate propio de cada personaje (aparece abajo, ficha por ficha) una y otra vez.', act: () => { G.mode = 'fiesta'; G.trials = false; enterSelect(); } },
+    { label: 'VOLVER', act: () => mainMenu(3) },
+  ], () => mainMenu(3), { logo: true, top: '270px' });
+}
+/* ---------- Trials: retos por personaje (básicos → especiales → combos) ---------- */
+const BTN_TXT = { L: 'LP', M: 'MP', H: 'HP', LK: 'LK', MK: 'MK', HK: 'HK' };
+function moveTxt(id, M) {
+  if (/^[scj](L|M|H|LK|MK|HK)$/.test(id)) return (id[0] === 'c' ? '↓' : id[0] === 'j' ? '↗' : '') + BTN_TXT[id.slice(1)];
+  return (M[id] && M[id].name) || id;
+}
+function buildTrials(id) {
+  const M = buildMoves(CHARS[id], 0), T = [], add = (name, steps, combo) => T.push({ name, steps, combo });
+  add('Golpe de pie: ' + M.sL.name, ['sL'], false);
+  add('Patada media: ' + M.sMK.name, ['sMK'], false);
+  add('Barrida: ' + M.cHK.name, ['cHK'], false);
+  add('Golpe aéreo: ' + M.jH.name + ' (salta hacia el muñeco)', ['jH'], false);
+  for (const k of ['s1', 's2', 's3', 's0', 's4']) if (M[k]) add('Especial: ' + M[k].name, [k], false);
+  add('Súper: ' + M.su.name, ['su'], false);
+  const TG = TARGETS[id] || [];
+  if (TG.length) { const seq = [TG[0].from]; let last = TG[0].from; for (const t of TG) if (t.from === last) { seq.push(t.sp || t.id); last = t.id; } add('Combo especial: ' + ((TG.find(t => t.combo) || {}).combo || TG[TG.length - 1].name), seq, true); }
+  add('Combo básico', ['cL', 'cL', 'cM'], true);
+  const sp = ['s1', 's2', 's3'].find(k => M[k] && !['cmdgrab', 'counter', 'reload', 'jumpslam', 'stance'].includes(M[k].type)) || 's1';
+  add('Combo con especial', ['cM', 'sH', sp], true);
+  const su = ['su', 'su2', 'su3'].find(k => M[k] && !['cmdgrab', 'install', 'clone', 'lotus'].includes(M[k].type)) || 'su';
+  add('Combo con súper', ['cL', 'cM', su], true);
+  add('Combo maestro', ['jH', 'cM', 'sH', sp], true);
+  return T;
+}
+function trialFrame(s) {
+  const R = FT.trial; if (!R) return; const f = s.p1, cur = R.list[R.i]; if (!cur) return;
+  if (R.done > 0) { if (--R.done === 0) { R.i = (R.i + 1) % R.list.length; R.k = 0; R.last = ''; s.resetPositions('center'); SFX.ok(); } return; }
+  // nuevo movimiento iniciado
+  let started = null;
+  if (f.state === 'attack' && f.move) { const tag = f.moveId + ':' + (f.t - f.mf); if (tag !== R.tag) { R.tag = tag; started = f.moveId; if (f.move.special || f.move.isSuper) R.lastSp = tag; } }
+  else if (f.state === 'throwing' && f.moveId) { const tag = 'g' + f.moveId + ':' + (f.t - (f.grabT || 0)); if (!R.gtag || R.gtag.split(':')[0] !== tag.split(':')[0] || f.grabT === 1) { if (f.grabT === 1) { R.gtag = tag; started = f.moveId; } } }
+  const single = !cur.combo, need = cur.steps[R.k];
+  if (single && started && /^s\d|^su/.test(need) && started === need) return trialOk(R);
+  for (const e of s.events) {
+    if (e.type !== 'hit' || e.a !== 1) continue;
+    const inst = e.proj ? (R.lastSp || '') : (f.state === 'attack' || f.state === 'throwing' ? (f.moveId + ':' + (f.t - f.mf)) : R.tag || '');
+    const mid = inst.split(':')[0];
+    if (inst === R.last) continue; R.last = inst;
+    if (single) { if (mid === need) return trialOk(R); continue; }
+    if (mid === need && (R.k === 0 || e.combo > 1)) { R.k++; if (R.k >= cur.steps.length) return trialOk(R); }
+    else R.k = mid === cur.steps[0] ? 1 : 0;
+  }
+  if (cur.combo && R.k > 0 && s.p2.state !== 'hit' && s.p2.state !== 'air_hit' && s.p2.state !== 'thrown' && !s.hitstop && f.state !== 'attack') { if (++R.drop > 50) { R.k = 0; R.drop = 0; } } else R.drop = 0;
+}
+function drawTrial(R, s) {
+  const cur = R.list[R.i]; if (!cur) return; const M = s.p1.moves, n = Object.keys(R.cleared).length;
+  ctx.save(); ctx.fillStyle = 'rgba(20,4,40,.78)'; ctx.strokeStyle = '#ff3fc0'; ctx.lineWidth = 3;
+  const x = 640, y = 176, w = 820, h = 92; ctx.beginPath(); ctx.roundRect(x - w / 2, y, w, h, 14); ctx.fill(); ctx.stroke(); ctx.restore();
+  strokeText(`TRIAL ${R.i + 1} / ${R.list.length}  ·  ${cur.name}`, x, y + 24, 20, '#ffe14d', '#1a0630', 4, 'center', 'Bangers');
+  const parts = cur.steps.map(id => moveTxt(id, M)), gap = 30; ctx.font = "22px Bangers, 'DotGothic16'";
+  const ws = parts.map(p => { const b = p.match(/(LP|MP|HP|LK|MK|HK)$/); return b ? (p.length > 2 ? 28 : 0) + 32 : ctx.measureText(p).width; }), tot = ws.reduce((a, b) => a + b, 0) + gap * (parts.length - 1); let px = x - tot / 2;
+  parts.forEach((p, i) => {
+    const ok = i < R.k || R.done > 0, col = ok ? '#8be22a' : i === R.k ? '#fff' : '#b9a6d8', bt = p.match(/(LP|MP|HP|LK|MK|HK)$/);
+    if (bt) {   // golpe normal: flecha + ícono neón del botón
+      const pre = p.slice(0, -2), pw = pre ? 28 : 0, dd = pre === '↓' ? 2 : pre === '↗' ? 9 : 0, di = dd && dirImg(dd);
+      if (di) ctx.drawImage(di, px, y + 47, 26, 26); else if (pre) strokeText(pre, px + 12, y + 60, 22, col, '#1a0630', 4, 'center', 'Bangers');
+      ctx.globalAlpha = ok || i === R.k ? 1 : .6; drawBtnIcon(bt[1], px + pw + 15, y + 59, 32); ctx.globalAlpha = 1;
+      if (ok) strokeText('✓', px + pw + 30, y + 48, 16, '#8be22a', '#1a0630', 3, 'center', 'Bangers');
+    } else strokeText(p, px + ws[i] / 2, y + 60, 22, col, '#1a0630', 4, 'center', 'Bangers');
+    px += ws[i];
+    if (i < parts.length - 1) { strokeText('›', px + gap / 2, y + 60, 22, '#ff8ad8', '#1a0630', 4, 'center', 'Bangers'); px += gap; }
+  });
+  const id = cur.steps[0];
+  if (!cur.combo && COMMANDS[id]) strokeText((s.p1.ctrl === 'AUTO' ? COMMANDS[id].auto : COMMANDS[id].normal) || '', x, y + 84, 15, '#d9c6ff', '#1a0630', 3, 'center', 'Bangers');
+  else strokeText(`Completados ${n} / ${R.list.length} · ESC: siguiente / anterior`, x, y + 84, 14, '#d9c6ff', '#1a0630', 3, 'center', 'Bangers');
+  if (R.done > 0) { ctx.globalAlpha = Math.min(1, R.done / 20); strokeText('¡LOGRADO!', x, 360, 64, '#8be22a', '#1a0630', 10); ctx.globalAlpha = 1; }
+}
+function trialOk(R) { R.k = R.list[R.i].steps.length; R.done = 100; R.cleared[R.i] = true; SFX.ok(); try { announce && announce('PERFECT'); } catch (e) {} }
+/* Grabación del muñeco: los ← → se guardan relativos a hacia dónde mira (adelante / atrás) */
+const relDir = (v, facing) => facing === -1 ? (v & ~12) | ((v & 4) << 1) | ((v & 8) >> 1) : v;
+function versusMenu() {
+  openPanel('VERSUS', [
+    { label: 'J1 VS J2', desc: 'Dos jugadores en el mismo equipo (teclado compartido o dos mandos).', act: () => { G.mode = 'versus'; G.vsHuman = true; enterSelect(); } },
+    { label: 'J1 VS CPU', desc: 'Juega contra la computadora. Eliges su dificultad al escoger al rival.', act: () => { G.mode = 'cpu'; G.vsHuman = false; enterSelect(); } },
+    { label: 'CPU VS CPU', desc: 'Elige dos luchadores y un escenario, y mira pelear a la computadora contra sí misma.', act: () => { G.mode = 'cpucpu'; G.vsHuman = false; enterSelect(); } },
+    { label: 'VOLVER', act: () => mainMenu(1) },
+  ], () => mainMenu(1), { logo: true, top: '270px' });
+}
+
+/* ---------- Perfil de calidad gráfica (solo dibujo: no toca la simulación) ---------- */
+const QUALITY_ORDER = ['auto', 'high', 'mid', 'low'];
+const QUALITY_NAME = { auto: 'AUTO', high: 'ALTA', mid: 'MEDIA', low: 'BAJA', custom: 'PERSONALIZADA' };
+const QUALITY_SET = { high: { shadows: 'full', fxq: 'high', drawFps: 60 }, mid: { shadows: 'simple', fxq: 'low', drawFps: 60 }, low: { shadows: 'off', fxq: 'low', drawFps: 30 } };
+const AUTOQ = { slow: 0, n: 0, t0: 0 };
+function applyQuality(q) {
+  SET.quality = q; AUTOQ.slow = 0;
+  Object.assign(SET, QUALITY_SET[q === 'auto' ? 'high' : q] || {});
+}
+function autoQualityTick(now) {   // AUTO: si la pelea va por debajo de ~50 FPS unos segundos, baja un escalón
+  if (SET.quality !== 'auto') return;
+  if (!AUTOQ.t0) AUTOQ.t0 = now; AUTOQ.n++;
+  if (now - AUTOQ.t0 < 1000) return;
+  const fps = AUTOQ.n * 1000 / (now - AUTOQ.t0); AUTOQ.n = 0; AUTOQ.t0 = now;
+  const target = SET.drawFps === 30 ? 27 : 50;
+  AUTOQ.slow = fps < target ? AUTOQ.slow + 1 : 0;
+  const cur = SET.drawFps === 30 ? 'low' : SET.shadows !== 'full' || SET.fxq === 'low' ? 'mid' : 'high';   // escalón actual (puede venir guardado)
+  if (AUTOQ.slow >= 3 && cur !== 'low') { AUTOQ.slow = 0; Object.assign(SET, QUALITY_SET[cur === 'high' ? 'mid' : 'low']); saveSettings(); }
+}
+/* ---------- Opciones (se guardan en este navegador) ---------- */
+/* VIDEO: gráficos, sombras, anti-aliasing, V-Sync, efectos, FPS y accesibilidad visual */
+function videoMenu(idx = 0, back) {
+  const SHD = { full: 'COMPLETAS', simple: 'SIMPLES', off: 'NO' }, SHL = ['full', 'simple', 'off'];
+  openPanel('VIDEO', [
+    { label: 'CALIDAD', value: () => QUALITY_NAME[SET.quality] || 'PERSONALIZADA', adj: d => { const i = QUALITY_ORDER.indexOf(SET.quality); applyQuality(QUALITY_ORDER[(Math.max(0, i) + d + QUALITY_ORDER.length) % QUALITY_ORDER.length]); listRender(PANEL); }, desc: 'AUTO: empieza en alta y baja sola si el equipo no llega a 60 FPS (ideal en teléfono) · ALTA · MEDIA · BAJA: para teléfonos lentos.' },
+    { label: 'FPS DE DIBUJO', value: () => SET.drawFps === 30 ? '30' : '60', adj: () => { SET.drawFps = SET.drawFps === 30 ? 60 : 30; SET.quality = 'custom'; }, desc: 'Cuántas veces por segundo se dibuja la pelea. 30 ahorra batería y ayuda a teléfonos lentos; el juego sigue corriendo a 60.' },
+    { label: 'GRÁFICOS', value: () => nameOf(GFX_MODES, SET.gfx), adj: d => { SET.gfx = cyc(GFX_MODES, SET.gfx, d); rebuildGfx(); }, desc: '32 BITS HD: estilo de píxel con más resolución · 32 BITS RETRO: píxel grueso clásico · ALTA DEFINICIÓN: dibujo original sin pixelar.' },
+    { label: 'SOMBRAS', value: () => SHD[SET.shadows || 'full'], adj: d => { SET.shadows = SHL[(SHL.indexOf(SET.shadows || 'full') + d + 3) % 3]; SET.quality = 'custom'; }, desc: 'COMPLETAS: sombra con la forma del personaje · SIMPLES: mancha bajo los pies (más rápido) · NO: sin sombras.' },
+    { label: 'ANTI-ALIASING', value: () => onoff(SET.aa), adj: () => { SET.aa = !SET.aa; }, desc: 'Suaviza los bordes de los sprites al escalarlos. Apagado: píxel nítido.' },
+    { label: 'V-SYNC', value: () => onoff(SET.vsync !== false), adj: () => { SET.vsync = SET.vsync === false; }, desc: 'Sincroniza el dibujo con el monitor: movimiento parejo, sin tirones. Apagado: un poco menos de retraso, pero puede verse menos fluido.' },
+    { label: 'EFECTOS VISUALES', value: () => SET.fxq === 'low' ? 'BAJOS' : 'ALTOS', adj: () => { SET.fxq = SET.fxq === 'low' ? 'high' : 'low'; SET.quality = 'custom'; }, desc: 'BAJOS: menos partículas y capas del aura. Para equipos lentos.' },
+    { label: 'MOSTRAR FPS', value: () => onoff(SET.showFps), adj: () => { SET.showFps = !SET.showFps; }, desc: 'Contador de cuadros por segundo en la esquina.' },
+    { label: 'REDUCIR DESTELLOS', value: () => onoff(SET.reduceFlash), adj: () => { SET.reduceFlash = !SET.reduceFlash; }, desc: 'Suaviza los destellos blancos y acorta la pausa del súper.' },
+    { label: 'REDUCIR MOVIMIENTO', value: () => onoff(SET.reduceMotion), adj: () => { SET.reduceMotion = !SET.reduceMotion; }, desc: 'Quita la sacudida de pantalla.' },
+    { label: 'VOLVER', act: () => { saveSettings(); back(); } },
+  ], () => { saveSettings(); back(); }, { small: true, top: '96px' });
+  PANEL.idx = idx; listRender(PANEL);
+}
+function optionsMenu(idx = 1, from) {   // por secciones: SONIDO · JUEGO · CONTROLES (los encabezados no se seleccionan)
+  const back = from || (() => mainMenu(6));
+  openPanel('OPCIONES', [
+    { label: 'SONIDO', head: true, dis: true },
+    { label: 'MÚSICA', value: () => Math.round(SET.musicVol * 100) + '%', adj: d => setMusicVol(clamp(Math.round((SET.musicVol + d * .1) * 10) / 10, 0, 1)) },
+    { label: 'MÚSICA BAJO VOCES', value: () => { const v = SET.voiceDuck == null ? .4 : SET.voiceDuck; return v >= 1 ? 'NO BAJA' : Math.round(v * 100) + '%'; }, adj: d => { const L = [1, .7, .55, .4, .25, .1], v = SET.voiceDuck == null ? .4 : SET.voiceDuck; let i = L.findIndex(x => Math.abs(x - v) < .01); if (i < 0) i = 3; SET.voiceDuck = L[clamp(i + d, 0, L.length - 1)]; saveSettings(); }, desc: 'Cuánto baja la música mientras suenan golpes, voces y frases de los personajes. NO BAJA: la música no cambia.' },
+    { label: 'EFECTOS', value: () => Math.round(SET.sfxVol * 100) + '%', adj: d => { setSfxVol(clamp(Math.round((SET.sfxVol + d * .1) * 10) / 10, 0, 1)); SFX.hitM(); } },
+    { label: 'ANUNCIADOR', value: () => onoff(SET.announcer), adj: () => { SET.announcer = !SET.announcer; announce('Piñata Brawl!'); } },
+    { label: 'JUEGO', head: true, dis: true },
+    { label: 'VIDEO', value: () => '', desc: 'Gráficos, sombras, anti-aliasing, V-Sync, efectos visuales y contador de FPS.', act: () => videoMenu(0, () => optionsMenu(6, from)) },
+    { label: 'DIFICULTAD CPU', value: () => cpuLvName(SET.cpuLevel), adj: d => { SET.cpuLevel = clamp(SET.cpuLevel + d, 1, CPU_MAX); }, desc: 'Nivel de la computadora: 1 (fácil) a 8 (PRO, juega como un profesional).' },
+    { label: 'HISTORIAL DE ENTRADAS', value: () => onoff(SET.showInputs), adj: () => { SET.showInputs = !SET.showInputs; }, desc: 'Se muestra en Entrenamiento.' },
+    { label: 'VIBRACIÓN', value: () => onoff(SET.vibration), adj: () => { SET.vibration = !SET.vibration; rumble(0, .8, .8, 200); } },
+    { label: 'IDIOMA / LANGUAGE', value: () => LANGS.find(l => l.id === LANG).name, adj: d => { const i = LANGS.findIndex(l => l.id === LANG); setLang(LANGS[(i + d + LANGS.length) % LANGS.length].id); STAGE_CACHE.bash = null; delete STAGE_CACHE.bash; } },
+    { label: 'CONTROLES', head: true, dis: true },
+    { label: 'CONTROL J1', value: () => SET.ctrl.p1, adj: () => { SET.ctrl.p1 = SET.ctrl.p1 === 'AUTO' ? 'NORMAL' : 'AUTO'; }, desc: 'Modo que aparece marcado al elegir control.' },
+    { label: 'CONTROL J2', value: () => SET.ctrl.p2, adj: () => { SET.ctrl.p2 = SET.ctrl.p2 === 'AUTO' ? 'NORMAL' : 'AUTO'; } },
+    { label: 'TECLAS J1', value: () => '', act: () => remapMenu('p1', 0, () => optionsMenu(14, from)) },
+    { label: 'TECLAS J2', value: () => '', act: () => remapMenu('p2', 0, () => optionsMenu(15, from)) },
+    { label: 'PRUEBA DE MANDO', desc: 'Comprueba si el navegador ve tu mando PS5 y qué botones pulsas.', act: () => padTest(() => optionsMenu(16, from)) },
+    { label: 'RESTABLECER', desc: 'Vuelve a los valores de fábrica.', act: () => { SET = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); saveSettings(); setMusicVol(SET.musicVol); setSfxVol(SET.sfxVol); optionsMenu(17, from); } },
+    { label: 'VOLVER', act: () => { saveSettings(); back(); } },
+  ], () => { saveSettings(); back(); }, { small: true, opts: true, top: '112px' });
+  while (idx < PANEL.items.length - 1 && PANEL.items[idx].dis) idx++;
+  PANEL.idx = idx; listRender(PANEL);
+}
+const ACT_NAME = { up: 'ARRIBA', down: 'ABAJO', left: 'IZQUIERDA', right: 'DERECHA', L: 'PUÑO LIGERO (LP)', M: 'PUÑO MEDIO (MP)', H: 'PUÑO FUERTE (HP)', LK: 'PATADA LIGERA (LK)', MK: 'PATADA MEDIA (MK)', HK: 'PATADA FUERTE (HK)', SP: 'ESPECIAL AUTO (SP)', SU: 'SÚPER AUTO (SU)' , SB: 'SUGAR BLOCK' };
+function remapMenu(p, idx, back) {
+  const items = Object.keys(ACT_NAME).map(a => ({
+    label: ACT_NAME[a], value: () => (SET.keys[p][a] || []).map(keyLabel).join(' / '),
+    act: () => {
+      $('#remap').classList.add('on');
+      remapCapture = code => {
+        $('#remap').classList.remove('on');
+        if (code !== 'Escape') { SET.keys[p][a] = [code]; saveSettings(); SFX.ok(); }
+        const i = PANEL.idx; remapMenu(p, i, back);
+      };
+    },
+  }));
+  items.push({ label: 'VALORES DE FÁBRICA', act: () => { SET.keys[p] = JSON.parse(JSON.stringify(DEFAULT_KEYS[p])); saveSettings(); remapMenu(p, 12, back); } });
+  items.push({ label: 'VOLVER', act: back });
+  openPanel('TECLAS ' + (p === 'p1' ? 'J1' : 'J2'), items, back, { small: true, top: '140px' });
+  PANEL.idx = idx; listRender(PANEL); $$('#panel .it').forEach(e => { e.style.fontSize = '21px'; e.style.padding = '2px 0 1px 6px'; });
+  $('#panel .desc').textContent = 'Elige una acción y pulsa la nueva tecla (ESC cancela). Los mandos usan su distribución fija.';
+}
+/* Parpadeo en los retratos grandes de la selección: versión con el ojo cerrado que se muestra un instante */
+const BIG_EYES = {   // ojo en pixeles de la imagen: centro x, y, radios, giro, color del párpado
+  llama: [[300, 214, 58, 36, 0, '#f2a516']],
+  yogetta: [[264, 218, 42, 26, -0.25, '#e8bcdc']],
+  kara: [[178, 210, 40, 26, 0.12, '#2f50d8'], [272, 198, 40, 26, -0.1, '#2f50d8']],
+  gator: [[247, 117, 34, 20, -0.15, '#76bd2a']],
+  kat: [[199, 243, 50, 15, 0.42, '#fbf3ee'], [336, 207, 54, 15, -0.56, '#fbf3ee']],
+};
+const LIDURL = {};
+function lidURL(id) {
+  if (id in LIDURL) return LIDURL[id];
+  const img = IMG[CHARS[id].big], E = BIG_EYES[id]; if (!img || !img.width || !E) return (LIDURL[id] = null);
+  const c = mkCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0);
+  for (const [cx, cy, rx, ry, rot, col] of E) {
+    x.save(); x.translate(cx, cy); x.rotate(rot);
+    const g = x.createLinearGradient(0, -ry, 0, ry); g.addColorStop(0, col); g.addColorStop(1, shade(col, .78));
+    x.fillStyle = g; x.beginPath(); x.ellipse(0, 0, rx + 4, ry + 4, 0, 0, 7); x.fill();
+    x.strokeStyle = '#1e0626'; x.lineWidth = Math.max(4, ry * .22); x.lineCap = 'round';
+    x.beginPath(); x.moveTo(-rx, ry * .1); x.quadraticCurveTo(0, ry * .75, rx, ry * .1); x.stroke();
+    x.restore();
+  }
+  try { return (LIDURL[id] = c.toDataURL('image/jpeg', .9)); } catch (e) { return (LIDURL[id] = null); }
+}
+function shade(hex, k) { const n = parseInt(hex.slice(1), 16); return `rgb(${(n >> 16 & 255) * k | 0},${(n >> 8 & 255) * k | 0},${(n & 255) * k | 0})`; }
+const BLINK = { p1: { t: 0, next: 40 }, p2: { t: 0, next: 90 } };
+/* Parpadeo de los modelos de cuerpo (abajo) en la selección; los retratos grandes ya no parpadean */
+const BODY_EYES = {   // ojo en px de la imagen de cuerpo original: x, y, rx, ry, giro, color del párpado
+  llama: [[238, 103, 19, 14, 0, '#f2a516']],
+  yogetta: [[150, 80, 17, 9, -0.3, '#e8bcdc']],
+  gator: [[357, 40, 13, 8, -0.15, '#76bd2a']],
+  kat: [[191, 116, 21, 7, -0.4, '#f3e3d6'], [159, 126, 9, 5, -0.2, '#f3e3d6']],
+};
+const BODYLID = {};
+function rebuildGfx() {
+  buildSprites(); for (const k in PIXURL) delete PIXURL[k]; for (const k in IDLEURL) delete IDLEURL[k]; for (const k in BODYLID) delete BODYLID[k]; SPRL = {}; LIGHT_ID = null;
+}
+function bodyBlinkURL(id) {
+  if (id in BODYLID) return BODYLID[id];
+  const S = SPR[id]; if (!S) return (BODYLID[id] = null);
+  try {
+    if (S.blink) return (BODYLID[id] = rimLight(S.blink[1], CHARS[id].bodyFace || 1).toDataURL());
+    const E = BODY_EYES[id]; if (!E) return (BODYLID[id] = null);
+    const c = mkCanvas(S.norm.width, S.norm.height), x = c.getContext('2d'), k = S.norm.height / S.h; x.drawImage(S.norm, 0, 0);
+    for (const [cx, cy, rx, ry, rot, col] of E) {
+      x.save(); x.translate(cx * k, cy * k); x.rotate(rot); x.fillStyle = col; x.beginPath(); x.ellipse(0, 0, rx * k + 1, ry * k + 1, 0, 0, 7); x.fill();
+      x.strokeStyle = '#1e0626'; x.lineWidth = Math.max(1.5, ry * k * .35); x.beginPath(); x.moveTo(-rx * k, ry * k * .15); x.quadraticCurveTo(0, ry * k * .8, rx * k, ry * k * .15); x.stroke(); x.restore();
+    }
+    return (BODYLID[id] = rimLight(c, CHARS[id].bodyFace || 1).toDataURL());
+  } catch (e) { return (BODYLID[id] = null); }
+}
+function selBlinkStep() {
+  for (const p of ['p1', 'p2']) {
+    const B = BLINK[p], body = $('.side.' + p + ' .body'), id = GRID[S[p].cur], idl = id && idleSelURL(id, p === 'p1' ? 1 : -1);
+    if (idl) { B.t = 0; continue; }   // con idle propio no hay parpadeo del modelo viejo
+    if (B.t > 0) { if (--B.t === 0 && id) body.src = pixURL(id); }
+    else if (--B.next <= 0) { const u = id && bodyBlinkURL(id); if (u) body.src = u; B.t = 7; B.next = 130 + (Math.random() * 180 | 0); if (Math.random() < .25) B.next = 14; }
+  }
+}
+let PADTEST = false;
+function padTest(back) {
+  openPanel('PRUEBA DE MANDO', [{ label: 'VOLVER', act: () => { PADTEST = false; back(); } }], () => { PADTEST = false; back(); }, { scroll: '<div id="padInfo"></div>', top: '560px' });
+  PADTEST = true;
+}
+function padTestUpdate() {
+  const el = $('#padInfo'); if (!el) return;
+  let gp = [], err = null; try { gp = [...(navigator.getGamepads() || [])].filter(Boolean); } catch (e) { err = e.name; }
+  const inFrame = (() => { try { return window.top !== window; } catch (e) { return true; } })();
+  let h = '';
+  if (err) h += '<h3>ESTADO</h3>El navegador <b>bloquea los mandos</b> en esta vista (' + err + ').<br>';
+  else if (!gp.length) h += '<h3>ESTADO</h3>No se detecta ningún mando.<br><b>Pulsa un botón del mando</b> (el navegador lo muestra solo después de pulsar uno).<br>';
+  gp.forEach((g, i) => { const b = g.buttons.map((x, k) => x.pressed ? k : null).filter(x => x !== null); h += `<h3>MANDO ${i + 1}</h3>${g.id.slice(0, 60)}<br>Mapeo: ${g.mapping || 'crudo'} · Botones pulsados: ${b.join(', ') || '—'}<br>Ejes: ${g.axes.slice(0, 4).map(v => v.toFixed(1)).join(' / ')}<br>`; });
+  if (inFrame) h += '<h3>CONSEJO</h3>El juego está dentro de un marco de la página. Si el mando no aparece al pulsar botones, el navegador no le da permiso aquí: abre el juego descargado (index.html) en Chrome.';
+  el.innerHTML = h;
+}
+function credits() {
+  const lines = `
+    <h3>PIÑATA BRAWL</h3>Un juego de PUELLOSAN
+    <h3>DIRECCIÓN Y DISEÑO</h3>PuelloSan
+    <h3>PERSONAJES</h3>Llamato · Yogetta · Gator-8 · Karameru · Minty · Laka Laka
+    <h3>ARTE</h3>Retratos, HUD, escenario del cañón y caramelos: PuelloSan
+    <h3>PROGRAMACIÓN</h3>PuelloSan con ayuda de Claude (Anthropic)
+    <h3>MÚSICA</h3>Pistas temporales solo para pruebas<br>(reemplazar antes de publicar)
+    <h3>DOCUMENTO DE DISEÑO</h3>GDD Piñata Brawl
+    <h3>GRACIAS POR JUGAR</h3>¡Dale, dale, dale!<br><br><br>`;
+  openPanel('CRÉDITOS', [], () => mainMenu(7), { scroll: lines });
+}
+
+/* =====================================================================
+   SELECCIÓN DE PERSONAJE (cuadrícula 3x3 en perspectiva)
+   ===================================================================== */
+const GCOLS = 3;
+const S = { p1: { cur: 3, done: false, step: 0, color: 0, ctrl: 'AUTO' }, p2: { cur: 4, done: false, human: false, step: 0, color: 0, ctrl: 'AUTO' } };
+/* Colores de cada luchador: 0 original · 1 alterno (en caché) · 2 y 3 se tiñen al dibujar */
+const PALETTES = [{ hue: 0, name: 'ORIGINAL' }, { hue: 160, name: 'COLOR 2' }, { hue: 95, name: 'COLOR 3' }, { hue: 255, name: 'COLOR 4' }];
+function setFighterColor(f, c) { f.alt = c === 1; f.hue = [0, 0, 95, 255][c] || 0; }
+const palFilter = c => c ? `hue-rotate(${PALETTES[c].hue}deg) saturate(1.15)` : '';
+function renderOpts(p) {   // panel de color y control de cada jugador en la selección
+  const o = $('.side.' + p + ' .opts'), st = S[p]; if (!o) return;
+  o.classList.toggle('on', st.step > 0 || st.done);
+  o.classList.toggle('s1', st.step === 1 && !st.done); o.classList.toggle('s2', st.step === 2 && !st.done); o.classList.toggle('fin', st.done);   // cada paso muestra solo lo suyo
+  const sw = PALETTES.map((q, i) => `<i data-c="${i}" class="${i === st.color ? 'on' : ''}" style="filter:${palFilter(i)}"></i>`).join('');
+  const btns = st.done ? '' : `<div class="btns"><u class="bk" data-a="back">${tr('ATRÁS')}</u><u data-a="ok">${tr('ACEPTAR')}</u></div>`;
+  o.onpointerdown = e => optsClick(p, e);
+  // pasar el ratón por un color lo muestra en el retrato y el cuerpo; al salir vuelve el color elegido
+  const preview = c => { for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = palFilter(c) || ''; };
+  o.onpointerover = e => { const sw = e.target.closest('[data-c]'); if (sw && !st.done && scene === 'select') preview(+sw.dataset.c); };
+  o.onpointerout = e => { const sw = e.target.closest('[data-c]'); if (sw && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('[data-c]'))) preview(st.color); };
+  if (p === 'p2' && cpuPick()) {   // rival CPU: elige el nivel; el control es siempre NORMAL
+    o.innerHTML = `<div class="row${st.step === 1 && !st.done ? ' act' : ''}" data-r="lvl"><span>NIVEL</span><b data-d="-1">◀</b><em class="t">${cpuLvName(SET.cpuLevel)}</em><b data-d="1">▶</b></div>` +
+      `<div class="row"><span>CONTROL</span><b></b><em class="t">NORMAL</em><b></b></div>` +
+      `<div class="tip">${st.done ? '¡LISTO!' : st.step === 1 ? '←/→ DIFICULTAD · ACEPTAR' : ''}</div>` + btns;
+    for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = palFilter(st.color) || '';
+    return;
+  }
+  o.innerHTML = `<div class="row${st.step === 1 && !st.done ? ' act' : ''}" data-r="color"><span>COLOR</span><b data-d="-1">◀</b><em>${sw}</em><b data-d="1">▶</b></div>` +
+    `<div class="row${st.step === 2 && !st.done ? ' act' : ''}" data-r="ctrl"><span>CONTROL</span><b data-d="-1">◀</b><em class="t">${st.ctrl}</em><b data-d="1">▶</b></div>` +
+    `<div class="tip">${st.done ? '¡LISTO!' : st.step === 1 ? '←/→ COLOR · ACEPTAR' : st.step === 2 ? (st.ctrl === 'AUTO' ? 'ESPECIALES CON UN BOTÓN' : 'COMANDOS CLÁSICOS') : ''}</div>` + btns;
+  for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = palFilter(st.color) || '';
+}
+/* clic o toque en el panel: flechas, muestras de color, control, ACEPTAR y ATRÁS (sin teclado) */
+function optsClick(p, e) {
+  e.preventDefault(); e.stopPropagation(); ac();
+  const st = S[p]; if (scene !== 'select' || st.done || !st.step || S.stagePick) return;
+  const t = e.target, act = t.closest('[data-a]');
+  if (act) { if (act.dataset.a === 'ok') confirmSel(p); else stepBack(p); return; }
+  const row = t.closest('[data-r]'); if (!row) return;
+  const r = row.dataset.r, arrow = t.closest('[data-d]'), d = arrow ? +arrow.dataset.d : 1;
+  if (r === 'lvl') { SET.cpuLevel = clamp(SET.cpuLevel + d, 1, CPU_MAX); if (st.step !== 1) st.step = 1; }
+  else if (r === 'color') {
+    const sw = t.closest('[data-c]');
+    st.color = sw ? +sw.dataset.c : (st.color + (d > 0 ? 1 : PALETTES.length - 1)) % PALETTES.length;
+    if (st.step !== 1) st.step = 1;
+    if (sw) { confirmSel(p); return; }   // tocar un color lo elige y pasa al control
+  } else if (r === 'ctrl') {
+    st.ctrl = st.ctrl === 'AUTO' ? 'NORMAL' : 'AUTO';
+  }
+  SFX.move(); renderOpts(p); refreshSel(p, false);
+}
+const soloPick = () => G.mode === 'arcade' || G.mode === 'tutorial';
+const cpuPick = () => !S.p2.human && !soloPick() && G.mode !== 'training' && G.mode !== 'fiesta';   // J1 elige un rival CPU
+function cellPos(i) { return { x: (i % GCOLS) * 198, y: ((i / GCOLS) | 0) * 136 }; }
+function buildGrid() {
+  const g = $('#grid'); g.innerHTML = '';
+  GRID.forEach((c, i) => {
+    const d = document.createElement('div'); d.className = 'cell' + (c ? ' char' : '') + (c && !CHARS[c].playable ? ' locked' : ''); const p = cellPos(i); d.style.left = p.x + 'px'; d.style.top = p.y + 'px';
+    if (c) {
+      const inn = document.createElement('div'); inn.className = 'in'; const im = document.createElement('img'); im.src = SRCX(CHARS[c].icon); inn.appendChild(im); d.appendChild(inn);
+      d.addEventListener('pointerenter', () => { if (!MOUSE_ON) return; const w = ctrlTarget(); if (w && S[w].cur !== i) { S[w].cur = i; SFX.move(); refreshSel(w, true); } });
+      d.addEventListener('pointerdown', e => {
+        e.preventDefault(); ac(); const w = ctrlTarget();
+        if (!w) {   // ya eligió personaje: el cursor NO se mueve; un clic sobre SU personaje acepta de una vez todo lo que falta (color, control…)
+          const q = !S.p1.done ? 'p1' : (!S.p2.human && !S.p2.done ? 'p2' : null);
+          if (q && S[q].step > 0 && S[q].cur === i && !S.stagePick) for (let n = 0; n < 4 && !S[q].done; n++) confirmSel(q);
+          return;
+        }
+        S[w].cur = i; refreshSel(w, true); confirmSel(w);
+      });
+    } else d.textContent = '?';
+    g.appendChild(d);
+  });
+  for (const p of ['p1', 'p2']) { const c = document.createElement('div'); c.className = 'cur ' + p; c.id = 'cur_' + p; c.innerHTML = '<b></b>'; g.appendChild(c); }
+  const cf = $('#confs'); cf.innerHTML = '';
+  for (let i = 0; i < 26; i++) { const e = document.createElement('div'); e.className = 'conf'; e.style.left = (Math.random() * 1280) + 'px'; e.style.background = PCOL[i % 5]; e.style.animationDuration = (6 + Math.random() * 8) + 's'; e.style.animationDelay = (-Math.random() * 14) + 's'; e.style.width = e.style.height = (8 + Math.random() * 12) + 'px'; cf.appendChild(e); }
+}
+function ctrlTarget() { if (!S.p1.done) return S.p1.step ? null : 'p1'; if (!S.p2.human && !S.p2.done) return S.p2.step ? null : 'p2'; return null; }   // con color/control en curso (step > 0) el cursor queda fijo: solo ATRÁS lo libera
+/* Mientras un jugador solo está explorando (aún no confirma personaje): si comparte personaje con el otro
+   ya posicionado/confirmado toma el color alterno; si no, vuelve automáticamente a su color original. */
+function autoSelColors() {
+  for (const q of ['p1', 'p2']) {
+    const st = S[q], o = S[q === 'p1' ? 'p2' : 'p1'];
+    if (st.done || st.step) continue;
+    const same = GRID[o.cur] === GRID[st.cur] && (o.done || o.step || q === 'p2');
+    const want = same ? (o.color === 0 ? 1 : 0) : 0;
+    if (st.color !== want) { st.color = want; renderOpts(q); }
+  }
+}
+const diffStars = d => { const n = { 'Baja': 2, 'Media': 3, 'Media-alta': 4, 'Alta': 5 }[d]; return n ? '★'.repeat(n) + '☆'.repeat(5 - n) : '???'; };
+/* Retratos de la selección: cabezas de un tamaño parecido y mirando siempre hacia el rival.
+   Altura según estatura (h en data.js): ojos en y ≈ 240 - 0,75·(h - 400). w/h: tamaño de la imagen · fx/fy: centro de la cabeza y ojos dentro de ella · s: escala · y: altura de los ojos en pantalla */
+const SEL_FRAME = {
+  kara: { img: 'k_big_sel', imgR: 'k_big_sel_r', noLid: 1, w: 1254, h: 1254, fx: 545, fy: 490, s: .6, y: 247 },   // imgR: ya volteada, con el kanji 菓 sin espejar
+  llama: { img: 'l_big_sel', noLid: 1, w: 1254, h: 1254, fx: 560, fy: 420, s: .6, y: 240 },
+  kat: { img: 't_big_sel', noLid: 1, w: 1254, h: 1254, fx: 510, fy: 430, s: .6, y: 240 },
+  yogetta: { img: 'y_big_sel', w: 437, h: 580, fx: 260, fy: 218, s: 1.17, y: 270 },
+  pig: { w: 1080, h: 1024, fx: 445, fy: 131, s: 1.24, y: 188, x: 260 },
+  gator: { img: 'g_big_sel2', noLid: 1, w: 1254, h: 1254, fx: 760, fy: 200, s: .6, y: 135 },   // más alto que la fórmula: la cresta casi toca el borde de arriba
+  skull: { img: 's_big_sel', noLid: 1, w: 1254, h: 1254, fx: 620, fy: 460, s: .58, y: 180 },
+};
+function frameBig(bi, id, face) {
+  const ch = CHARS[id], F = SEL_FRAME[id], own = F && face === 1 && F.imgR, flip = !own && ch.bigFace !== face;
+  bi.src = SRCX(own || (F && F.img) || ch.big); bi.style.cssText = ''; bi.style.scale = flip ? '-1 1' : '1 1';
+  if (!F) return;
+  const W = 480, H = 690, w = F.w * F.s, h = F.h * F.s, x = F.x || 265;
+  const left = (face === 1 ? x : W - x) - (own || flip ? F.w - F.fx : F.fx) * F.s, top = F.y - F.fy * F.s;
+  const fade = [];   // solo se difuminan los bordes de la imagen que quedan a la vista
+  if (top > 0) fade.push('linear-gradient(180deg,transparent,#000 70px)');
+  if (top + h < H + 20) fade.push('linear-gradient(0deg,transparent,#000 60px)');
+  const edgeL = left > 0, edgeR = left + w < W;
+  if (flip ? edgeR : edgeL) fade.push('linear-gradient(90deg,transparent,#000 40px)');   // el volteo también voltea la máscara
+  if (flip ? edgeL : edgeR) fade.push('linear-gradient(270deg,transparent,#000 40px)');
+  Object.assign(bi.style, { width: w + 'px', height: h + 'px', left: left + 'px', top: top + 'px' });
+  if (fade.length) { bi.style.maskImage = bi.style.webkitMaskImage = fade.join(); bi.style.maskComposite = 'intersect'; bi.style.webkitMaskComposite = 'source-in'; }
+}
+function refreshSel(p, anim) {
+  autoSelColors();
+  const id = GRID[S[p].cur], ch = CHARS[id], side = $('.side.' + p), face = p === 'p1' ? 1 : -1;
+  const big = side.querySelector('.big'), bi = big.querySelector('img'), body = side.querySelector('.body');
+  frameBig(bi, id, face);
+  const li = big.querySelector('.lid'); li.src = (SEL_FRAME[id] && SEL_FRAME[id].noLid) ? '' : lidURL(id) || ''; li.style.scale = bi.style.scale; big.classList.remove('blink');   // noLid: retrato nuevo sin párpados calibrados
+  const idl = idleSelURL(id, face);   // idle principal propio (ya orientado a cada lado) o, si no hay, el modelo de siempre
+  body.src = ch.lockImg ? SRCX(ch.big) : idl || pixURL(id); body.style.scale = idl || ch.bodyFace === face ? '1 1' : '-1 1'; body.style.height = Math.round(420 * ch.h / 400) + 'px';
+  side.classList.toggle('placeholder', !!ch.placeholder && ch.playable); side.classList.toggle('locked', !ch.playable); side.classList.toggle('photo', !!ch.lockImg);
+  if (ch.lockImg) big.querySelector('.lid').src = '';
+  const L = side.querySelector('.letters'), fs = Math.min(92, 560 / ch.name.length / .9);
+  L.innerHTML = [...ch.name].map((c, i) => `<span style="--i:${i};--c:${ch.col};--c2:${p === 'p1' ? '#ff2b3a' : '#2f7bff'};font-size:${fs}px">${c}</span>`).join('');
+  const ps = side.querySelector('.plate span'); ps.textContent = ch.name; ps.style.fontSize = Math.min(58, Math.round(560 / ch.name.length)) + 'px';
+  const r = ch.rating;
+  side.querySelector('.arch').innerHTML = `DIFICULTAD ${diffStars(ch.diff)}`;
+  if (anim) for (const el of [big, body]) { el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); }
+  for (const q of ['p1', 'p2']) {
+    const c = $('#cur_' + q), pos = cellPos(S[q].cur); c.style.left = pos.x + 'px'; c.style.top = pos.y + 'px';
+    c.querySelector('b').textContent = q === 'p1' ? (G.mode === 'cpucpu' ? 'CPU 1' : '1P') : G.mode === 'cpucpu' ? 'CPU 2' : S.p2.human ? '2P' : G.mode === 'training' ? 'MUÑECO' : 'CPU';
+    c.classList.toggle('done', S[q].done); c.classList.toggle('same', S.p1.cur === S.p2.cur);
+  }
+  $('#cur_p2').style.display = soloPick() ? 'none' : '';
+}
+function moveCur(p, dx, dy) {
+  const i = S[p].cur, x = i % GCOLS, y = (i / GCOLS) | 0; let best = null, bd = 1e9;
+  // da la vuelta por la misma fila o columna (saltando casillas vacías): izquierda de Karameru → Minty, abajo de Laka Laka → Karameru
+  const n = dx ? GCOLS : Math.ceil(GRID.length / GCOLS), pos = dx ? x : y, dir = dx || dy;
+  for (let k = 1; k < n; k++) {
+    const q = ((pos + dir * k) % n + n) % n, j = dx ? y * GCOLS + q : q * GCOLS + x;
+    if (GRID[j]) { best = j; break; }
+  }
+  if (best == null) GRID.forEach((c, j) => {   // fila o columna sin nadie más: el más cercano en esa dirección, como antes
+    if (!c || j === i) return; const cx = j % GCOLS, cy = (j / GCOLS) | 0;
+    if (dx && Math.sign(cx - x) !== dx) return; if (dy && Math.sign(cy - y) !== dy) return;
+    const d = dx ? Math.abs(cx - x) + Math.abs(cy - y) * 3 : Math.abs(cy - y) + Math.abs(cx - x) * 3; if (d < bd) { bd = d; best = j; }
+  });
+  if (best != null) { S[p].cur = best; SFX.move(); refreshSel(p, true); }
+}
+function confirmSel(p) {
+  if (S[p].done) return;
+  const side = $('.side.' + p), st = S[p];
+  if (!CHARS[GRID[st.cur]].playable) { SFX.deny(); side.classList.remove('shake'); void side.offsetWidth; side.classList.add('shake'); return; }
+  const humanSide = p === 'p1' || S.p2.human || G.mode === 'training';   // en entrenamiento también se elige color y control del muñeco
+  if (humanSide && st.step < 2) {   // elegir personaje → color → control
+    if (st.step === 0) { st.ctrl = 'NORMAL'; const o = p === 'p1' ? S.p2 : S.p1; st.color = (o.done || o.step) && GRID[o.cur] === GRID[st.cur] && o.color === st.color ? (st.color + 1) % PALETTES.length : st.color; }
+    st.step++; SFX.confirm(); renderOpts(p); refreshSel(p, false); return;
+  }
+  if (!humanSide && p === 'p2' && cpuPick() && st.step === 0) {   // rival CPU: personaje → nivel de dificultad
+    st.step = 1; st.ctrl = 'NORMAL'; SFX.confirm(); renderOpts(p); refreshSel(p, false); return;
+  }
+  if (!humanSide && p === 'p2' && cpuPick()) saveSettings();
+  if (!humanSide) { st.ctrl = cpuPick() ? 'NORMAL' : 'AUTO'; st.color = GRID[S.p1.cur] === GRID[st.cur] && S.p1.color === st.color ? (st.color + 1) % PALETTES.length : st.color; }
+  S[p].done = true; renderOpts(p); SFX.confirm(); side.classList.remove('ready'); void side.offsetWidth; side.classList.add('ready'); refreshSel(p, false);
+  if (S.p1.done && S.p2.done) setTimeout(() => { if (scene === 'select') enterArts(); }, 750);
+}
+function unconfirm(p) { S[p].done = false; if (!(p === 'p1' || S.p2.human || G.mode === 'training')) S[p].step = 0; $('.side.' + p).classList.remove('ready'); renderOpts(p); refreshSel(p, false); SFX.back(); }
+function stepBack(p) { S[p].step--; SFX.back(); renderOpts(p); refreshSel(p, false); }
+function enterSelect() {
+  if (curTrack !== 'select') setTrack('select').catch(() => {});
+  S.p2.human = (G.mode === 'versus');
+  S.p1.done = false; S.p2.done = soloPick(); S.p1.step = S.p2.step = 0; S.stagePick = false; stagePickRender(); selStageBg(); renderOpts('p1'); renderOpts('p2');
+  $$('.side').forEach(s => s.classList.remove('ready'));
+  show('select'); buildGrid(); refreshSel('p1', true); refreshSel('p2', true);
+  $('.side.p2').style.visibility = soloPick() ? 'hidden' : '';
+  $('#modeTag').textContent = G.mode === 'versus' ? '' : MODE_NAME[G.mode] + (G.mode === 'training' ? ' · J1 ELIGE TAMBIÉN AL MUÑECO' : G.mode === 'cpu' || G.mode === 'fiesta' ? ' · J1 ELIGE AL RIVAL' : G.mode === 'cpucpu' ? ' · J1 ELIGE A LOS DOS' : '');
+}
+// botón ATRÁS de la selección: deshace un paso (como ESC); sin nada elegido vuelve al menú
+function selBack() {
+  if (scene !== 'select' || lockT) return;
+  if (S.stagePick) { S.stagePick = false; stagePickRender(); unconfirm(S.p2.done && !soloPick() ? 'p2' : 'p1'); return; }
+  if (!soloPick()) {
+    if (S.p2.done) return unconfirm('p2');
+    if (S.p2.step) return stepBack('p2');
+  }
+  if (S.p1.done) return unconfirm('p1');
+  if (S.p1.step) return stepBack('p1');
+  SFX.back(); mainMenu(S.p2.human ? 1 : undefined);
+}
+$('#selBack').addEventListener('click', e => { e.stopPropagation(); e.currentTarget.blur(); selBack(); });
+function selectStep() {
+  // sin parpadeo en la selección
+  if (lockT) return;
+  if (S.stagePick) {
+    const I = menuInput(-1);
+    if (I.left || I.up) stagePickMove(-1); else if (I.right || I.down) stagePickMove(1); else if (I.ok) stagePickOk();
+    else if (I.back) { S.stagePick = false; stagePickRender(); unconfirm(S.p2.done && !soloPick() ? 'p2' : 'p1'); }
+    return;
+  }
+  const human2 = S.p2.human;
+  const i1 = menuInput(human2 ? 0 : -1), i2 = human2 ? menuInput(1) : null;
+  const drive = (p, I) => {
+    const st = S[p];
+    if (st.step === 1 && p === 'p2' && cpuPick()) { if (I.left || I.right || I.up || I.down) { SET.cpuLevel = clamp(SET.cpuLevel + (I.right || I.up ? 1 : -1), 1, CPU_MAX); SFX.move(); renderOpts(p); } else if (I.ok) confirmSel(p); return; }
+    if (st.step === 1) { if (I.left || I.right) { st.color = (st.color + (I.right ? 1 : PALETTES.length - 1)) % PALETTES.length; SFX.move(); renderOpts(p); } else if (I.ok) confirmSel(p); return; }
+    if (st.step === 2) { if (I.left || I.right || I.up || I.down) { st.ctrl = st.ctrl === 'AUTO' ? 'NORMAL' : 'AUTO'; SFX.move(); renderOpts(p); } else if (I.ok) confirmSel(p); return; }
+    if (I.left) moveCur(p, -1, 0); else if (I.right) moveCur(p, 1, 0); else if (I.up) moveCur(p, 0, -1); else if (I.down) moveCur(p, 0, 1); else if (I.ok) confirmSel(p);
+  };
+  const back = (p, I) => I.back && S[p].step > 0 && !S[p].done ? (stepBack(p), true) : false;
+  if (human2) {
+    if (!S.p1.done) { if (back('p1', i1)) return; if (i1.back && !S.p2.done && !S.p2.step) { SFX.back(); return mainMenu(1); } drive('p1', i1); } else if (i1.back) unconfirm('p1');
+    if (!S.p2.done) { if (!back('p2', i2)) drive('p2', i2); } else if (i2.back) unconfirm('p2');
+    return;
+  }
+  if (!S.p1.done) { if (back('p1', i1)) return; if (i1.back) { SFX.back(); return mainMenu(); } drive('p1', i1); }
+  else if (soloPick()) { if (i1.back) unconfirm('p1'); }
+  else if (!S.p2.done) { if (back('p2', i1)) return; if (i1.back) unconfirm('p1'); else drive('p2', i1); }
+  else if (G.mode === 'training' && i1.back) unconfirm('p2');
+}
+
+/* =====================================================================
+   SUPER ART (estilo Street Fighter III): 3 súpers por luchador, se elige uno
+   ===================================================================== */
+const AR = { p1: { v: 0, done: false }, p2: { v: 0, done: false, human: false } };
+const ROMAN = ['I', 'II', 'III'];
+function enterArts() {
+  G.p1.id = GRID[S.p1.cur];
+  if (!soloPick()) G.p2.id = GRID[S.p2.cur];
+  G.p2.cpu = !S.p2.human;
+  G.p1.sa = G.p2.sa = 0;   // ya no se elige: los 3 súpers están disponibles con comandos distintos
+  G.p1.color = S.p1.color; G.p2.color = S.p2.color;
+  if (G.mode === 'cpucpu') { G.p1.ctrl = 'NORMAL'; G.p2.ctrl = 'NORMAL'; G.p2.level = CPU_MAX; return enterStages(); }
+  // color y control ya se eligieron en la selección de personaje
+  CT.p1 = { v: S.p1.ctrl, done: true }; CT.p2 = { v: S.p2.ctrl, done: true, human: S.p2.human };
+  return afterCtrl();
+  AR.p1 = { v: G.p1.sa || 0, done: false }; AR.p2 = { v: G.p2.sa || 0, done: !S.p2.human, human: S.p2.human };
+  show('arts'); renderArts();
+}
+function renderArts() {
+  const box = $('#arts .cards'); box.innerHTML = '';
+  for (const p of ['p1', 'p2']) {
+    if (p === 'p2' && !AR.p2.human) {
+      if (soloPick()) continue;
+      box.insertAdjacentHTML('beforeend', `<div class="card done"><div class="who">${G.mode === 'training' ? 'MUÑECO' : 'CPU'} · ${CHARS[G.p2.id].name}</div><div class="opt"><h4>AL AZAR</h4><p>La CPU elige su Super Art al empezar.</p></div></div>`);
+      continue;
+    }
+    const c = AR[p], id = G[p].id, arts = SUPER_ARTS[id].slice(0, 3);   // (el 4.º súper de Llamato se abre solo en MODO INSULIN)
+    const card = document.createElement('div'); card.className = 'card' + (c.done ? ' done' : '');
+    card.innerHTML = `<div class="who">${p === 'p1' ? 'J1' : 'J2'} · ${CHARS[id].name}<small>${c.done ? '¡LISTO!' : ''}</small></div>` +
+      arts.map((a, i) => `<div class="opt${c.v === i ? ' sel' : ''}" data-v="${i}"><h4>${ROMAN[i]} · ${a.name}</h4><p>${a.desc}</p><p class="lv">NIVELES ${'●'.repeat(a.stocks)}${'○'.repeat(3 - a.stocks)}</p></div>`).join('');
+    card.querySelectorAll('.opt').forEach(o => o.addEventListener('pointerdown', e => { e.preventDefault(); ac(); if (c.done) return; c.v = +o.dataset.v; artConfirm(p); }));
+    box.appendChild(card);
+  }
+}
+function artConfirm(p) {
+  AR[p].done = true; SFX.confirm(); renderArts();
+  if (AR.p1.done && AR.p2.done) setTimeout(() => { if (scene === 'arts') { G.p1.sa = AR.p1.v; if (AR.p2.human) G.p2.sa = AR.p2.v; else G.p2.sa = (Math.random() * 3) | 0; enterCtrl(); } }, 400);
+}
+function artsStep() {
+  if (lockT) return;
+  const ps = AR.p2.human ? [['p1', menuInput(0)], ['p2', menuInput(1)]] : [['p1', menuInput(-1)]];
+  for (const [p, I] of ps) {
+    const c = AR[p];
+    if (!c.done) {
+      if (I.up || I.left) { c.v = (c.v + 2) % 3; SFX.move(); renderArts(); }
+      else if (I.down || I.right) { c.v = (c.v + 1) % 3; SFX.move(); renderArts(); }
+      else if (I.ok) artConfirm(p);
+      else if (I.back) { if (p === 'p1' || !AR.p1.done) { SFX.back(); enterSelect(); return; } }
+    } else if (I.back) { c.done = false; SFX.back(); renderArts(); }
+  }
+}
+
+/* =====================================================================
+   SELECCIÓN DE CONTROL: AUTO / NORMAL (GDD §5)
+   ===================================================================== */
+const CT = { p1: { v: 'NORMAL', done: false }, p2: { v: 'NORMAL', done: false, human: false } };
+const CTRL_TXT = {
+  AUTO: { t: 'Especiales con un botón: SP, →+SP, ↓+SP. Súper con SU. Pulsa LP varias veces para un combo automático.', d: 'Daño: especiales 80% · combo automático 85%' },
+  NORMAL: { t: '6 botones (3 puños y 3 patadas). Comandos clásicos: ↓↘→ / →↓↘ / ↓↙← + puño. Cadenas ligero → medio → fuerte. Súper: ↓↘→↓↘→ + puño.', d: 'Daño completo: 100%' },
+};
+function enterCtrl() {
+  G.p1.id = GRID[S.p1.cur];
+  if (G.mode === 'arcade' || G.mode === 'tutorial') G.p2.id = null; else G.p2.id = GRID[S.p2.cur];
+  G.p2.cpu = !S.p2.human;
+  CT.p1 = { v: SET.ctrl.p1, done: false }; CT.p2 = { v: SET.ctrl.p2, done: !S.p2.human, human: S.p2.human };
+  show('ctrl'); renderCtrl();
+}
+function renderCtrl() {
+  const box = $('#ctrl .cards'); box.innerHTML = '';
+  for (const p of ['p1', 'p2']) {
+    if (p === 'p2' && !CT.p2.human) {
+      if (soloPick()) continue;
+      const lvl = cpuLvName(SET.cpuLevel);
+      box.insertAdjacentHTML('beforeend', `<div class="card done"><div class="who">${G.mode === 'training' ? 'MUÑECO' : 'CPU'} · ${CHARS[G.p2.id].name}</div><div class="opt"><h4>${G.mode === 'training' ? 'CONFIGURABLE' : 'CPU ' + lvl}</h4><p>${G.mode === 'training' ? 'Cambia su comportamiento desde la pausa: de pie, agachado, salta, ataca o CPU; y si bloquea.' : 'Usa las mismas reglas que un jugador AUTO. Cambia la dificultad en Opciones.'}</p></div></div>`);
+      continue;
+    }
+    const c = CT[p], ch = CHARS[G[p].id];
+    const card = document.createElement('div'); card.className = 'card' + (c.done ? ' done' : '');
+    card.innerHTML = `<div class="who">${p === 'p1' ? 'J1' : 'J2'} · ${ch.name}<small>${c.done ? '¡LISTO!' : ''}</small></div>` +
+      ['NORMAL', 'AUTO'].map(v => `<div class="opt${c.v === v ? ' sel' : ''}" data-v="${v}"><h4>${v}</h4><p>${CTRL_TXT[v].t}</p><p class="dmg">${CTRL_TXT[v].d}</p></div>`).join('');
+    card.querySelectorAll('.opt').forEach(o => o.addEventListener('pointerdown', e => { e.preventDefault(); ac(); if (c.done) return; c.v = o.dataset.v; ctrlConfirm(p); }));
+    box.appendChild(card);
+  }
+}
+function ctrlConfirm(p) {
+  CT[p].done = true; SFX.confirm(); renderCtrl();
+  if (CT.p1.done && CT.p2.done) setTimeout(() => { if (scene === 'ctrl') afterCtrl(); }, 400);
+}
+function ctrlStep() {
+  if (lockT) return;
+  const ps = CT.p2.human ? [['p1', menuInput(0)], ['p2', menuInput(1)]] : [['p1', menuInput(-1)]];
+  for (const [p, I] of ps) {
+    const c = CT[p];
+    if (!c.done) {
+      if (I.up || I.down || I.left || I.right) { c.v = c.v === 'AUTO' ? 'NORMAL' : 'AUTO'; SFX.move(); renderCtrl(); }
+      else if (I.ok) ctrlConfirm(p);
+      else if (I.back) { if (p === 'p1' || !CT.p1.done) { SFX.back(); enterSelect(); return; } }
+    } else if (I.back) { c.done = false; SFX.back(); renderCtrl(); }
+  }
+}
+function afterCtrl() {
+  G.p1.ctrl = CT.p1.v; G.p2.ctrl = CT.p2.human || G.mode === 'training' ? CT.p2.v : cpuPick() ? 'NORMAL' : 'AUTO'; G.p2.level = SET.cpuLevel;
+  if (G.mode === 'arcade') return startArcade();
+  if (G.mode === 'tutorial') { G.p2 = { id: G.p1.id === 'llama' ? 'gator' : 'llama', ctrl: 'NORMAL', cpu: true, level: 1 }; G.stage = 'training'; return enterVS(); }
+  enterStages();
+}
+
+/* =====================================================================
+   SELECCIÓN DE ESCENARIO (incluye TRAINING STAGE)
+   ===================================================================== */
+let STG_I = 0; const THUMBS = {};
+function buildThumbs() { for (const s of STAGES) THUMBS[s.id] = stageThumb(s.id, 320, 180); }
+/* Escenario de fondo en la selección: se ve detrás de los luchadores elegidos, y se escoge ahí mismo */
+const SEL_BG = {};
+/* Modo ALEATORIO: entrada extra al final de la lista; se resuelve a un escenario real al confirmar */
+const RANDOM_STG = { id: 'random', name: 'ALEATORIO', desc: 'Un escenario distinto al azar en cada combate.' };
+const STG_LIST = [...STAGES, RANDOM_STG];
+function resolveStage() { if (G.stage === 'random') { const p = STAGES.filter(s => s.id !== 'training'); G.stage = p[(Math.random() * p.length) | 0].id; } }
+function selStageBg() {
+  const cv0 = $('#selStage');
+  if (G.stage === 'random' && cv0) { const x = cv0.getContext('2d'); x.clearRect(0, 0, 1280, 720); x.fillStyle = '#14102a'; x.fillRect(0, 0, 1280, 720); x.fillStyle = '#ffd24a'; x.font = 'bold 320px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 640, 380); return; }
+  const id = G.stage && STAGES.some(s => s.id === G.stage) ? G.stage : STAGES[0].id, cv = $('#selStage'); if (!cv) return;
+  if (!SEL_BG[id]) { try { SEL_BG[id] = stageThumb(id, 1280, 720); } catch (e) { return; } }
+  const x = cv.getContext('2d'); x.clearRect(0, 0, 1280, 720); x.drawImage(SEL_BG[id], 0, 0);
+}
+function stagePickRender() {
+  const b = $('#stagePick'), s = STG_LIST[STG_I]; b.classList.toggle('on', !!S.stagePick); $('#select').classList.toggle('picking', !!S.stagePick);
+  if (!S.stagePick) return;
+  b.innerHTML = `<small>ESCENARIO</small><div><b data-d="-1">◀</b><span>${tr(s.name)}</span><b data-d="1">▶</b></div><em>${tr(s.desc)}</em><i>${STG_I + 1} / ${STG_LIST.length} · ACEPTAR para pelear</i><u>${tr('ACEPTAR')}</u>`;
+  b.querySelectorAll('b').forEach(e => e.addEventListener('pointerdown', ev => { ev.preventDefault(); stagePickMove(+e.dataset.d); }));
+  for (const el of [b.querySelector('span'), b.querySelector('u')]) el.addEventListener('pointerdown', ev => { ev.preventDefault(); stagePickOk(); });
+}
+function stagePickMove(d) { STG_I = (STG_I + d + STG_LIST.length) % STG_LIST.length; G.stage = STG_LIST[STG_I].id; SFX.move(); selStageBg(); stagePickRender(); }
+function stagePickOk() { S.stagePick = false; stagePickRender(); G.stage = STG_LIST[STG_I].id; resolveStage(); SFX.confirm(); enterVS(); }
+function enterStages() {
+  if (scene === 'select') {   // se elige sin salir de la pantalla de selección
+    S.stagePick = true; STG_I = Math.max(0, STG_LIST.findIndex(s => s.id === (G.mode === 'training' ? 'training' : G.stage && STG_LIST.some(q => q.id === G.stage) ? G.stage : 'carnival')));
+    G.stage = STG_LIST[STG_I].id; selStageBg(); stagePickRender(); lockT = 8; return;
+  }
+  show('stages');
+  const box = $('#sgrid'); box.innerHTML = '';
+  STG_I = Math.max(0, STG_LIST.findIndex(s => s.id === (G.mode === 'training' ? 'training' : G.stage)));
+  STG_LIST.forEach((s, i) => {
+    const d = document.createElement('div'); d.className = 'sc' + (s.id === 'training' ? ' tr' : '');
+    if (THUMBS[s.id]) d.appendChild(THUMBS[s.id]);
+    d.insertAdjacentHTML('beforeend', `<span>${s.name}</span>`);
+    d.addEventListener('pointerenter', () => { if (MOUSE_ON && STG_I !== i) { STG_I = i; SFX.move(); refreshStages(); } });
+    d.addEventListener('pointerdown', e => { e.preventDefault(); ac(); STG_I = i; confirmStage(); });
+    box.appendChild(d);
+  });
+  refreshStages();
+}
+function refreshStages() { $$('#sgrid .sc').forEach((d, i) => d.classList.toggle('sel', i === STG_I)); const s = STG_LIST[STG_I]; $('#stages .desc').textContent = s.name + ' — ' + s.desc; }
+function confirmStage() { G.stage = STG_LIST[STG_I].id; resolveStage(); SFX.confirm(); enterVS(); }
+function stagesStep() {
+  if (lockT) return; const I = menuInput(-1), n = STG_LIST.length;
+  if (I.left) { STG_I = (STG_I + n - 1) % n; SFX.move(); refreshStages(); }
+  else if (I.right) { STG_I = (STG_I + 1) % n; SFX.move(); refreshStages(); }
+  else if (I.up || I.down) { STG_I = (STG_I + 4) % n; SFX.move(); refreshStages(); }
+  else if (I.ok) confirmStage();
+  else if (I.back) { SFX.back(); enterSelect(); }
+}
+
+/* =====================================================================
+   ARCADE: cinco rivales, relato de inicio y final (GDD §11)
+   ===================================================================== */
+let STORY_NEXT = null;
+function showStory(id, title, text, next) {
+  const ch = CHARS[id]; show('story');
+  const pic = $('#story .pic'); pic.src = SRCX(ch.big); pic.style.scale = ch.bigFace === 1 ? '1 1' : '-1 1';
+  $('#story h2').textContent = title; $('#story .txt').textContent = text; STORY_NEXT = next; lockT = 30;
+}
+function storyStep() { if (lockT) return; const I = menuInput(-1); if (I.ok || I.back || pointerJust) { SFX.confirm(); const n = STORY_NEXT; STORY_NEXT = null; if (n) n(); } }
+function startArcade() {
+  const others = PLAYABLE.filter(k => k !== G.p1.id);
+  for (let i = others.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [others[i], others[j]] = [others[j], others[i]]; }
+  const stg = STAGES.filter(s => s.id !== 'training').map(s => s.id).sort(() => Math.random() - .5);
+  G.arc = { ladder: others.slice(0, 5), stages: stg, idx: 0 };
+  showStory(G.p1.id, CHARS[G.p1.id].name, CHARS[G.p1.id].intro + '  El torneo del Golden Candy está por comenzar: cinco rivales te esperan.', nextArcade);
+}
+function nextArcade() {
+  const A = G.arc; G.p2 = { id: A.ladder[A.idx], ctrl: 'NORMAL', cpu: true, level: clamp(SET.cpuLevel - 1 + A.idx, 1, Math.max(3, SET.cpuLevel)), sa: (Math.random() * 3) | 0 };
+  G.stage = A.stages[A.idx % A.stages.length]; enterVS();
+}
+
+/* =====================================================================
+   VS (pantalla de carga)
+   ===================================================================== */
+function enterVS() {
+  const a = CHARS[G.p1.id], b = CHARS[G.p2.id], v = $('#vs');
+  v.querySelector('.l').style.setProperty('--c', a.col); v.querySelector('.r').style.setProperty('--c', b.col);
+  const li = v.querySelector('.l img'), ri = v.querySelector('.r img'); li.style.display = ri.style.display = ''; v.querySelector('.stg').style.display = v.querySelector('.mode').style.display = '';
+  // los mismos retratos que la selección; a la izquierda, la versión ya volteada si existe (el kanji 菓 de Karameru nunca se espeja)
+  const portrait = (img, ch, face) => {
+    const F = SEL_FRAME[ch.id], own = F && face === 1 && F.imgR;
+    img.src = SRCX(own || (F && F.img) || ch.big); img.style.scale = !own && ch.bigFace !== face ? '-1 1' : '1 1';
+  };
+  portrait(li, a, 1); portrait(ri, b, -1);
+  ri.style.filter = a.id === b.id ? 'hue-rotate(160deg) saturate(1.2)' : '';
+  v.querySelector('.l .nm').textContent = a.name; v.querySelector('.r .nm').textContent = b.name;
+  const st = STAGES.find(s => s.id === G.stage);
+  v.querySelector('.stg').textContent = '— ' + st.name + ' —';
+  v.querySelector('.mode').textContent = MODE_NAME[G.mode] + (G.mode === 'arcade' ? ` · COMBATE ${G.arc.idx + 1} DE ${G.arc.ladder.length}` : '') + (G.mode === 'cpucpu' ? ` · ${cpuLvName(CPU_MAX)}` : ` · J1 ${G.p1.ctrl}` + (G.p2.cpu ? '' : ` · J2 ${G.p2.ctrl}`));
+  v.querySelectorAll('.half,.vsbig,.stg').forEach(el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
+  show('vs'); tone(110, .5, 'sawtooth', .15, .5); setTimeout(() => SFX.hitH(), 380);
+  setTimeout(() => { if (scene === 'vs') { flash(); startFight(); } }, 2400);
+}
+
+/* =====================================================================
+   COMBATE
+   ===================================================================== */
+let FT = null;
+function startFight() {
+  const tr = G.mode === 'training' ? (G.trials ? { dummy: 'stand', block: 'none', refill: true, meter: 'inf', boxes: false, reset: 'center' } : Object.assign({}, G.tset)) : G.mode === 'tutorial' ? { dummy: 'stand', block: 'none', refill: true, meter: 'inf', boxes: false } : undefined;
+  const cfg = {
+    mode: G.mode === 'cpu' || G.mode === 'cpucpu' || G.mode === 'fiesta' ? 'versus' : G.mode, seed: (Math.random() * 2 ** 31) | 0, training: tr, geo: STAGE_GEO[G.stage],
+    p1: { id: G.p1.id, ctrl: G.p1.ctrl, sa: G.p1.sa || 0, cpu: G.mode === 'cpucpu', level: G.mode === 'cpucpu' ? CPU_MAX : SET.cpuLevel, color: G.p1.color || 0 }, p2: { id: G.p2.id, ctrl: G.p2.cpu ? (G.mode === 'tutorial' ? 'NORMAL' : G.mode === 'training' ? (G.p2.ctrl || 'NORMAL') : (G.p2.ctrl || 'AUTO')) : G.p2.ctrl, cpu: G.p2.cpu, level: G.mode === 'cpucpu' ? CPU_MAX : G.p2.level, sa: G.p2.sa || 0, color: G.p2.id === G.p1.id && (G.p2.color || 0) === (G.p1.color || 0) ? ((G.p1.color || 0) + 1) % 4 : (G.p2.color || 0) },
+  };
+  beginSim(cfg, null);
+}
+function beginSim(cfg, replay) {
+  if ([cfg.p1, cfg.p2].some(p => CHARS[p.id] && CHARS[p.id].gun)) try { ['sfx_reload1', 'sfx_cock', 'sfx_deagle', 'sfx_boom', 'sfx_toss', 'sfx_bounce', 'sfx_reload'].forEach(n => playSample(n, 0)); } catch (e) {}   // precarga los sonidos del pistolero
+  try { crowdHush(.1); ['round1', 'round2', 'final', 'brawl', 'fiest', 'ko', 'win_kara', 'win_llama'].forEach(n => playSample('vo_' + n + '.ogg', 0)); playSample('sfx_counter.ogg', 0); [1, 2, 3].forEach(n => playSample('vo_dale' + n + '.ogg', 0)); playSample('music_crowd.wav', 0); } catch (e) {}
+  try { ['sfx_hit1', 'sfx_hit2', 'sfx_hit3', 'sfx_hit4', 'sfx_block'].concat([cfg.p1, cfg.p2].some(p => p.id === 'llama') ? ['sfx_trio3', 'sfx_splat'] : []).forEach(n => playSample(n, 0)); } catch (e) {}   // golpes, bloqueo y el 3er golpe del SUGAR IMPACT: listos desde el principio
+  if ([cfg.p1, cfg.p2].some(p => CHARS[p.id] && CHARS[p.id].seals)) try { ['sfx_seal1', 'sfx_seal2', 'sfx_seal3', 'sfx_katsu'].forEach(n => playSample(n, 0)); } catch (e) {}
+  try { applyStageLight(G.stage); } catch (e) {}
+  FX = []; CANDIES = []; SHARDS = []; RINGS = []; NOTICES = []; hudAnim = banner = superCut = null; whiteout = 0; shakeAmt = 0; barCv = null;
+  prevHeld[0] = prevHeld[1] = 0;
+  FT = { cfg, sim: new Sim(cfg), cam: (cfg.geo ? (cfg.geo.wl + cfg.geo.wr) / 2 : 960) - 640, tick: 0, paused: false, list: null, view: null, replay, ri: 0, endT: 0, hist: [], sweet: {}, fsGlow: [], fsDone: 0, tut: G.mode === 'tutorial' && !replay ? { i: 0, prog: {}, doneT: 0, endT: 0 } : null };
+  if (FT.sim.training) FT.sim.resetPositions(G.trials ? 'center' : G.tset.reset);
+  FT.stageAt = G.stage; FT.rec = null; FT.pi = 0;
+  if (G.mode === 'training' && G.trials && !replay) { const prev = G.trialSt && G.trialSt.id === G.p1.id ? G.trialSt : null; FT.trial = { list: buildTrials(G.p1.id), i: prev ? prev.i : 0, k: 0, done: 0, drop: 0, tag: '', last: '', cleared: prev ? prev.cleared : {} }; G.trialSt = { id: G.p1.id, i: FT.trial.i, cleared: FT.trial.cleared }; }
+  $$('#fight .ovl').forEach(o => o.classList.remove('on'));
+  show('fight'); duckMusic(1);
+  const st = STAGES.find(s => s.id === G.stage); setTrack(st.music).catch(() => {}); beatMapLoad(st.music);
+  setTimeout(() => { const ins = TRACKS.insulin; if (ins && ins.preload === 'none' && curTrack !== 'insulin') { ins.preload = 'auto'; ins.load(); } }, 5000);   // deja lista la pista INSULIN sin competir con la del escenario   // ritmo para el aura INSULIN
+}
+const fighterOf = (s, side) => side === 1 ? s.p1 : s.p2;
+function contactX(s, side, x) {   // golpes y bloqueos se ven justo donde se tocan las figuras (el borde del que recibe)
+  const d = fighterOf(s, side), a = fighterOf(s, side === 1 ? 2 : 1); if (!d || !a) return x;
+  const dir = d.x >= a.x ? 1 : -1; return d.x - dir * (d.hw * .95 + (d.gap || 0));
+}
+function humanSide(side) { if (G.mode === 'cpucpu') return false; return side === 1 || !G.p2.cpu; }
+function rumbleSide(side, a, b, ms) { if (FT.replay) return; if (FT.net) { if (side === (NET.host ? 1 : 2)) rumble(0, a, b, ms); return; } if (humanSide(side)) rumble(side - 1, a, b, ms); }
+
+/* FIESTALITY: el letrero y la voz salen juntos */
+function vo(name, text) { if (!SET.announcer) return; const n = 'vo_' + name + '.ogg'; playSample(n, 1, () => { const S = SAMPLES[n]; if (S && S.load) S.load.then(() => S.buf ? playSample(n, 1) : announce(text)); else announce(text); }); }   // voces grabadas de ronda (si aún cargan, se espera)
+function fiestaBanner() { daleStop(); banner = { t: 'FIESTALITY!', big: 120, t0: FT.tick, dur: 170, y: 260 }; if (SET.announcer && !megaphone('vo_fiest.ogg', 1)) vo('fiest', 'Fiestality!'); crowdSwell(.28, 6); }
+
+/* FIESTALITY por arquetipo: efectos de dibujo y sonido de cada golpe (la simulación solo manda el evento) */
+function fsActFX(s, e) {
+  const C = { kara: '#8fd0ff', llama: '#ffb43a', yogetta: '#ff6ad5', kat: '#c9a2ff', gator: '#8be22a', pig: '#ff8fb0' }, w = fighterOf(s, e.f), col = C[w.id] || '#ffe14d';
+  switch (e.k) {
+    case 'charge':   // carga la bola de caramelo
+      SFX.superFx(); RINGS.push({ x: e.x, y: e.y, r: 60, a: 1 }); sugar(e.x, e.y, 30); sparks(e.x, e.y, col, 20, true);
+      for (let i = 0; i < 5; i++) setTimeout(() => { sparks(e.x, e.y, col, 8, true); tone(300 + i * 140, .12, 'triangle', .08, 200); }, i * 80);
+      break;
+    case 'beam': {   // dispara: estela de dulce hasta la piñata
+      SFX.proj(); tone(180, .5, 'sawtooth', .14, -120); shake(10);
+      const n = 12; for (let i = 0; i <= n; i++) { const u = i / n; sparks(e.x0 + (e.x - e.x0) * u, e.y0 + (e.y - e.y0) * u, col, 4, true); }
+      candyBurst(e.x, e.y, 16, e.dir, 1.4, fighterOf(s, e.l).id); if (!SET.reduceFlash) whiteout = 3; break;
+    }
+    case 'punch':   // ráfaga: cada golpe un poco más agudo
+      playHit(e.n % 3 === 2 ? 'H' : 'M', e.n & 1, e.n + 1); FX.push({ k: 'hitfx', x: e.x - e.dir * 30, y: e.y + ((e.n * 37) % 60) - 30, dir: e.dir, age: 0, life: 18, sc: .9 });
+      candyBurst(e.x, e.y, 4, e.dir, 1, fighterOf(s, e.l).id); shake(4); fighterOf(s, e.l).flash = 4; break;
+    case 'blink':   // desaparece en humo
+      sugar(e.x, e.y, 30); for (let k = 0; k < 10; k++) FX.push({ k: 'steam', x: e.x + (Math.random() - .5) * 90, y: e.y + (Math.random() - .5) * 140, vx: (Math.random() - .5) * 2, vy: -.6 - Math.random(), r: 18 + Math.random() * 18, life: 36, max: 36 });
+      SFX.dash(); tone(1600, .2, 'sine', .08, -1200); break;
+    case 'slash':   // zarpazos
+      SFX.whoosh(); playHit('H', 0, e.n + 1); clawFX(w, e.x, e.y - 20 + e.n * 12, true); sparks(e.x, e.y, col, 10); fighterOf(s, e.l).flash = 4; shake(5); break;
+    case 'stomp':   // pisotón sísmico
+      SFX.land(); tone(60 - e.n * 10, .5, 'sine', .3, -20); noise(.3, .25, 180); shake(14 + e.n * 6); dust(e.x); dust(e.x + 120); dust(e.x - 120);
+      RINGS.push({ x: e.x, y: e.y - 10, r: 30, a: 1 }); rumbleSide(e.f, .8, .6, 200); rumbleSide(e.l, .8, .6, 200); break;
+    case 'sho': SFX.superFx(); tone(220, .35, 'sawtooth', .16, 500); shake(14); RINGS.push({ x: e.x, y: e.y, r: 20, a: 1 }); sparks(e.x, e.y - 60, col, 24, true); dust(e.x); break;
+    case 'tatsuS': SFX.whoosh(); RINGS.push({ x: e.x, y: GROUND - 20, r: 30, a: 1 }); FT.focus = { x: e.x, y: e.y + 60, t: 60 }; break;
+    case 'tatsuC': {   // riega los dulces del rival (los suyos) en todas direcciones mientras lo desbarata
+      const id = fighterOf(s, e.l).id; candyBurst(e.x + (Math.random() - .5) * 80, e.y + (Math.random() - .5) * 120, 5, Math.random() < .5 ? -1 : 1, 1.5, id);
+      if (e.n % 3 === 0) { paper(e.x, e.y, 10, Math.random() < .5 ? -1 : 1); sugar(e.x, e.y, 8); }
+      fighterOf(s, e.l).flash = 3; break;
+    }
+    case 'tatsuH': playHit(e.n % 3 === 2 ? 'H' : 'M', e.n & 1, 3 + (e.n % 6)); FX.push({ k: 'hitfx', x: e.x + (Math.random() - .5) * 90, y: e.y + (Math.random() - .5) * 140, dir: Math.random() < .5 ? -1 : 1, age: 0, life: 18, sc: 1 }); shake(5); if (e.n % 4 === 0) tone(110, .25, 'triangle', .1, -40); break;
+    case 'tatsuE': SFX.boom(); shake(26); candyBurst(e.x, e.y, 40, 0, 1.8, fighterOf(s, e.l).id); confetti(e.x, e.y, 40); if (!SET.reduceFlash) whiteout = 6; break;
+    case 'leap': SFX.jump(); dust(e.x); tone(200, .6, 'triangle', .12, 600); break;
+    case 'slam':   // aplastón desde lo alto
+      SFX.boom(); shake(28); dust(e.x); candyBurst(e.x, e.y - 20, 30, 0, 1.6, 'wrap'); confetti(e.x, e.y - 40, 30); if (!SET.reduceFlash) whiteout = 5; break;
+  }
+}
+
+function handleEvents(s) {
+  for (const e of s.events) {
+    switch (e.type) {
+      case 'round': FT.demonPose = null; crowdSwell(.3, 6);   // el público se va animando antes del BRAWL
+        if (e.final) { hudAnim = { k: 'title', row: 2, t: 0, hold: 1100, y: 290 }; vo('final', 'Final round!'); }
+        else if (e.n === 1) { hudAnim = { k: 'title', row: 0, t: 0, hold: 1100, y: 290 }; vo('round1', 'Round one!'); }
+        else if (e.n === 2) { hudAnim = { k: 'title', row: 1, t: 0, hold: 1100, y: 290 }; vo('round2', 'Round two!'); }
+        else { banner = { t: 'ROUND ' + e.n, big: 96, t0: FT.tick, dur: 70, y: 290 }; if (SET.announcer) announce('Round ' + e.n); }
+        break;
+      case 'brawl': hudAnim = { k: 'brawl', t: 0, y: 300 }; SFX.start(); vo('brawl', 'Brawl!'); crowdSwell(.55, 3.5); break;
+      case 'super': { const f = fighterOf(s, e.f); if (e.quiet) { SFX.whoosh(); break; } superCut = { f, name: e.name, t: 0, demon: !!e.demon }; SFX.superFx();
+        if (e.name === 'LAST BULLET') { playSample('sfx_reload1', 1); setTimeout(() => playSample('sfx_cock', 1), 420); }   // recarga y amartilla durante la animación
+        rumbleSide(e.f, .5, 1, 400); paper(f.x, f.y - f.h * .6, 30, f.facing); break; }
+      case 'special': SFX.whoosh(); break;
+      case 'crossup': notice('CROSS-UP!', e.f, '#8fe3ff'); break;
+      case 'rage':   // MODO INSULIN (35 % de vida): primer plano en cámara lenta sobre el luchador
+        notice('¡INSULIN!', e.f, '#ff3fa4'); confetti(e.x, e.y, 30); RINGS.push({ x: e.x, y: e.y, r: 10, a: 1 }); rumbleSide(e.f, .6, .8, 250);
+        FT.focus = { x: e.x, y: e.y, t: 54 }; shake(6); SFX.counter();
+        break;
+      case 'ex': notice('EX ' + e.name + '!', e.f, '#7ff0ff'); SFX.counter(); sparks(e.x, e.y, '#7ff0ff', 14); RINGS.push({ x: e.x, y: e.y, r: 10, a: 1 }); break;
+      case 'dizzy': notice('¡MAREADO!', e.f === 1 ? 2 : 1, '#ffe14d'); SFX.counter(); break;
+      case 'sblock': { playBlock(e.str === 'H' || e.special || e.isSuper); const d = fighterOf(s, e.f); rumbleSide(e.f, .1, .35, 60); if (d.sbar < SB_MAX * .3) shake(3); break; }
+      case 'sbOff': { const d = fighterOf(s, e.f), [x, y] = sbPos(d); FX.push({ k: 'sbfade', x, y, face: d.facing, h: d.h, col: sbCol(d.sbar / SB_MAX), age: 0, life: 14 }); break; }
+      case 'sbBreak': { const d = fighterOf(s, e.f), [x, y] = sbPos(d); FX.push({ k: 'sbfade', x, y, face: d.facing, h: d.h, col: 'r', fast: true, age: 0, life: 8 }); notice('¡LOW SUGAR!', e.f === 1 ? 2 : 1, '#ff3a3a'); shake(12); SFX.ko && SFX.block(); rumbleSide(e.f, 1, 1, 300); break; }
+      case 'alpha': notice('ALPHA!', e.f, '#ffd21a'); SFX.counter(); sparks(e.x, e.y, '#ffd21a', 16); if (!SET.reduceFlash) whiteout = 4; break;
+      case 'kawarimi': FX.push({ k: 'doll', x: e.x, age: 0, life: 110 }); SFX.boom(); candyBurst(e.x, e.y, 34, 0, 1.4, 'wrap'); confetti(e.x, e.y, 30); sugar(e.x, e.y, 30); notice('KAWARIMI!', e.f, '#bfe8ff'); break;
+      case 'cling': SFX.land(); sparks(e.x, e.y, '#bfe8ff', 6, true); break;
+      case 'demonFinale': superCut = { f: fighterOf(s, e.f), name: 'RAGING DRAGON', t: 0, demon: true }; FT.focus = null; FT.demonPose = e.f; SFX.superFx(); break;   // gana con el RAGING DRAGON: se queda de espaldas
+      case 'cine': FT.focus = { x: e.x, y: e.y, t: e.t }; shake(5); break;   // súper cinemático: cámara encima del impacto
+      case 'cineEnd': shake(e.demon ? 30 : 18); if (!SET.reduceFlash) whiteout = e.demon ? 8 : 4; if (e.demon) { banner = { t: 'RAGING DRAGON!', big: 84, t0: FT.tick, dur: 80, y: 300 }; FT.focus = { x: e.x, y: e.y, t: 36 }; } break;
+      case 'splat': FT.focus = { x: e.x, y: e.y, t: 40 }; shake(28); candyBurst(e.x, e.y, 36, 0, 1.6, 'wrap'); confetti(e.x, e.y, 30); FT.noHitSfx = FT.tick; playFx('sfx_splat', 1, 1, () => SFX.hitH());   /* sonido propio, sin el letrero WALL SPLAT */ if (!SET.reduceFlash) whiteout = 5; break;
+      case 'roll': dust(e.x); dust(e.x - 20); break;
+      case 'wallPound': shake(20); sparks(e.x, GROUND - 200, '#ffd21a', 14); candyBurst(e.x, GROUND - 160, 10, 0, 1.2, 'wrap'); break;
+      case 'lotusSlam': shake(26); candyBurst(e.x, GROUND - 20, 40, 0, 1.8, 'wrap'); confetti(e.x, GROUND - 40, 40); if (!SET.reduceFlash) whiteout = 6; break;
+      case 'target': SFX.whoosh(); break;
+      case 'autoFinish': notice('AUTO COMBO x5!', e.f, '#ffd21a'); break;
+      case 'swing': SFX.whoosh(); break;
+      case 'jump': SFX.jump(); puff(0, fighterOf(s, e.f).x, 1.2, fighterOf(s, e.f).vx > 0); break;
+      case 'land': SFX.land(); puff(1, e.x, e.heavy ? 1.6 : 1.2); if (e.heavy) shake(6); break;
+      case 'dash': { const f = fighterOf(s, e.f), right = (f.state === 'bdash' ? -f.facing : f.facing) > 0; SFX.dash(); puff(2, f.x + (right ? -50 : 50), 1.3, right); break; }
+      case 'grab': SFX.grab(); sparks(e.x, e.y, '#ffd21a', 10); rumbleSide(e.f === 1 ? 2 : 1, .7, .4, 160); break;
+      case 'tech': SFX.tech(); sparks(e.x, e.y, '#8fe3ff', 16, true); notice('¡ESCAPE!', 0, '#8fe3ff'); break;
+      case 'empty': tone(1800, .03, 'square', .06); tone(1200, .03, 'square', .05, 0, .05); notice('SIN BALAS', e.f, '#ff9b6b'); break;
+      case 'reloadEx': notice('EX RELOAD!', e.f, '#7ff0ff'); playSample('sfx_reload1', 1); sparks(e.x, e.y, '#ffd23a', 14); RINGS.push({ x: e.x, y: e.y, r: 10, a: 1 }); break;
+      case 'phantom': notice('PHANTOM ARRAY', e.f, '#c9a2ff'); SFX.counter(); RINGS.push({ x: e.x, y: e.y, r: 10, a: 1 }); sparks(e.x, e.y, '#c9a2ff', 20); break;
+      case 'phantomEnd': break;
+      case 'reloadStart': reloadSnd(e.f, e.ammo, e.max); break;
+      case 'reloadStop': reloadSnd(e.f, -1); break;
+      case 'pickup': {   // el pistolero recoge un dulce del piso: +1 bala
+        let bi = -1, bd = 1e9; CANDIES.forEach((c, i) => { if (c.ground) { const dd = Math.abs(c.x - e.x); if (dd < bd) { bd = dd; bi = i; } } });
+        if (bi >= 0 && bd < 90) { const c = CANDIES.splice(bi, 1)[0]; sparks(c.x, c.y - 10, '#ffd23a', 6); }
+        playSample('sfx_reload1', .7); break;
+      }
+      case 'ricochet': sparks(e.x, e.y, '#ffd23a', 10); tone(2400, .05, 'triangle', .06, -1200); break;
+      case 'bounce': playSample('sfx_bounce', .7, SFX.land); break;
+      case 'selfBlast': for (let k = 0; k < 26; k++) FX.push({ k: 'steam', x: e.x + (Math.random() - .5) * 160, y: e.y + (Math.random() - .5) * 220, vx: (Math.random() - .5) * 2.4, vy: -.5 - Math.random() * 1.2, r: 22 + Math.random() * 26, life: 50, max: 50 }); playSample('sfx_seal3', .8); FX.push({ k: 'doll', x: e.x, age: 0, life: 240, stay: true }); break;
+      case 'poof': sugar(e.x, e.y, 40); confetti(e.x, e.y, 30); sparks(e.x, e.y, '#8fe3ff', 18); SFX.ok(); notice('KAWARIMI!', e.f, '#8fe3ff'); break;
+      case 'katsuSnd': playSample('sfx_katsu', 1.8); FT.katsu = 54; break;
+      case 'seal': {   // sello de mano: un chasquido por pose + golpe grave que se hunde
+        playSample('sfx_seal' + e.n, 1);
+        tone(150, .55, 'sine', .3, .35); tone(80, .8, 'triangle', .22, .5); noise(.35, .2, 260); shake(5); rumbleSide(e.f, .5, .2, 160); break;
+      }
+      case 'blast': playSample('sfx_boom', 1, SFX.boom); FX.push({ k: 'gun', x: e.x, y: e.y - 30, dir: 1, f0: 2, f1: 11, life: 34, max: 34, sc: 2.3 }); candyBurst(e.x, e.y, 10, 0, 1.3, 'wrap'); shake(10); sparks(e.x, e.y, '#ffd21a', 16); break;
+      case 'proj': case 'trap':
+        if (e.kind === 'grenade') { playSample('sfx_toss', .9, SFX.whoosh); }
+        else if (e.kind === 'bullet') { if (e.name === 'LAST BULLET') playSample('sfx_deagle', 1, gunShot); else gunShot(); const f = fighterOf(s, e.f); FX.push({ k: 'gun', x: e.x - e.dir * 20, y: e.y, dir: e.dir, f0: 0, f1: 1, life: 7, max: 7, sc: 1 }); f.recoil = 6; }
+        else SFX.proj(); break;
+      case 'parry': {   // parry (→) / SUGAR GUARD (↓): golpe desviado al defender; sin letrero COUNTER
+        const d = fighterOf(s, e.f); SFX.parry(e.low); notice(e.low ? 'SUGAR GUARD!' : 'SUGAR PARRY!', e.f, e.low ? '#8cff3a' : '#7fd7ff');
+        FX.push({ k: 'shield', x: contactX(s, e.f, e.x), y: e.y, face: d.facing, age: 0, life: 30, big: true, sc: 1 });
+        sparks(e.x, e.y, e.low ? '#d8ffb0' : '#cdf4ff', 12, true); rumbleSide(e.f, .2, .5, 80);
+        break;
+      }
+      case 'armor':   // MODO INSULIN: el golpe se absorbe sin interrumpir el ataque
+        SFX.block(); sparks(e.x, e.y, '#ffd21a', 14, true); notice('SUPER ARMOR', e.f, '#ffd21a'); rumbleSide(e.f, .3, .4, 70); break;
+      case 'fizzle': sparks(e.x, e.y, '#fff', 10, true); break;
+      case 'clash': SFX.block(); sparks(e.x, e.y, '#fff', 14, true); notice('¡CHOQUE!', 0, '#fff'); break;
+      case 'hit': {
+        const d = fighterOf(s, e.f), str = e.isSuper ? 'H' : e.str || 'M';
+        d.flash = 6; clawFX(fighterOf(s, e.a), e.x, e.y, true);
+        if (e.pkind === 'grenade') { playSample('sfx_boom', 1, SFX.boom); FX.push({ k: 'gun', x: e.x, y: e.y - 20, dir: 1, f0: 2, f1: 11, life: 34, max: 34, sc: 2.3 }); shake(10); }
+        else if (e.pkind === 'blast') {}
+        else if (e.proj && fighterOf(s, e.a).ch.gun) FX.push({ k: 'gun', x: e.x, y: e.y, dir: e.dir || 1, f0: 2, f1: 11, life: 30, max: 30, sc: 1.3 });
+        if (FT.noHitSfx !== FT.tick) playHit(str, e.kick, e.combo); SFX.wrapper();   // el 3er golpe del SUGAR IMPACT trae su propio sonido
+        { const at = fighterOf(s, e.a); if (at.hp > 0 && at.hp <= RAGE_HP) {   // MODO INSULIN: los golpes suenan como estruendos, más fuertes y graves
+          const k = str === 'H' || e.isSuper ? 1.4 : str === 'M' ? 1.15 : 1;
+          tone(38, .55, 'sawtooth', .26 * k, -18); tone(24, .8, 'sine', .55 * k, -6); tone(30, .6, 'square', .12 * k, -10); noise(.34, .34 * k, 80); if (str !== 'L') { noise(.65, .26 * k, 55, .04); tone(30, .95, 'triangle', .4 * k, -9, .05); tone(19, 1, 'sine', .45 * k, -4, .08); }
+          shake(6 * k); rumbleSide(e.f, .9, .7, 220); } }
+        const n = e.isSuper ? 10 : str === 'H' ? 7 : str === 'M' ? 4 : 2;
+        candyBurst(e.x, e.y, n + (e.special ? 4 : 0), e.dir, str === 'H' || e.isSuper ? 1.4 : 1, d.id);
+        FX.push({ k: 'hitfx', x: contactX(s, e.f, e.x), y: e.y, dir: e.dir || 1, age: 0, life: 24, sc: e.isSuper ? 1.35 : str === 'H' ? 1.15 : str === 'M' ? .9 : .7 });   // chispa de impacto
+        shake(e.isSuper ? 14 : str === 'H' ? 10 : str === 'M' ? 5 : 2);
+        if (e.bite) { FX.push({ k: 'chomp', x: contactX(s, e.f, e.x), y: e.y, dir: e.dir || 1, age: 0, life: 22, max: 22, sc: e.isSuper ? 1.3 : 1 }); tone(180, .08, 'square', .12, .5); tone(95, .12, 'sawtooth', .1, .5, .05); }   // ¡ÑAM!
+        if (FT.demonOn) for (let q = 0; q < 3; q++) {   // RAGING DRAGON: impactos por toda la pantalla negra
+          const Z = FT.zoom || 1, rx = FT.cam + 640 + (Math.random() - .5) * 1180 / Z, ry = GROUND + (90 + Math.random() * 500 - GROUND) / Z;
+          FX.push({ k: 'hitfx', x: rx, y: ry, dir: Math.random() < .5 ? 1 : -1, age: 0, life: 24, sc: (.8 + Math.random() * .9) / Z });
+          if (Math.random() < .6) burstSprite(rx, ry, true);
+        }
+        if (e.counter || e.punish) {
+          if (e.proj ? e.isSuper : e.str === 'H' || e.special || e.isSuper) {   // COUNTER fuerte (puño/patada fuerte, habilidad o súper): letrero gigante atrás + close up
+            counterBg(e.dir || 1); playSample('sfx_counter.ogg', 1, SFX.counter); FT.ctrSign = null; FT.focus = { x: e.x, y: e.y, t: 66 }; shake(10);
+          } else { counterSign(e.a); SFX.counter(); }   // COUNTER pequeño (golpe débil/medio o proyectil pequeño): letrero a un lado, sin close up
+        }
+        if (e.combo >= 5 && !FT.sweet[e.a]) { FT.sweet[e.a] = true; notice('SWEET COMBO!', e.a, '#ff3fc0'); }
+        if (e.combo <= 1) FT.sweet[e.a] = false;
+        rumbleSide(e.f, str === 'H' ? .9 : .5, str === 'L' ? .4 : .8, str === 'H' ? 200 : 100);
+        rumbleSide(e.a, 0, .25, 60);
+        break;
+      }
+      case 'trio3': FT.noHitSfx = FT.tick; playFx('sfx_trio3', 1, 1, () => SFX.hitH()); break;   // SUGAR IMPACT (nivel 2 de Llamato): tercer golpe
+      case 'block': { const big = e.str === 'H' || e.special || e.isSuper; playBlock(big); FX.push({ k: 'shield', x: contactX(s, e.f, e.x), y: e.y, face: fighterOf(s, e.f).facing, age: 0, life: 30, big: true, sc: big ? 1 : .8, heat: Math.min(1, (fighterOf(s, e.f).stunV || 0) / STUN_MAX) }); rumbleSide(e.f, .1, .3, 50); break; }
+      case 'ko': daleStop(); SFX.ko(); SFX.hitH(); hudAnim = { k: 'ko', t: 0, y: 300 }; banner = e.double ? { t: 'DOBLE', big: 60, t0: FT.tick, dur: 130, y: 480 } : null; vo('ko', 'K.O.!'); crowdSwell(); candyBurst(e.x, e.y, 40, e.dir, 1.8, fighterOf(s, e.f).id); confetti(e.x, e.y, 50); shake(18); if (!SET.reduceFlash) whiteout = 8; rumbleSide(e.f, 1, 1, 500); break;
+      case 'dale': hudAnim = { k: 'title', row: 3, t: 0, hold: 1e9, y: 175, pulse: true }; crowdSwell(.4, 4);   /* sin la voz DALE DALE DALE: solo el letrero */ break;
+      case 'pinality': hudAnim = null; SFX.superFx(); tone(55, 1.1, 'sawtooth', .18, .5); rumbleSide(e.f, .4, .8, 600); FT.fsDone = FT.tick; break;
+      case 'fsStep': { const off = Math.abs(s.phaseT - fsArr(e.i)); (FT.fsJudge = FT.fsJudge || [])[e.i] = off <= 5 ? { t: FT.tick, txt: 'PERFECT!', col: '#7ff0ff' } : off <= 11 ? { t: FT.tick, txt: 'GREAT', col: '#8be22a' } : off <= 20 ? { t: FT.tick, txt: 'GOOD', col: '#ffe14d' } : { t: FT.tick, txt: 'OK', col: '#d9c6ff' }; }
+        FT.fsGlow[e.i] = FT.tick; SFX.fsNote(e.i, e.n); rumbleSide(e.f, .15 + .1 * e.i, .2, 60); break;   // ficha del comando acertada
+      case 'kageHold': notice('¡KAGE: SUJETADO!', e.f === 1 ? 2 : 1, '#8fd0ff'); sparks(e.x, e.y, '#8fd0ff', 10, true); SFX.grab(); break;
+      case 'kageFree': break;
+      case 'fsAct': fsActFX(s, e); break;
+      case 'shotFire': gunShot(); FX.push({ k: 'gun', x: e.x, y: e.y, dir: e.x < e.tx ? 1 : -1, f0: 0, f1: 1, life: 10, max: 10, sc: 1.2 }); FX.push({ k: 'slowbullet', x0: e.x, y0: e.y, x1: e.tx, y1: e.ty, t0: FT.tick, dur: e.dur || 10, life: 30, max: 30 }); break;
+      case 'fGrenade': playSample('sfx_toss', .9); FX.push({ k: 'fgren', x0: e.x, y0: e.y, x1: e.tx, y1: e.ty, t0: FT.tick, dur: 32, life: 80, max: 80 }); break;
+      case 'bodyBlast': hudAnim = null; SFX.boom(); explodeFX(s, Object.assign({ bodyOnly: true }, e)); rumbleSide(e.f, 1, 1, 500); break;
+      case 'headPop': sparks(e.x, e.y, '#fff', 16); candyBurst(e.x, e.y, 18, 0, 1.4); break;
+      case 'headshot': hudAnim = null; SFX.boom(); headFX(s, e); fiestaBanner(); rumbleSide(e.f, 1, 1, 700); rumbleSide(e.a, .6, .6, 400); break;
+      case 'explode': hudAnim = null; SFX.boom(); explodeFX(s, e); if (fighterOf(s, e.a).ch.seals) FT.bannerAt = 80; else fiestaBanner(); rumbleSide(e.f, 1, 1, 700); rumbleSide(e.a, .6, .6, 400); break;
+      case 'timeup': banner = { t: '¡TIEMPO!', big: 130, t0: FT.tick, dur: 120 }; announce('Time up!'); crowdSwell(); break;
+      case 'perfect': banner = { t: 'PERFECT!', big: 130, t0: FT.tick, dur: 110, y: 380 }; announce('Perfect!'); break;
+      case 'draw': banner = { t: 'EMPATE', big: 130, t0: FT.tick, dur: 110 }; announce('Draw!'); break;
+      case 'matchEnd': {
+        const w = e.f ? fighterOf(s, e.f) : null; hudAnim = null;
+        banner = { t: w ? w.ch.name + ' GANA' : 'EMPATE', big: 100, t0: FT.tick, dur: 0, y: 250 };
+        { const say = w ? w.ch.name.replace('-8', ' eight').toLowerCase() + ' wins!' : 'Draw game!'; if (w && (w.id === 'kara' || w.id === 'llama')) vo('win_' + w.id, say); else announce(say); }
+        FT.endT = 1; FT.endHash = s.hash(); FT.endFrame = s.frame; confetti(640 + FT.cam, 200, 120);
+        break;
+      }
+    }
+    if (FT.tut) tutEvent(s, e);
+  }
+  s.events.length = 0;
+}
+
+/* ---------- Tutorial ---------- */
+function tutorIntent(s) {
+  const L = LESSONS[FT.tut.i], f = s.p2, o = s.p1, I = {};
+  if (!L || FT.tut.doneT) return 0;
+  const d = o.x - f.x, dist = Math.max(0, Math.abs(d) - (f.gap || 0) - (o.gap || 0)), tw = d > 0 ? 'right' : 'left';
+  if (L.id === 'block') { if (dist > 210) I[tw] = true; else if (f.state === 'idle' && s.frame % 45 === 0) I.pM = true; }
+  if (L.id === 'blocklow') { if (dist > 220) I[tw] = true; else { I.down = true; if (s.frame % 50 === 0 && ['idle', 'crouch'].includes(f.state)) I.pHK = true; } }
+  return encodeIntent(I);
+}
+function tutEvent(s, e) {
+  const T = FT.tut, L = LESSONS[T.i]; if (!L || T.doneT) return; const P = T.prog;
+  const ok = () => { T.doneT = 1; SFX.ok(); notice('¡BIEN HECHO!', 0, '#8be22a'); announce('Great!'); };
+  switch (L.id) {
+    case 'jump': if (e.type === 'jump' && e.f === 1 && (P.n = (P.n || 0) + 1) >= 3) ok(); break;
+    case 'dash': if (e.type === 'dash' && e.f === 1) { if (s.p1.state === 'dash') P.f = 1; else P.b = 1; if (P.f && P.b) ok(); } break;
+    case 'normals': if (e.type === 'hit' && e.a === 1 && !e.special && !e.isSuper && !e.throwHit) { P[e.str] = 1; if (P.L && P.M && P.H) ok(); } break;
+    case 'block': if (e.type === 'block' && e.f === 1 && (P.n = (P.n || 0) + 1) >= 3) ok(); break;
+    case 'blocklow': if (e.type === 'block' && e.f === 1 && s.p1.crouch && (P.n = (P.n || 0) + 1) >= 2) ok(); break;
+    case 'grab': if (e.type === 'grab' && e.f === 1 && !e.cmd) ok(); break;
+    case 'special': if (e.type === 'special' && e.f === 1) ok(); break;
+    case 'combo': if (e.type === 'hit' && e.a === 1 && e.combo >= 3) ok(); break;
+    case 'super': if (e.type === 'super' && e.f === 1) ok(); break;
+  }
+}
+function tutFrame(s) {
+  const T = FT.tut, L = LESSONS[T.i], P = T.prog;
+  if (T.endT) { if (++T.endT > 200) { FT = null; mainMenu(4); } return; }
+  if (T.doneT) {
+    if (++T.doneT > 80) {
+      T.i++; T.prog = {}; T.doneT = 0; s.resetPositions('center');
+      if (T.i >= LESSONS.length) { T.endT = 1; banner = { t: '¡TUTORIAL COMPLETO!', big: 80, t0: FT.tick, dur: 0 }; announce('Tutorial complete!'); SFX.start(); confetti(960, 200, 120); }
+    }
+    return;
+  }
+  if (!L) return;
+  const p = s.p1;
+  if (L.id === 'walk' && p.state === 'walk') { if (Math.sign(p.vx) === p.facing) P.f = (P.f || 0) + 1; else P.b = (P.b || 0) + 1; if (P.f > 40 && P.b > 40) { T.doneT = 1; SFX.ok(); notice('¡BIEN HECHO!', 0, '#8be22a'); } }
+  if (L.id === 'crouch') { if (p.state === 'crouch') P.c = (P.c || 0) + 1; if (P.c > 45) { T.doneT = 1; SFX.ok(); notice('¡BIEN HECHO!', 0, '#8be22a'); } }
+}
+function tutProgressText() {
+  const T = FT.tut, L = LESSONS[T.i], P = T.prog; if (!L) return '';
+  switch (L.id) {
+    case 'walk': return `Adelante ${Math.min(100, (P.f || 0) * 2.5) | 0}% · Atrás ${Math.min(100, (P.b || 0) * 2.5) | 0}%`;
+    case 'jump': return `Saltos ${P.n || 0}/3`;
+    case 'crouch': return `${Math.min(100, (P.c || 0) * 2.2) | 0}%`;
+    case 'dash': return `Avance ${P.f ? '✓' : '·'}  Retroceso ${P.b ? '✓' : '·'}`;
+    case 'normals': return `L ${P.L ? '✓' : '·'}  M ${P.M ? '✓' : '·'}  H ${P.H ? '✓' : '·'}`;
+    case 'block': return `Bloqueos ${P.n || 0}/3`;
+    case 'blocklow': return `Bloqueos bajos ${P.n || 0}/2`;
+    default: return L.goal;
+  }
+}
+function drawTutorial() {
+  const T = FT.tut, L = LESSONS[T.i]; if (!L || T.endT) return;
+  ctx.save(); ctx.fillStyle = 'rgba(12,3,24,.78)'; ctx.strokeStyle = '#ff3fc0'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(290, 150, 700, 112, 10) : ctx.rect(290, 150, 700, 112); ctx.fill(); ctx.stroke();
+  strokeText(`LECCIÓN ${T.i + 1}/${LESSONS.length} · ${L.title}`, 640, 174, 30, '#ffe14d', '#1a0630', 6);
+  let txt = L.text; if (L.id === 'special' || L.id === 'super' || L.id === 'combo') txt = txt.split(/ (?=NORMAL:)/)[FT.sim.p1.ctrl === 'NORMAL' && /NORMAL:/.test(txt) ? 1 : 0] || L.text;
+  strokeText(txt, 640, 210, 19, '#fff', '#1a0630', 4, 'center', 'Bangers');
+  strokeText(T.doneT ? '¡COMPLETADO!' : tutProgressText(), 640, 242, 22, T.doneT ? '#8be22a' : '#8fe3ff', '#1a0630', 5, 'center', 'Bangers');
+  ctx.restore();
+}
+
+/* ---------- Paso del combate ---------- */
+function fightStep() {
+  const s = FT.sim;
+  // superposiciones: lista de movimientos, pausa, resultados
+  if (FT.view === 'moves') { const I = menuInput(-1); if (I.back || I.ok || I.start || pointerJust) { SFX.back(); $('#moves').classList.remove('on'); FT.view = 'pause'; openPause(); } return; }
+  if (FT.view === 'pause') {
+    const I = menuInput(-1); if (I.start || kjust.KeyN) { if (FT.fpMenu) { closePause(); startFight(); return; } closePause(); return; }
+    if (G.mode === 'training' && (I.tabL || I.tabR)) { SFX.move(); openPause(((FT.ptab || 0) + (I.tabR ? 1 : -1) + PTABS.length) % PTABS.length); return; }
+    if (G.mode === 'training' && FT.ptab === PT_MOVES) { const ml = $('#pause .mlist'); if (I.up) ml.scrollTop -= 90; if (I.down) ml.scrollTop += 90; if (I.back) { SFX.back(); closePause(); } return; }
+    listUpdate(FT.list, I); return;
+  }
+  if (FT.view === 'results') { const I = menuInput(-1), cur = FT; listUpdate(FT.list, Object.assign(I, { back: false })); if (FT !== cur) return; }
+  else if (!lockT) { const I = menuInput(-1); if (FT.net) { if (I.start) netEscape(); if (!FT) return; } else if (FT.rec && (I.start || kjust.KeyN || kjust.Enter)) { stopRec(); return; } if (!FT.net && (I.start || kjust.KeyN || kjust.Enter || (FT.replay && I.back))) { if (FT.replay) { showResults(); return; } openPause(); return; } }
+  // reinicio rápido en entrenamiento (R o botón CREATE/SHARE)
+  if (s.training && !FT.replay && (kjust.KeyR || padDown(0, 'select'))) {
+    const k = SET.keys.p1, held = a => k[a].some(c => keys[c]) || pads[0][a];
+    s.resetPositions(held('left') ? 'left' : held('right') ? 'right' : G.tset.reset); FX = []; CANDIES = []; SFX.ok();
+  }
+  let i1 = 0, i2 = 0;
+  if (FT.replay) {
+    if (FT.ri >= FT.replay.length) { if (FT.view !== 'results') showResults(); }
+    else[i1, i2] = FT.replay[FT.ri++];
+  } else if (FT.net) {
+    if (s.slowmo && ((FT.slowC = (FT.slowC || 0) + 1) & 3)) return;
+    if (FT.focus && FT.focus.t > 0) { FT.focus.t--; if ((FT.focusC = (FT.focusC || 0) + 1) % 3) { camFocus(s); return; } }
+    const both = netInputs(s); if (!both) return;
+    [i1, i2] = both;
+  } else if (FT.view !== 'results') {
+    i1 = G.mode === 'cpucpu' ? (rawFightInput(0, true), cpuIntent(s, s.p1, s.p2)) : rawFightInput(0, G.p2.cpu);
+    i2 = G.mode === 'fiesta' ? 0 : !G.p2.cpu ? rawFightInput(1) : G.mode === 'training' ? dummyIntent(s, s.p2, s.p1, s.tset) : G.mode === 'tutorial' ? tutorIntent(s) : cpuIntent(s, s.p2, s.p1);
+    if (G.mode === 'training' && !G.trials && G.p2.cpu) {
+      if (FT.rec) {   // grabando: el mando de J1 controla al muñeco
+        if (FT.rec.cd > 0) { FT.rec.cd--; i1 = 0; i2 = 0; }
+        else { i2 = i1; i1 = 0; FT.rec.data.push(relDir(i2, s.p2.facing)); if (FT.rec.data.length >= 600) stopRec(); }
+      } else if (G.playOn.some((on, k) => on && G.recSlots[k])) {   // reproduce los slots activos, uno tras otro al azar
+        if (FT.pcur == null || FT.pcur < 0 || !G.playOn[FT.pcur] || !G.recSlots[FT.pcur]) { const L = G.playOn.map((on, k) => on && G.recSlots[k] ? k : -1).filter(k => k >= 0); FT.pcur = L[(Math.random() * L.length) | 0]; FT.pi = 0; }
+        const R = G.recSlots[FT.pcur];
+        if (FT.pi < R.length) i2 = relDir(R[FT.pi], s.p2.facing); else i2 = 0;
+        if (++FT.pi >= R.length + 40) { FT.pi = 0; FT.pcur = -1; }
+      }
+    }
+  }
+  if (G.mode === 'fiesta' && !FT.replay) {   // práctica: el rival queda aturdido al empezar y todo se repite tras el remate
+    if (s.phase === 'fight' && !FT.fpDone) { FT.fpDone = true; s.p1.wins = 1; s.p2.hp = 0; s.knockout(s.p1, s.p2); }
+    if (FT.fpDone && !FT.fpMenu && ((s.phase === 'ko' && s.phaseT >= 150) || s.phase === 'trans' || s.phase === 'end')) { FT.fpMenu = true; openRetry(); return; }
+  }
+  if (!FT.net && s.slowmo && ((FT.slowC = (FT.slowC || 0) + 1) & 3)) return;
+  if (!FT.net && FT.focus && FT.focus.t > 0) { FT.focus.t--; if ((FT.focusC = (FT.focusC || 0) + 1) % 3) { camFocus(s); return; } }   // cámara lenta del SUGAR COUNTER (solo el ritmo; la simulación no cambia)   // cámara lenta (solo la animación; la simulación no cambia)
+  s.step(i1, i2);
+  if (FT.net) { netAfterStep(s); if (!FT) return; }
+  // historial de entradas de J1 para entrenamiento
+  if (s.training) {
+    const b = s.p1.buf[s.p1.buf.length - 1];
+    if (b) { const btn = ['LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'SP', 'SU'].filter((_, i) => b.p & (1 << i)).join('+'), h = FT.hist[FT.hist.length - 1];
+      if (h && h.d === b.d && !btn && !h.btn) h.n++; else { FT.hist.push({ d: b.d, btn, n: 1 }); if (FT.hist.length > 30) FT.hist.shift(); } }
+  }
+  if (FT.trial) trialFrame(s);
+  {   // MODO INSULIN: mientras alguien está en rojo (≤ RAGE_HP) suena la pista INSULIN; al salir vuelve la música del escenario donde iba
+    const raging = s.phase === 'fight' && !FT.replay && [s.p1, s.p2].some(f => !f.gone && f.hp > 0 && f.hp <= RAGE_HP);
+    if (raging !== !!FT.insMusic && (raging || s.phase === 'fight')) {
+      FT.insMusic = raging;
+      const st = STAGES.find(x => x.id === G.stage) || STAGES[0];
+      setTrack(raging ? 'insulin' : st.music, raging).catch(() => {});
+      if (raging) beatMapLoad('insulin');
+    }
+  }
+  FT.demonOn = [s.p1, s.p2].some(f => f.move && f.move.type === 'demon' && f.cineOn);   // RAGING DRAGON en curso: pantalla negra
+  FT.demonA = (FT.demonA || 0) + ((FT.demonOn ? 1 : 0) - (FT.demonA || 0)) * (FT.demonOn ? .5 : .35);
+  handleEvents(s);
+  for (const f of [s.p1, s.p2]) if (f.state === 'attack' && f.move && f.ch.clawFx && (f.move.special || f.move.isSuper) && f.mf >= (f.move.st || 1)) { const tag = f.moveId + ':' + (f.t - f.mf); if (f.fxTag !== tag) { f.fxTag = tag; clawFX(f, f.x + f.facing * (f.hw + 70), f.y - f.h * .55, false); } }
+  if (FT === null) return;
+  if (s.phase === 'intro' && s.phaseT === 1 && s.round > 1) { FX = []; CANDIES = CANDIES.filter(c => c.ground); SHARDS = []; RINGS = []; NOTICES = []; banner = null; }
+  if (FT.tut) { tutFrame(s); if (FT === null) return; }
+  // cámara (sigue el centro de los dos luchadores)
+  // se aleja (zoom out) cuando los luchadores están lejos para dar más espacio
+  const geo = FT.cfg.geo || {}, gap = Math.abs(s.p1.x - s.p2.x);
+  let zt = geo.zk ? clamp(geo.zk / (gap + geo.zoff), geo.zmin, geo.zmax) : clamp(1280 / (gap + 560), .82, 1);
+  const foc = FT.focus && FT.focus.t > 0; if (foc) zt = Math.max(zt, 1.45);
+  FT.zoom = (FT.zoom || 1) + (zt - (FT.zoom || 1)) * .08;
+  const W = 1280 / FT.zoom, bl = geo.bgL != null ? geo.bgL : 0, br = geo.bgR != null ? geo.bgR : WORLD_W;
+  const spl = [s.p1, s.p2].find(q => q.splat || q.state === 'wallsplat');   // WALL SPLAT: la cámara sigue al rival lanzado
+  const target = clamp(foc ? FT.focus.x : spl ? spl.x : (s.p1.x + s.p2.x) / 2, bl + W / 2, br - W / 2) - 640;
+  FT.cam += (target - FT.cam) * (foc ? .2 : .12);
+  // efectos visuales
+  FT.tick++;
+  const demonPose = superCut && superCut.demon;   // RAGING DRAGON: el K.O. espera a que termine la pose de espaldas
+  if (hudAnim && !(demonPose && hudAnim.k === 'ko')) hudAnim.t += 1000 / 60;
+  if (superCut && ++superCut.t > (superCut.demon ? 122 : 46)) {
+    if (superCut.demon) { FX.length = CANDIES.length = SHARDS.length = RINGS.length = 0; whiteout = 0; }   // tras la pose: sin rastro de golpes ni dulces
+    superCut = null;
+  }
+  if (whiteout > 0) whiteout--;
+  if (FT.bannerAt && --FT.bannerAt === 0) fiestaBanner();   // cuando todo cayó al piso
+  { const tgt = s.phase === 'pinality' ? .55 : (s.exploded && s.phase === 'ko' && s.phaseT < 80) ? .96 : 0; FT.blackA = (FT.blackA || 0) + (tgt - (FT.blackA || 0)) * (tgt ? .12 : .05); }
+  for (const f of [s.p1, s.p2]) if (f.flash > 0) f.flash--;
+  if (!s.hitstop) { updFX(); kickCandies(s); }
+  if (FT.endT && !FT.replay && FT.view !== 'results' && ++FT.endT > 170) showResults();
+}
+
+/* ---------- Pausa ---------- */
+const DUMMY = [['stand', 'DE PIE'], ['crouch', 'AGACHADO'], ['jump', 'SALTANDO'], ['attackM', 'ATACA'], ['cpu', 'CPU']];
+const BLOCK = [['none', 'NUNCA'], ['all', 'SIEMPRE'], ['after1', 'TRAS EL 1er GOLPE']];
+const RESETS = [['center', 'CENTRO'], ['left', 'ESQUINA IZQ.'], ['right', 'ESQUINA DER.']];
+const cyc = (arr, cur, d) => arr[(arr.findIndex(a => a[0] === cur) + d + arr.length) % arr.length][0];
+const nameOf = (arr, cur) => (arr.find(a => a[0] === cur) || arr[0])[1];
+/* Pausa. En ENTRENAMIENTO va por pestañas (Q / E en teclado, L1 / R1 en mando): SALIR · PRÁCTICA · CONTROLES · MOVIMIENTOS */
+const PTABS = ['PAUSA', 'MUÑECO', 'VIDA Y BARRA', 'PANTALLA', 'GRABAR', 'JUGADOR', 'MOVIMIENTOS'], PT_MOVES = PTABS.length - 1;
+function openPause(tab) {
+  const s = FT.sim; FT.paused = true; FT.view = 'pause'; duckMusic(.3); $('#pause').classList.add('on');
+  const T = s.tset, sync = () => Object.assign(G.tset, { dummy: T.dummy, block: T.block, refill: T.refill, meter: T.meter, boxes: T.boxes, hp1: T.hp1, hp2: T.hp2, m1: T.m1, m2: T.m2 });
+  const exitTo = () => { closePause(); FT = null; mainMenu(); };
+  const sound = { label: 'OPCIONES DE SONIDO', value: () => `MÚS ${Math.round(SET.musicVol * 100)}% · EF ${Math.round(SET.sfxVol * 100)}%`, adj: d => { setSfxVol(clamp(Math.round((SET.sfxVol + d * .1) * 10) / 10, 0, 1)); }, desc: '←/→ cambia el volumen de efectos. La música se ajusta en Opciones.' };
+  const tabsEl = $('#pause .tabs'), ml = $('#pause .mlist');
+  let items;
+  if (G.mode === 'training') {
+    FT.ptab = tab != null ? tab : (FT.ptab || 0);
+    tabsEl.innerHTML = '<i>Q · L1</i>' + PTABS.map((t, i) => `<span class="${i === FT.ptab ? 'on' : ''}" data-i="${i}">${tr(t)}</span>`).join('') + '<i>E · R1</i>';
+    tabsEl.querySelectorAll('span').forEach(e => e.addEventListener('pointerdown', ev => { ev.preventDefault(); SFX.move(); openPause(+e.dataset.i); }));
+    tabsEl.style.display = '';
+    const t = FT.ptab;
+    // pestañas ordenadas de lo más usado a lo más técnico: PAUSA · MUÑECO · VIDA Y BARRA · PANTALLA · GRABAR · JUGADOR · MOVIMIENTOS
+    if (t === 0) items = [
+      { label: 'CONTINUAR', act: closePause },
+      { label: 'REINICIAR POSICIÓN', act: () => { s.resetPositions(G.tset.reset); FX = []; CANDIES = []; closePause(); }, desc: 'También en combate: R o CREATE. Mantén ←/→ al reiniciar para ir a una esquina.' },
+      { label: 'POSICIÓN AL REINICIAR', value: () => nameOf(RESETS, G.tset.reset), adj: d => { G.tset.reset = cyc(RESETS, G.tset.reset, d); }, desc: 'Dónde aparecen los dos luchadores al reiniciar la posición.' },
+      ...(FT.trial ? [
+        { label: 'SIGUIENTE TRIAL', act: () => { const R = FT.trial; R.i = (R.i + 1) % R.list.length; R.k = 0; R.done = 0; G.trialSt.i = R.i; s.resetPositions('center'); closePause(); } },
+        { label: 'TRIAL ANTERIOR', act: () => { const R = FT.trial; R.i = (R.i - 1 + R.list.length) % R.list.length; R.k = 0; R.done = 0; G.trialSt.i = R.i; s.resetPositions('center'); closePause(); } }] : []),
+      { label: 'REINICIAR COMBATE', act: () => { closePause(); startFight(); } },
+      { label: 'SELECCIONAR PERSONAJES', act: () => { closePause(); FT = null; G.mode = 'training'; enterSelect(); }, desc: 'Vuelve a la selección para cambiar de luchador, muñeco, color o control.' },
+      { label: 'SALIR AL MENÚ', act: exitTo }];
+    else if (t === 1) items = [   // todo lo que hace el muñeco
+      { label: 'MUÑECO', value: () => nameOf(DUMMY, T.dummy), adj: d => { T.dummy = cyc(DUMMY, T.dummy, d); sync(); }, desc: 'Qué hace el muñeco: quieto, agachado, saltando, CPU…' },
+      { label: 'BLOQUEO', value: () => nameOf(BLOCK, T.block), adj: d => { T.block = cyc(BLOCK, T.block, d); sync(); }, desc: 'Cuándo bloquea el muñeco tus golpes.' },
+      ...(G.trials ? [] : [
+      { label: 'SUGAR COUNTER', value: () => T.counter === 'always' ? 'SIEMPRE' : 'NORMAL', adj: () => { T.counter = T.counter === 'always' ? 'normal' : 'always'; G.tset.counter = T.counter; }, desc: 'SIEMPRE: cada golpe al muñeco es SUGAR COUNTER (cámara cerca y cámara lenta). NORMAL: solo al golpear su arranque o castigar un golpe fallado.' },
+      ]),
+      { label: 'TIPO DE CONTROL MUÑECO', value: () => s.p2.ctrl, adj: () => { s.p2.ctrl = s.p2.ctrl === 'AUTO' ? 'NORMAL' : 'AUTO'; G.p2.ctrl = s.p2.ctrl; } },
+      { label: 'COLOR MUÑECO', value: () => PALETTES[G.p2.color || 0].name, adj: d => { G.p2.color = ((G.p2.color || 0) + d + 4) % 4; setFighterColor(s.p2, G.p2.color); } }];
+    else if (t === 2) items = [   // vida y barras de los dos
+      { label: 'RECUPERAR VIDA', value: () => onoff(T.refill), adj: () => { T.refill = !T.refill; sync(); }, desc: 'Al terminar cada combo la vida y la barra vuelven a los valores de abajo.' },
+      ...[1, 2].map(n => { const f = n === 1 ? s.p1 : s.p2; return { label: n === 1 ? 'VIDA J1' : 'VIDA MUÑECO', value: () => (T['hp' + n] || 100) + ' %',
+        adj: d => { T['hp' + n] = clamp((T['hp' + n] || 100) + d * 5, 5, 100); f.hp = s.trainHp(f); sync(); },
+        desc: '←/→ cambia la vida en pasos de 5 %. Con 35 % o menos se activa INSULIN. Al terminar cada combo se rellena hasta este valor.' }; }),
+      { label: 'ENERGÍA INFINITA', value: () => onoff(T.meter === 'inf'), adj: () => { T.meter = T.meter === 'inf' ? 'normal' : 'inf'; if (T.meter === 'normal') { s.p1.meter = s.trainMeter(s.p1); s.p2.meter = s.trainMeter(s.p2); } sync(); } },
+      ...[1, 2].map(n => { const f = n === 1 ? s.p1 : s.p2; return { label: n === 1 ? 'BARRA SÚPER J1' : 'BARRA SÚPER MUÑECO',
+        value: () => T.meter === 'inf' ? f.meterMax / 1000 + ' / ' + f.meterMax / 1000 + ' ∞' : ((T['m' + n] != null ? T['m' + n] : f.meterMax) / 1000).toFixed(1).replace('.0', '') + ' / ' + f.meterMax / 1000,
+        adj: d => { const cur = T.meter === 'inf' ? f.meterMax : T['m' + n] != null ? T['m' + n] : f.meterMax; T['m' + n] = clamp(cur + d * 500, 0, f.meterMax); T.meter = 'normal'; f.meter = T['m' + n];
+          const o = n === 1 ? s.p2 : s.p1; o.meter = s.trainMeter(o); sync(); },
+        desc: '←/→ cambia la barra de súper en medios niveles (desactiva ENERGÍA INFINITA). Se rellena hasta este valor tras cada combo.' }; })];
+    else if (t === 3) items = [   // lo que se ve en pantalla
+      { label: 'MEDIDOR DE FRAME DATA', value: () => onoff(SET.frameData !== false), adj: () => { SET.frameData = SET.frameData === false; }, desc: 'Muestra inicio, activos, recuperación, daño y ventaja del último golpe.' },
+      { label: 'HISTORIAL DE ENTRADAS', value: () => onoff(SET.showInputs), adj: () => { SET.showInputs = !SET.showInputs; } },
+      { label: 'CAJAS DE COLISIÓN', value: () => onoff(T.boxes), adj: () => { T.boxes = !T.boxes; sync(); } },
+      { label: 'ESCENARIO', value: () => (STAGES.find(x => x.id === G.stage) || STAGES[0]).name, adj: d => { const i = STAGES.findIndex(x => x.id === G.stage); G.stage = STAGES[(i + d + STAGES.length) % STAGES.length].id; }, desc: '←/→ elige el escenario. Cambia al salir de la pausa.' },
+      sound,
+      { label: 'VIBRACIÓN', value: () => onoff(SET.vibration), adj: () => { SET.vibration = !SET.vibration; rumble(0, .8, .8, 200); } }];
+    else if (t === 4) items = G.trials ? [{ label: 'NO DISPONIBLE EN TRIALS', act: closePause }] : [   // 5 espacios para grabar y 5 para reproducir
+      ...[0, 1, 2, 3, 4].map(i => ({ label: 'GRABAR SLOT ' + (i + 1), value: () => G.recSlots[i] ? (G.recSlots[i].length / 60).toFixed(1) + ' s' : 'VACÍO', act: () => startRec(i), desc: 'Tras la cuenta atrás controlas al muñeco con tus controles (hasta 10 s). Pulsa PAUSA para terminar y guardar en este slot.' })),
+      ...[0, 1, 2, 3, 4].map(i => ({ label: 'REPRODUCIR SLOT ' + (i + 1), value: () => !G.recSlots[i] ? 'VACÍO' : G.playOn[i] ? 'SÍ' : 'NO', adj: () => { if (G.recSlots[i]) { G.playOn[i] = !G.playOn[i]; FT.pcur = -1; FT.pi = 0; } }, act: () => { if (G.recSlots[i]) { G.playOn[i] = !G.playOn[i]; FT.pcur = -1; FT.pi = 0; } }, desc: 'Los slots marcados con SÍ se reproducen uno tras otro al azar, en bucle.' })),
+      { label: 'BORRAR GRABACIONES', act: () => { G.recSlots = [null, null, null, null, null]; G.playOn = [false, false, false, false, false]; FT.pcur = -1; openPause(4); } }];
+    else if (t === 5) items = [   // tu luchador y tus controles
+      { label: 'TIPO DE CONTROL J1', value: () => s.p1.ctrl, adj: () => { s.p1.ctrl = s.p1.ctrl === 'AUTO' ? 'NORMAL' : 'AUTO'; G.p1.ctrl = s.p1.ctrl; }, desc: 'NORMAL: comandos clásicos (↓↘→ + golpe). AUTO: especiales con un botón + dirección.' },
+      { label: 'COLOR J1', value: () => PALETTES[G.p1.color || 0].name, adj: d => { G.p1.color = ((G.p1.color || 0) + d + 4) % 4; setFighterColor(s.p1, G.p1.color); } },
+      { label: 'TECLADO J1', value: () => 'WASD · Y U I · H J K · G · O · P', desc: 'Mover WASD · Puños Y U I · Patadas H J K · Sugar Block G · Especial O · Súper P. Se cambian en Opciones > Teclas.' },
+      { label: 'MANDO', value: () => '□ △ R1 · ✕ ○ R2 · L1 · L2', desc: 'Puños □ △ R1 · Patadas ✕ ○ R2 · Sugar Block L1 · Especial L2 · Súper L3/R3 · OPTIONS pausa.' }];
+    else items = [];
+    ml.style.display = t === PT_MOVES ? '' : 'none';
+    if (t === PT_MOVES) { ml.innerHTML = movesHTML(); ml.scrollTop = 0; }
+  } else {
+    tabsEl.style.display = 'none'; ml.style.display = 'none';
+    items = [{ label: 'CONTINUAR', act: closePause }, { label: 'LISTA DE MOVIMIENTOS', act: openMoves }];
+    if (G.mode === 'tutorial') items.push({ label: 'SALTAR LECCIÓN', act: () => { FT.tut.doneT = 79; closePause(); } });
+    if (G.mode !== 'tutorial') items.push({ label: 'REINICIAR COMBATE', act: () => { closePause(); startFight(); } });
+    items.push(sound, { label: 'SALIR AL MENÚ', act: exitTo });
+  }
+  FT.list = mkList($('#pause .items'), $('#pause .desc'), items, closePause, true);
+  $$('#pause .it').forEach(e => { e.style.padding = '3px 0 2px 9px'; });   // letra y brillo: CSS (estilo PRESS ANY BUTTON)
+}
+function openRetry() {   // fin de la PRÁCTICA FIESTALITY: reintentar
+  FT.paused = true; FT.view = 'pause'; duckMusic(.3); $('#pause').classList.add('on'); $('#pause h2').textContent = '¡FIESTALITY!';
+  $('#pause .tabs').style.display = 'none'; $('#pause .mlist').style.display = 'none';
+  const exitTo = () => { closePause(); FT = null; mainMenu(); };
+  FT.list = mkList($('#pause .items'), $('#pause .desc'), [
+    { label: 'REINTENTAR', desc: 'Repite la FIESTALITY con los mismos luchadores.', act: () => { closePause(); startFight(); } },
+    { label: 'CAMBIAR PERSONAJES', act: () => { closePause(); FT = null; G.mode = 'fiesta'; enterSelect(); } },
+    { label: 'SALIR AL MENÚ', act: exitTo }], () => { closePause(); startFight(); }, true);
+}
+function closePause() { $('#pause h2').textContent = tr('PAUSA'); if (!FT) return; FT.paused = false; FT.view = null; $('#pause').classList.remove('on'); duckMusic(1); lockT = 4; if (G.mode === 'training' && FT.stageAt && G.stage !== FT.stageAt) startFight(); }
+function drawKatsu() {   // ¡DOKAN!! (6 cuadros) sobre la última pose de manos, junto con la voz "¡Katsu!"
+  const sm = FT.sim, w0 = sm.winner; if (sm.phase !== 'pinality' || !w0 || !w0.ch.seals || sm.sealT0 == null) return;
+  const e = sm.phaseT - sm.sealT0 - 43, k = 53 - e, im = IMG.dokan; if (e < 0 || k <= 0) return;
+  const a = Math.min(1, k / 4);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a;
+  if (im && im.width) { const fi = Math.min(5, Math.floor(e / 3)), fw = im.width / 6, w = 640, h = w * im.height / fw, sh = e >= 15 && e < 23 ? (e & 1 ? 5 : -5) : 0; ctx.drawImage(im, fi * fw, 0, fw, im.height, 930 - w / 2 + sh, 175 - h / 2, w, h); }
+  ctx.restore();
+}
+function camFocus(s) {   // mientras dura la cámara lenta: acercar la cámara al golpe
+  FT.zoom += (1.45 - FT.zoom) * .14; const W = 1280 / FT.zoom, geo = FT.cfg.geo || {}, bl = geo.bgL != null ? geo.bgL : 0, br = geo.bgR != null ? geo.bgR : WORLD_W;
+  FT.cam += (clamp(FT.focus.x, bl + W / 2, br - W / 2) - 640 - FT.cam) * .2; FT.tick++; updFX();
+}
+function startRec(slot) { closePause(); if (!FT) return; FT.rec = { cd: 90, data: [], slot }; FT.pi = 0; FT.pcur = -1; FT.sim.resetPositions(G.tset.reset); }
+function stopRec() { if (!FT || !FT.rec) return; const r = FT.rec; if (r.data.length > 10) { G.recSlots[r.slot] = r.data; G.playOn[r.slot] = true; } FT.rec = null; FT.pi = 0; FT.pcur = -1; SFX.ok(); }
+function movesHTML() {
+  const f = FT.sim.p1, auto = f.ctrl === 'AUTO', ch = f.ch, M = f.moves;
+  const row = (a, t) => `<div><span>${a}</span><b>${cmdHTML(t)}</b></div>`;
+  const B = { L: 'LP', M: 'MP', H: 'HP', LK: 'LK', MK: 'MK', HK: 'HK' };
+  let h = `<h4>${ch.name} · ${ch.arche.toUpperCase()} · ${f.ctrl}</h4>`;
+  for (const k of ['L', 'M', 'H', 'LK', 'MK', 'HK']) h += row(M['s' + k].name, [B[k]]);
+  for (const k of ['L', 'M', 'H', 'LK', 'MK', 'HK']) h += row(M['c' + k].name + (M['c' + k].kd ? ' (derriba)' : ''), ['2', '+', B[k]]);
+  h += row('Golpes en el aire', ['8', '>', 'P', '/', 'K']) + row(M.grab.name.replace(/ \(.*\)/, ''), ['LP', '+', 'LK']) + row('Agarre hacia atrás', ['4', '+', 'LP', '+', 'LK']);
+  h += `<h4>COMBOS</h4>`;
+  if (auto) h += row('Combo automático', ['LP', '>', 'LP', '>', 'LP', '>', 'LP', '>', 'LP']);
+  const T = TARGETS[ch.id] || [];
+  T.filter(t => !T.some(x => x.from === t.id)).forEach(t => { const path = [t]; let p = t; while ((p = T.find(x => x.id === p.from))) path.unshift(p); const first = B[path[0].from.slice(1)] || 'LP'; const seq = [first]; path.forEach(x => seq.push('>', B[x.btn])); h += row(t.combo || t.name, seq); });   // solo combos completos
+  h += `<h4>ESPECIALES</h4>`;
+  for (const k of ['s1', 's2', 's3']) { h += row(M[k].name, auto ? COMMANDS[k].ia : COMMANDS[k].in); if (M[k + 'k']) h += row(M[k + 'k'].name, COMMANDS[k].in.map(t => t === 'P' ? 'K' : t)); }
+  if (M.s0) h += row(M.s0.name + ' (360°)', auto ? COMMANDS.s0.ia : COMMANDS.s0.in);
+  if (M.s4) h += row(M.s4.name + (M.s4.type === 'counter' ? ' (contraataque)' : ''), auto && M.s4.type === 'counter' ? COMMANDS.s4.ia : COMMANDS.s4.in);
+  if (M.jdive) h += row(M.jdive.name + ' (en el aire)', ['8', '>', '2', '+', 'MK']);
+  h += `<h4>SÚPERS (1 NIVEL, SALVO INDICADO)</h4>`;
+  for (const k of ['su', 'su2', 'su3', 'su4']) if (M[k]) {
+    let ia = COMMANDS[k].ia; const au = ch.autoSu;
+    if (au) { const dir = k === au.fwd ? null : k === au.back ? '4' : k === au.down ? '2' : '8'; ia = dir ? [dir, '+', 'SU'] : ['SU']; }   // Llamato: dirección propia en AUTO
+    h += row(M[k].name + (M[k].cost ? ' (' + M[k].cost / 1000 + ' NIVELES)' : ''), auto ? ia : COMMANDS[k].in);
+  }
+  if (M.su2 && M.su2.type === 'clone' && M.su3 && M.su3.type === 'lotus') h += row('Remate KAGE BUNSHIN → CANDY LOTUS (con el clon, sin barra)', ['LP', '+', 'LK']);
+  h += row('SUGAR COUNTER (parry alto/medio, toca justo antes del golpe)', ['6']) + row('SUGAR GUARD (parry bajo, toca justo antes del golpe)', ['2']);
+  h += `<h4>SISTEMA</h4>` + row('Avance / retroceso rápido', ['6', '6', '/', '4', '4']) + row('Bloqueo alto / bajo', ['4', '/', '1']) + row('Especial EX (½ barra, más daño e invencible al inicio)', ['qcf', '+', 'P', 'P', '/', 'K', 'K']) + row('Agarre (hacia atrás: lanza atrás)', ['LP', '+', 'LK', '/', '4', '+', 'LP', '+', 'LK']) + row('Escapar de agarre', ['LP', '+', 'LK']) + (ch.airThrow ? row('Agarre aéreo (en el aire)', ['8', '>', 'LP', '+', 'LK']) : '') + row('Alpha Counter (al bloquear, 1 nivel)', auto ? ['SP'] : ['4', '1', '2', '+', 'P', '/', 'K']) + (ch.run ? row('Correr', ['6', '6', '>', '6']) : '') + row('Cross-up (saltar por encima)', ['9', '>', 'MK']) + (ch.wallCling ? row('Pegarse a la pared / salto de pared', ['7', '/', '9', '>', '8']) : '') + row('FIESTALITY (en DALE DALE DALE)', fiestaOf(f).cmd);
+  return h;
+}
+function openMoves() {
+  const h = movesHTML();
+  $('#moves .list').innerHTML = h; $('#pause').classList.remove('on'); $('#moves').classList.add('on'); FT.view = 'moves';
+}
+
+/* ---------- Resultados ---------- */
+function showResults() {
+  const s = FT.sim; FT.view = 'results'; const w = s.matchWinner;
+  $('#results h2').textContent = FT.replay ? 'FIN DE LA REPETICIÓN' : w ? w.ch.name + ' GANA' : 'EMPATE';
+  const col = f => { const t = f.stats; return `<div class="col"><h3>${f.cpu ? 'CPU ' + f.side : f.side === 1 ? 'J1' : 'J2'} · ${f.ch.name}</h3>` +
+    [['Rondas ganadas', f.wins], ['Daño causado', t.dmg], ['Combo máximo', t.maxCombo + ' golpes'], ['Súpers', t.supers], ['Especiales', t.specials], ['Counters', t.counters], ['Punish', t.punishes], ['Agarres', t.throws], ['Bloqueos', t.blocks]]
+      .map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('') + `</div>`; };
+  $('#results .stats').innerHTML = col(s.p1) + col(s.p2);
+  const v = $('#results .verify');
+  v.textContent = '';   // sin huella del combate en pantalla
+  const items = [];
+  const rec = FT.replay ? FT.replay : FT.sim.inputs.slice(0, FT.endFrame || FT.sim.frame);
+  const recInfo = FT.replay ? FT.replayOf : { hash: FT.endHash || s.hash(), frame: FT.endFrame || s.frame };
+  const cfg = FT.cfg;
+  const replayIt = { label: 'VER REPETICIÓN', desc: 'Reproduce el combate a partir de las entradas guardadas y comprueba que el resultado sea idéntico.', act: () => { beginSim(cfg, rec.map(x => x.slice())); FT.replayOf = recInfo; } };
+  if (FT.net) items.push(...netResultItems());
+  else if (G.mode === 'arcade') {
+    const won = w && w.side === 1;
+    if (won && G.arc.idx < G.arc.ladder.length - 1) items.push({ label: 'SIGUIENTE COMBATE', act: () => { G.arc.idx++; FT = null; nextArcade(); } });
+    else if (won) items.push({ label: 'VER FINAL', act: () => { const ch = CHARS[G.p1.id]; FT = null; showStory(G.p1.id, '¡' + ch.name + ' CAMPEÓN!', ch.ending, () => credits()); setTrack('title').catch(() => {}); } });
+    else items.push({ label: 'CONTINUAR', desc: 'Repite este combate.', act: () => { FT = null; startFight(); } });
+    items.push(replayIt, { label: 'MENÚ PRINCIPAL', act: () => { FT = null; mainMenu(0); } });
+  } else {
+    items.push({ label: 'REVANCHA', act: () => { FT = null; startFight(); } }, { label: 'CAMBIAR LUCHADOR', act: () => { FT = null; enterSelect(); } });
+    items.push(replayIt, { label: 'MENÚ PRINCIPAL', act: () => { FT = null; mainMenu(); } });
+  }
+  FT.list = mkList($('#results .items'), null, items, null, false);
+  $$('#results .it').forEach(e => { e.style.fontSize = '28px'; e.style.padding = '5px 20px 2px'; });
+  $('#results').classList.add('on'); lockT = 20;
+}
+
+/* ---------- Dibujo del combate ---------- */
+function controlHint() {
+  const k = SET.keys, l = (p, a) => keyLabel(k[p][a][0]);
+  const kb = p => `${l(p, 'up')}${l(p, 'left')}${l(p, 'down')}${l(p, 'right')} ${tr('mover')} · ${tr('puños')} ${l(p, 'L')} ${l(p, 'M')} ${l(p, 'H')} · ${tr('patadas')} ${l(p, 'LK')} ${l(p, 'MK')} ${l(p, 'HK')} · ${l(p, 'SP')} ${tr('ESP')} · ${l(p, 'SU')} ${tr('SÚPER')}`;
+  if (TOUCH.dev && !padHint) return '';   // teléfono sin mando: sin barra de ayuda (los botones ya están en pantalla)
+  if (padHint === 'ps') return '🎮 □ LP · △ MP · R1 HP · ✕ LK · ○ MK · R2 HK · L2 ESPECIAL · L3/R3 SÚPER · LP+LK AGARRE · OPTIONS pausa';
+  if (padHint === 'xbox') return '🎮 X LP · Y MP · RB HP · A LK · B MK · RT HK · LT ESPECIAL · LS/RS SÚPER · START pausa';
+  return tr('J1') + ': ' + kb('p1') + (G.p2.cpu || G.mode === 'online' ? '' : '   ·   ' + tr('J2') + ': ' + kb('p2')) + ' · ' + tr('ESC pausa');
+}
+/* Placa de texto moderna (cristal oscuro, filo de neón y texto limpio) para las ayudas de la pantalla de combate */
+function hudPlate(text, cx, cy, size = 17) {
+  if (!text) return;
+  ctx.save(); ctx.font = `${size}px 'Bangers','DotGothic16',sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = Math.min(1240, ctx.measureText(text).width + 44), h = size + 18, x = cx - w / 2, y = cy - h / 2, r = h / 2;
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(24,14,48,.82)'); g.addColorStop(1, 'rgba(8,4,20,.9)');
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = 1.5; const e = ctx.createLinearGradient(x, 0, x + w, 0); e.addColorStop(0, '#ff3fc0'); e.addColorStop(.5, '#7a5cff'); e.addColorStop(1, '#3fe0ff'); ctx.strokeStyle = e; ctx.stroke();
+  ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.strokeText(text, cx, cy + 1, w - 30); ctx.fillStyle = '#f2ecff'; ctx.fillText(text, cx, cy + 1, w - 30); ctx.restore();
+}
+/* Hora (en cuadros de la fase DALE) a la que cada ficha cae sobre su receptor, al compás de 32 cuadros (estilo Dance Dance Revolution) */
+function fsArr(i) { return 44 + i * 32; }
+/* FIESTALITY: el comando abajo, ficha por ficha; cada una se enciende y brilla al completarla */
+function drawFiestaCmd(s) {
+  const w = s.winner; if (!w) return;
+  let A = 1;
+  if (s.phase === 'pinality') { const d = FT.tick - FT.fsDone; if (d > 20) return; A = 1 - d / 20; }   // al completarlo se desvanece
+  else if (s.phase !== 'dale' || s.phaseT <= 20) return;
+  else A = Math.min(1, (s.phaseT - 20) / 12);
+  const F = fiestaOf(w), cmd = F.cmd, n = cmd.length, done = s.phase === 'pinality' ? n : s.fsStep, SZ = 74, GAP = 18;
+  const tot = n * SZ + (n - 1) * GAP, x0 = 640 - tot / 2 + SZ / 2, y = 340, t = FT.tick;
+  FT.fsJudge = FT.fsJudge || [];
+  ctx.save(); ctx.globalAlpha = A;
+  // todo se oscurece alrededor de las fichas (centro de la pantalla); late un poco más al acertar una
+  const hitF = FT.fsGlow.reduce((m, v) => v != null && t - v < 10 ? Math.max(m, 1 - (t - v) / 10) : m, 0);
+  const g = ctx.createRadialGradient(640, y, 120, 640, y, 760); g.addColorStop(0, 'rgba(6,0,16,0)'); g.addColorStop(.35, 'rgba(6,0,16,' + (.4 + .12 * hitF) + ')'); g.addColorStop(1, 'rgba(6,0,16,.72)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 720);
+  strokeText('FIESTALITY · ' + tr(F.name), 640, y + 74, 24, '#ffe14d', '#1a0630', 6, 'center', 'Bangers');
+  // DDR: receptores fijos (late al compás) y las fichas suben desde abajo hasta caer en ellos a su hora
+  const beat = (s.phase === 'dale' ? s.phaseT : 0) % 32 / 32;
+  for (let i = 0; i < n; i++) {
+    const cx = x0 + i * (SZ + GAP), rr = SZ / 2 * (1 + .12 * Math.pow(1 - beat, 3));
+    ctx.save(); ctx.globalAlpha = A * (.35 + .35 * (1 - beat)); ctx.translate(cx, y); octPath(0, 0, rr, rr * .32); ctx.setLineDash([6, 5]); ctx.lineWidth = 3; ctx.strokeStyle = '#7ff0ff'; ctx.stroke(); ctx.restore();
+  }
+  for (let i = 0; i < n; i++) {
+    const tok = cmd[i], cx = x0 + i * (SZ + GAP), isDone = i < done, isNext = i === done;
+    const since = FT.fsGlow[i] != null ? t - FT.fsGlow[i] : 99, pop = isDone && since < 14 ? 1 + .35 * Math.sin(since / 14 * Math.PI) : 1;
+    const pulse = isNext ? 1 + .06 * Math.sin(t * .3) : 1, r = SZ / 2 * pop * pulse;
+    const dy = isDone || s.phase !== 'dale' ? 0 : Math.max(0, fsArr(i) - s.phaseT) * 4.2;   // fichas que aún no llegan: más abajo
+    const jd = FT.fsJudge[i]; if (jd && t - jd.t < 40) { ctx.globalAlpha = A * (1 - (t - jd.t) / 40); strokeText(jd.txt, cx, y - 58 - (t - jd.t) * .6, 22, jd.col, '#1a0630', 5, 'center', 'Bangers'); ctx.globalAlpha = A; }
+    ctx.save(); ctx.translate(cx, y + dy);
+    if (isDone) { ctx.shadowColor = '#ffd21a'; ctx.shadowBlur = 26 + (since < 14 ? 30 * (1 - since / 14) : 6 * Math.sin(t * .2 + i)); }
+    octPath(0, 0, r, r * .32);
+    ctx.fillStyle = isDone ? 'rgba(255,190,40,.95)' : isNext ? 'rgba(70,30,110,.95)' : 'rgba(30,14,50,.85)'; ctx.fill(); ctx.shadowBlur = 0;
+    ctx.lineWidth = isDone ? 5 : 3; ctx.strokeStyle = isDone ? '#fff6c4' : isNext ? '#ff3fa4' : '#5a3a7a'; ctx.stroke();
+    ctx.globalAlpha = A * (isDone || isNext ? 1 : .45);
+    if ('2468'.includes(tok)) {   // flecha en la dirección real de la pantalla según hacia dónde mira el ganador
+      const ang = tok === '2' ? Math.PI / 2 : tok === '8' ? -Math.PI / 2 : (tok === '6') === (w.facing === 1) ? 0 : Math.PI;
+      ctx.rotate(ang); const a = r * .62;
+      ctx.beginPath(); ctx.moveTo(a, 0); ctx.lineTo(a * .05, -a * .78); ctx.lineTo(a * .05, -a * .32); ctx.lineTo(-a * .8, -a * .32); ctx.lineTo(-a * .8, a * .32); ctx.lineTo(a * .05, a * .32); ctx.lineTo(a * .05, a * .78); ctx.closePath();
+      ctx.fillStyle = isDone ? '#5a1a00' : '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = isDone ? '#fff6c4' : '#1a0630'; ctx.stroke();
+    } else drawBtnIcon(tok, 0, 0, r * 1.5);
+    ctx.restore();
+    if (isDone && since < 22) {   // chispas al encender
+      ctx.globalAlpha = A * (1 - since / 22); ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 3;
+      for (let k = 0; k < 8; k++) { const an = k * Math.PI / 4 + i, r0 = SZ * .55 + since * 2.2, r1 = r0 + 12; ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * r0, y + Math.sin(an) * r0); ctx.lineTo(cx + Math.cos(an) * r1, y + Math.sin(an) * r1); ctx.stroke(); }
+      ctx.globalAlpha = A;
+    }
+  }
+  ctx.restore();
+}
+/* SUGAR COUNTER: letrero COUNTER gigante detrás de los luchadores (estilo Guilty Gear) */
+function counterBg(dir) { if (FT) FT.ctrBg = { t0: FT.tick, dur: 84, dir: dir || 1 }; }
+function drawCounterBg() {
+  const C = FT.ctrBg, im = IMG.fx_counter; if (!C) return;
+  const k = FT.tick - C.t0; if (k > C.dur || !im || !im.width) { FT.ctrBg = null; return; }
+  const a = Math.min(1, k / 4) * Math.min(1, (C.dur - k) / 16), sc = 1 + .35 * Math.pow(Math.max(0, 1 - k / 9), 2);
+  const w = 1560 * sc, h = w * im.height / im.width;
+  ctx.save(); ctx.fillStyle = `rgba(10,2,24,${.32 * a})`; ctx.fillRect(-40, -40, 1360, 800);   // oscurece un poco el fondo para que resalte
+  ctx.globalAlpha = a * TXT_A; ctx.translate(640 + (k * .7 - 28) * C.dir, 340); ctx.rotate(-.05); ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
+}
+/* COUNTER: letrero pequeño del lado de quien conecta el golpe */
+function counterSign(side) { if (FT) FT.ctrSign = { t0: FT.tick, dur: 70, side }; }
+function drawCounterSign() {
+  const C = FT.ctrSign, im = IMG.fx_counter; if (!C) return;
+  const k = FT.tick - C.t0; if (k > C.dur || !im || !im.width) { FT.ctrSign = null; return; }
+  const a = Math.min(1, k / 4) * Math.min(1, (C.dur - k) / 14), sc = 1 + .3 * Math.pow(Math.max(0, 1 - k / 8), 2), left = C.side === 1;
+  const w = 270 * sc, h = w * im.height / im.width;
+  ctx.save(); ctx.globalAlpha = a * TXT_A; ctx.translate(left ? 175 : 1105, 215); ctx.rotate(left ? -.05 : .05); ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
+}
+function runDust(s) {   // polvo mientras corren: una nube cada 9 cuadros bajo los pies
+  for (const f of [s.p1, s.p2]) {
+    if (f.state !== 'run' || !f.grounded) continue;
+    const k = 'run' + f.side; if (Math.abs(FT.tick - (FT[k] || -99)) < 9) continue;
+    FT[k] = FT.tick; const right = f.vx > 0; puff(2, f.x + (right ? -55 : 55), 1, right);
+  }
+}
+function renderFight() {
+  if (!FT) return; const s = FT.sim;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.save();
+  if (shakeAmt > .5) { ctx.translate((Math.random() - .5) * shakeAmt, (Math.random() - .5) * shakeAmt); shakeAmt *= .85; } else shakeAmt = 0;
+  const Z = FT.zoom || 1;
+  if (stageData(G.stage).world) drawStage(G.stage, FT.cam, FT.tick, Z);   // escenario ancho: zoom completo y parallax
+  else { ctx.save(); ctx.translate(640, GROUND); ctx.scale(Z, 1); ctx.translate(-640, -GROUND);   // escenario: solo se comprime en horizontal
+  drawStage(G.stage, FT.cam, FT.tick); ctx.restore(); }
+  if (FT.blackA > .01) { ctx.fillStyle = `rgba(0,0,0,${FT.blackA})`; ctx.fillRect(-40, -40, 1360, 800); }   // FIESTALITY: todo a negro menos los luchadores
+  drawCounterBg();   // COUNTER: entre el escenario y los luchadores
+  runDust(s);
+  ctx.save(); ctx.translate(640, GROUND); ctx.scale(Z, Z); ctx.translate(-640 - FT.cam, -GROUND);
+  let order = s.p1.state === 'attack' || s.p1.state === 'throwing' ? [s.p2, s.p1] : [s.p1, s.p2];
+  if (s.p1.cgT || s.p1.fuT) order = [s.p1, s.p2]; else if (s.p2.cgT || s.p2.fuT) order = [s.p2, s.p1];   // PIÑATA DRIVER: el agarrado se ve encima
+  const dA = FT.demonA || 0;   // RAGING DRAGON: pantalla negra; solo se ven el HUD y los impactos
+  if (dA > .02) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(0,0,0,${Math.min(1, dA * 1.05)})`; ctx.fillRect(-40, -40, 1360, 800); ctx.restore(); }
+  if (dA < .5) { order.forEach(f => drawFighter(f, s)); order.forEach(drawWhiffMark); if (s.fhead) drawFlyingHead(s.fhead, s); drawEnts(s); }
+  drawFX();
+  if (s.training && s.tset.boxes) drawBoxes(s, 0);
+  ctx.restore();
+  ctx.restore();
+  if (whiteout > 0) { ctx.fillStyle = `rgba(255,255,255,${whiteout / 14})`; ctx.fillRect(0, 0, 1280, 720); }
+  drawSuperCut(); drawHUD(s, FT.tick, G.mode); drawSealCloseup(s);
+  const fade = roundFade(s); if (fade > 0) { ctx.fillStyle = `rgba(8,2,16,${fade})`; ctx.fillRect(0, 0, 1280, 720); }
+  drawCounterSign(); if (!(superCut && superCut.demon && hudAnim && hudAnim.k === 'ko')) drawHudAnim(); drawBanner(FT.tick);
+  if (G.mode === 'training' && !FT.replay) drawTrainingOverlay(s, FT.hist.slice(-14).reverse());
+  if (FT.tut) drawTutorial();
+  drawFiestaCmd(s);
+  if (s.need > 2) strokeText(s.p1.wins + '  ·  FIRST TO ' + s.need + '  ·  ' + s.p2.wins, 640, 128, 24, '#ffe14d', '#1a0630', 5, 'center', 'Bangers');
+  if (FT.replay && (FT.tick >> 5) & 1) strokeText('▶ REPETICIÓN', 640, 140, 30, '#8fe3ff', '#1a0630', 6);
+  if (G.mode === 'training' && !FT.replay && !FT.trial) strokeText('ENTRENAMIENTO · ESC pausa y ajustes · R reinicia posición', 640, 190, 18, '#d9c6ff', '#1a0630', 4, 'center', 'Bangers');
+  if (FT.rec) { if (FT.rec.cd > 0) strokeText('GRABANDO EN ' + Math.ceil(FT.rec.cd / 30), 640, 300, 44, '#ff4d6d', '#1a0630', 8); else { if ((FT.tick >> 4) & 1) strokeText('● REC', 640, 226, 26, '#ff4d6d', '#1a0630', 5); strokeText((FT.rec.data.length / 60).toFixed(1) + ' s / 10 s · PAUSA para terminar', 640, 256, 18, '#fff', '#1a0630', 4, 'center', 'Bangers'); } }
+  else if (G.mode === 'training' && !G.trials && FT.pcur >= 0 && G.recSlots[FT.pcur]) strokeText('▶ REPRODUCIENDO SLOT ' + (FT.pcur + 1), 640, 226, 18, '#8fe3ff', '#1a0630', 4, 'center', 'Bangers');
+  if (FT.trial) drawTrial(FT.trial, s);
+  if (G.mode !== 'cpucpu' && !FT.replay && !(superCut && superCut.demon) && !FT.demonOn && (s.phase === 'intro' || s.phase === 'fight') && ((s.round === 1 && s.frame < 420 && !s.training) || (s.training && s.frame < 360))) {
+    ctx.globalAlpha = Math.min(1, (420 - s.frame) / 60); hudPlate(controlHint(), 640, 610); ctx.globalAlpha = 1;
+  }
+  drawKatsu();
+}
+
+/* =====================================================================
+   LOGO, TÍTULO Y BUCLE
+   ===================================================================== */
+/* Pantalla inicial: elegir idioma con banderas */
+let LANG_I = 0;
+function pixelFlags() {   // convierte las banderas a píxel (32 bits): se dibujan a 36×24 y se amplían sin suavizar
+  $$('#lang .flag svg').forEach(svg => {
+    const W = 36, H = 24, c = mkCanvas(W, H), x = c.getContext('2d'), img = new Image();
+    img.onload = () => {
+      x.imageSmoothingEnabled = true; x.drawImage(img, 0, 0, W, H);
+      const d = x.getImageData(0, 0, W, H), p = d.data;
+      for (let i = 0; i < p.length; i += 4) for (let k = 0; k < 3; k++) p[i + k] = (p[i + k] >> 3) << 3;   // paleta reducida
+      for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) if (y === H - 1 || xx === W - 1) { const i = (y * W + xx) * 4; p[i] *= .55; p[i + 1] *= .55; p[i + 2] *= .55; }   // sombra de borde
+      x.putImageData(d, 0, 0); svg.replaceWith(c);
+    };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+  });
+}
+function enterLang() {
+  pixelFlags();
+  show('lang'); LANG_I = Math.max(0, LANGS.findIndex(l => l.id === LANG)); refreshLang();
+  $$('#lang .flag').forEach((f, i) => { f.onpointerenter = () => { if (MOUSE_ON && LANG_I !== i) { LANG_I = i; SFX.move(); refreshLang(); } }; f.onpointerdown = e => { e.preventDefault(); ac(); LANG_I = i; refreshLang(); confirmLang(); }; });
+}
+function refreshLang() { $$('#lang .flag').forEach((f, i) => f.classList.toggle('sel', i === LANG_I)); setLang(LANGS[LANG_I].id); }
+function confirmLang() {
+  SFX.confirm(); setLang(LANGS[LANG_I].id); delete STAGE_CACHE.bash;
+  netBoot(() => {
+    show('title'); audioLocked = false;
+    setTrack('crowd').catch(() => { audioLocked = true; $('#sndHint').classList.add('on'); });
+  });
+}
+function langStep() {
+  if (lockT) return; const I = menuInput(-1), n = LANGS.length;
+  if (I.left) { LANG_I = (LANG_I + n - 1) % n; SFX.move(); refreshLang(); }
+  else if (I.right) { LANG_I = (LANG_I + 1) % n; SFX.move(); refreshLang(); }
+  else if (I.ok || I.start) confirmLang();
+}
+let logoT = 0;
+function logoStep() { logoT++; if ((logoT > 30 && (anyInputPressed)) || logoT > 150) { show('title'); setTrack('crowd').catch(() => { audioLocked = true; $('#sndHint').classList.add('on'); }); } }
+/* Llamato parpadea en la pantalla de título (párpados dibujados sobre el video) */
+const EYES = [
+  [[240, 320, 334], [246, 322, 349], [255, 326, 361], [265, 331, 368], [275, 335, 371], [285, 339, 371], [295, 343, 367], [305, 347, 363], [315, 351, 359]],
+  [[409, 356, 361], [418, 351, 364], [430, 345, 369], [440, 340, 370], [450, 335, 369], [460, 331, 366], [470, 327, 359], [480, 323, 350], [490, 319, 337]],
+];
+let blinkT = 0, blinkNext = 14;
+function drawLids(x) {
+  if (blinkT <= 0) return;
+  const seq = [.35, .75, 1, 1, 1, .7, .35], t = seq[seq.length - blinkT] || 0;
+  for (const E of EYES) {
+    const top = E.map(([px, a]) => [px, a - 3]), edge = E.map(([px, a, b]) => [px, a - 3 + (b - 1 - (a - 3)) * t]);
+    const g = x.createLinearGradient(0, E[0][1] - 4, 0, E[4][2]); g.addColorStop(0, '#8e0e5c'); g.addColorStop(.6, '#c0157a'); g.addColorStop(1, '#d93a92');
+    x.fillStyle = g; x.beginPath(); top.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); for (let i = edge.length - 1; i >= 0; i--) x.lineTo(edge[i][0], edge[i][1]); x.closePath(); x.fill();
+    x.strokeStyle = '#1e0626'; x.lineWidth = 3.5; x.lineJoin = x.lineCap = 'round'; x.beginPath(); edge.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.stroke();
+  }
+}
+/* Llamato "vivo": el video se dibuja en franjas verticales que se estiran un poco desde abajo (respiración);
+   el logo (lado derecho) no se mueve. Los párpados siguen el mismo movimiento. */
+function drawTitle() {
+  const v = $('#title .fgv'), c = $('#titlecv'), x = c.getContext('2d');
+  if (!v || v.readyState < 2) return;
+  const W = c.width, H = c.height, vw = v.videoWidth || W, vh = v.videoHeight || H, kx = vw / W, ky = vh / H;
+  const br = Math.sin(performance.now() / 1000 * Math.PI * 2 / 3.6), amp = .008 * (br + 1);
+  x.clearRect(0, 0, W, H);
+  const X0 = 500, X1 = 640, step = 4;
+  for (let px = 0; px < X1; px += step) {
+    const w = px < X0 ? 1 : 1 - (px - X0) / (X1 - X0), k = w * w * (3 - 2 * w), s = 1 + amp * k, dh = H * s;
+    x.drawImage(v, px * kx, 0, step * kx, vh, px, H - dh, step + .5, dh);
+  }
+  x.drawImage(v, X1 * kx, 0, (W - X1) * kx, vh, X1, 0, W - X1, H);
+  // tapa el logo viejo del video (el nuevo logo animado va encima como imagen)
+  x.save(); try { x.filter = 'blur(16px)'; } catch (e) {}
+  const lg = x.createLinearGradient(575, 0, 955, 0); lg.addColorStop(0, '#15041f'); lg.addColorStop(.55, '#1d0533'); lg.addColorStop(1, '#3a0c58');
+  x.fillStyle = lg; x.beginPath(); x.ellipse(774, 352, 196, 136, 0, 0, 7); x.fill(); x.restore();
+  x.save(); x.translate(0, H); x.scale(1, 1 + amp); x.translate(0, -H); drawLids(x); x.restore();
+}
+function blinkStep() {
+  if (blinkT > 0) blinkT--;
+  else if (--blinkNext <= 0) { blinkT = 7; blinkNext = 140 + (Math.random() * 200 | 0); if (Math.random() < .25) blinkNext = 16; }
+}
+let titleGo = 0;
+function titleStep() {
+  blinkStep();
+  const msg = padBlocked ? '🎮 EL NAVEGADOR BLOQUEA LOS MANDOS EN ESTA VISTA · EL TECLADO SÍ FUNCIONA' : audioLocked ? '🔊 PRIMERA PULSACIÓN: ACTIVA EL SONIDO' : !padEverSeen ? '🎮 ¿MANDO PS5? PULSA UN BOTÓN DEL MANDO PARA ACTIVARLO' : '';
+  $('#sndHint').textContent = msg; $('#sndHint').classList.toggle('on', !!msg);
+    if (titleGo) { if (--titleGo === 0) { flash(); $('#press').classList.remove('fast'); mainMenu(); } return; }
+  if (lockT || !anyInputPressed) return;
+  if (audioLocked) { audioLocked = false; $('#sndHint').classList.remove('on'); setTrack('crowd').catch(() => {}); lockT = 15; return; }
+  SFX.start(); $('#press').classList.add('fast'); titleGo = 40;
+}
+function panelStep() {
+  if (lockT || !PANEL) return;
+  if ($('#panel .scroll').classList.contains('on') && !PADTEST) { credY -= .8; const inn = $('#panel .scroll .in'); inn.style.top = (460 + credY) + 'px'; if (460 + credY < -inn.offsetHeight) credY = 0; }
+  if (PADTEST) padTestUpdate();
+  listUpdate(PANEL, menuInput(-1));
+}
+let toastT = 0;
+const IN_FRAME = (() => { try { return window.top !== window; } catch (e) { return true; } })();
+function padOpenUpdate() {   // dentro del marco de Claude el navegador suele bloquear los mandos: ofrecer abrir el juego aparte
+  const show = IN_FRAME && !padEverSeen && ['title', 'panel', 'lang'].includes(scene) && !PADTEST;
+  const a = $('#padOpen'); if (show && !a.href) a.href = location.href; a.classList.toggle('on', show);
+}
+function step() {
+  try { pollPads(); } catch (e) { console.error(e); }
+  if (padNote) { $('#toast').textContent = padNote; $('#toast').classList.add('on'); toastT = 180; padNote = null; }
+  if (toastT && --toastT === 0) $('#toast').classList.remove('on');
+  padOpenUpdate();
+  if (lockT > 0) lockT--;
+  switch (scene) {
+    case 'logo': logoStep(); break;
+    case 'lang': langStep(); break;
+    case 'title': titleStep(); break;
+    case 'panel': panelStep(); break;
+    case 'select': selectStep(); break;
+    case 'ctrl': ctrlStep(); break;
+    case 'arts': artsStep(); break;
+    case 'stages': stagesStep(); break;
+    case 'story': storyStep(); break;
+    case 'fight': if (FT) fightStep(); break;
+    case 'bmu': buStep(); break;
+  }
+  endInputFrame();
+}
+/* Bucle principal: la simulación siempre va a 60 pasos por segundo.
+   V-SYNC activo: se dibuja con el refresco del monitor y, si el monitor va a ~60 Hz, cada cuadro avanza exactamente 1 paso
+   (sin esto, el temblor del reloj hacía cuadros de 0 y de 2 pasos: tirones). V-SYNC apagado: bucle propio sin esperar al monitor
+   (algo menos de retraso de entrada; el navegador igual presenta la imagen a su ritmo).
+   La pelea solo se redibuja si avanzó la simulación (no se gasta en cuadros repetidos en monitores de 120/144 Hz). */
+const STEP_MS = 1000 / 60;
+let last = performance.now(), acc = 0, needDraw = true, drawTick = 0;
+const FPSC = { n: 0, t0: performance.now(), el: null };
+function fpsTick(now) {
+  FPSC.n++;
+  if (now - FPSC.t0 < 500) return;
+  if (!FPSC.el) { FPSC.el = document.createElement('div'); FPSC.el.id = 'fps'; FPSC.el.style.cssText = 'position:fixed;right:8px;top:6px;z-index:9999;font:bold 14px monospace;color:#9dff5a;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:4px;pointer-events:none'; document.body.appendChild(FPSC.el); }
+  FPSC.el.textContent = Math.round(FPSC.n * 1000 / (now - FPSC.t0)) + ' FPS'; FPSC.el.style.display = SET.showFps ? 'block' : 'none';
+  FPSC.n = 0; FPSC.t0 = now;
+}
+function frame(now) {
+  if (now == null) now = performance.now();
+  let dt = Math.min(100, now - last); last = now;
+  if (SET.vsync !== false && Math.abs(dt - STEP_MS) < 2.5) dt = STEP_MS;   // monitor de 60 Hz: 1 paso exacto por cuadro
+  acc += dt;
+  let steps = 0;
+  while (acc >= STEP_MS - .01) { acc -= STEP_MS; steps++; try { step(); } catch (e) { console.error(e); } }
+  if (acc < 0) acc = 0;
+  if (steps) needDraw = true;
+  if (scene === 'fight' && needDraw && (SET.drawFps !== 30 || (++drawTick & 1))) { try { renderFight(); } catch (e) { console.error(e); } needDraw = false; if (SET.showFps || FPSC.el) fpsTick(now); autoQualityTick(now); }
+  else if (scene === 'bmu') { if (needDraw) { try { buDraw(); } catch (e) { console.error(e); } needDraw = false; } if (SET.showFps || FPSC.el) fpsTick(now); }
+  else if (scene !== 'fight') { needDraw = true; if (SET.showFps || FPSC.el) fpsTick(now); }
+  if (scene === 'title' || scene === 'logo') try { drawTitle(); } catch (e) { console.error(e); }
+  const gal = ['panel', 'ctrl', 'arts', 'stages', 'story', 'lang'].includes(scene); GX.show(gal); if (gal && steps) GX.draw();
+  scheduleFrame();
+}
+function scheduleFrame() {
+  if (SET.vsync === false) setTimeout(frame, 2); else requestAnimationFrame(frame);
+}
+setupTouch();
+/* Teléfono (APK): sin resplandores (shadowBlur), que en GPU de gama media cuestan muchos FPS */
+if (window.AndroidPad) Object.defineProperty(CanvasRenderingContext2D.prototype, 'shadowBlur', { set() {}, get() { return 0; }, configurable: true });
+/* ---------- Ayudas de botones de los menús según el aparato ----------
+   mando conectado → sus botones (✕ ○ de PlayStation o A B de Xbox) · teléfono sin mando → sin barra · PC → teclado */
+const HINT_SWAP = {
+  'ENTER / J / ✕': { ps: '✕', xbox: 'A' }, 'ESC / K / ○': { ps: '○', xbox: 'B' }, 'ESC / ○ / ENTER': { ps: '○', xbox: 'B' },
+  '←→': { ps: '✚ ←→', xbox: '✚ ←→' }, '↑↓': { ps: '✚ ↑↓', xbox: '✚ ↑↓' }, '←→↑↓': { ps: '✚', xbox: '✚' },
+};
+function updateHints() {   // (se repasa siempre: el cambio de idioma vuelve a escribir las barras)
+  const mode = padHint || (TOUCH.dev ? 'touch' : 'kb');
+  $('#root').classList.toggle('padon', !!padHint);
+  $$('.hint').forEach(h => {
+    const disp = mode === 'touch' ? 'none' : ''; if (h.style.display !== disp) h.style.display = disp;
+    h.querySelectorAll('b').forEach(b => {
+      if (b._orig == null) b._orig = b.textContent;
+      const sw = HINT_SWAP[b._orig], want = sw && (mode === 'ps' || mode === 'xbox') ? sw[mode] : b._orig;
+      if (b.textContent !== want) b.textContent = want;
+    });
+  });
+  $$('.legend').forEach(h => {   // leyenda de la selección de personaje
+    if (h._orig == null) h._orig = h.innerHTML;
+    const disp = mode === 'touch' ? 'none' : ''; if (h.style.display !== disp) h.style.display = disp;
+    const want = mode === 'ps' || mode === 'xbox' ? `<b>${mode === 'ps' ? '✕' : 'A'}</b> ${tr('elegir')} · <b>${mode === 'ps' ? '○' : 'B'}</b> ${tr('volver')}` : h._orig;
+    if (h._mode !== mode) { h._mode = mode; h.innerHTML = want; }
+  });
+}
+setInterval(updateHints, 300); updateHints();
+/* ---------- App (Android / PC): botón atrás y pausa al salir ---------- */
+window.androidBack = () => {
+  if (scene === 'title' || scene === 'logo' || scene === 'loading') return 'exit';
+  if (scene === 'fight' && FT && !FT.view) TOUCH.startJust = true; else TOUCH.backJust = true;
+  return 'ok';
+};
+/* SALIR AL ESCRITORIO: usa el puente de la app (Electron / Android) si existe; en el navegador cierra la pestaña o, si no deja, la deja en blanco */
+function quitToDesktop() {
+  try { for (const k in TRACKS) TRACKS[k].pause(); crowdStop(); } catch (e) {}
+  try {
+    if (window.electronAPI && window.electronAPI.quit) return window.electronAPI.quit();
+    if (window.Android && window.Android.exitApp) return window.Android.exitApp();
+    if (window.AndroidApp && window.AndroidApp.exit) return window.AndroidApp.exit();
+    if (window.pinata && window.pinata.quit) return window.pinata.quit();
+  } catch (e) {}
+  window.close();
+  setTimeout(() => { if (!window.closed) location.replace('about:blank'); }, 150);
+}
+window.quitToDesktop = quitToDesktop;
+function appPause() { for (const k in TRACKS) TRACKS[k].pause(); crowdStop(); if (scene === 'fight' && FT && !FT.view && !FT.replay && !FT.net) openPause(); }
+function appResume() { if (curTrack && !audioLocked) setTrack(curTrack, false).catch(() => {}); }
+window.appPause = appPause; window.appResume = appResume;
+document.addEventListener('visibilitychange', () => document.hidden ? appPause() : appResume());
+const fontsReady = document.fonts ? Promise.all(["20px 'Press Start 2P'", "40px 'Luckiest Guy'", "40px 'Bangers'", "italic 700 40px 'Barlow Condensed'", "italic 800 40px 'Barlow Condensed'"].map(f => document.fonts.load(f).catch(() => {}))) : Promise.resolve();
+Promise.all([loadImages(), fontsReady]).then(() => {
+  buildCandies(); buildSprites(); buildThumbs();
+  $('#loading').style.display = 'none'; if (STEAM_BACK) { audioLocked = true; netMenu(); } else enterLang(); SFX.ok;
+  scheduleFrame();
+});
