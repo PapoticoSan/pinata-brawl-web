@@ -12,10 +12,11 @@ function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id ===
 function homeArtSync() {
   const v = $('#homeVid'), p = $('#panel'); if (!v || !p) return;
   const on = scene === 'panel' && p.classList.contains('home');
-  if (on) { v.defaultPlaybackRate = 2; v.playbackRate = 2; if (v.paused) v.play().catch(() => {}); } else if (!v.paused) v.pause();
+  if (on) { v.defaultPlaybackRate = 1; v.playbackRate = 1; if (v.paused) v.play().catch(() => {}); } else if (!v.paused) v.pause();
 }
 function homeArtPick(L) {   // menú principal: siempre Karameru y Minty (las otras imágenes quedan sin usar)
   const a = $('#homeArc'), b = $('#homeVs'), c = $('#homeLl'); if (!a || !b || !c || !$('#panel').classList.contains('home') || L.box !== $('#panel .items')) return;
+  { const k = $('#homeK'), t = $('#homeT'); try { if (k && !k.src && typeof idleSelURL === 'function') k.src = idleSelURL('kara', 1) || pixURL('kara'); if (t && !t.src) t.src = pixURL('kat'); } catch (e) {} }   // personajes del menú: sprites con fondo transparente
   const art = 'vs'; a.classList.toggle('on', art === 'arc'); b.classList.toggle('on', art === 'vs'); c.classList.toggle('on', art === 'llama');
 }
 const PLAYABLE = Object.keys(CHARS).filter(k => CHARS[k].playable);
@@ -72,7 +73,7 @@ function listUpdate(L, I) {
   else if (I.back && L.back) { SFX.back(); L.back(); }
 }
 let PANEL = null, credY = 0;
-function curList() { if (scene === 'panel') return PANEL; if (scene === 'fight' && FT) return FT.list; return null; }
+function curList() { if (typeof OV !== 'undefined' && OV.list) return OV.list; if (scene === 'panel') return PANEL; if (scene === 'fight' && FT) return FT.list; return null; }
 function openPanel(title, items, back, opt = {}) {
   show('panel'); { for (const id of ['#netfaces', '#netinfo']) { const el = $(id); if (el) el.remove(); } $('#panel').classList.remove('netroom'); } $('#panel h1').textContent = title; $('#panel').classList.toggle('logo', !!opt.logo); $('#panel').classList.toggle('opts', !!opt.opts); const sub = opt.sub != null; $('#panel').classList.toggle('home', !!opt.home || sub); $('#panel').classList.toggle('sub', sub); if (opt.home) MAIN_LABELS = items.map(i => i.label); homeGhost(sub ? opt.sub : -1); homeArtSync();
   const sc = $('#panel .scroll'); sc.classList.toggle('on', !!opt.scroll);
@@ -285,7 +286,6 @@ function videoMenu(idx = 0, back) {
   openPanel('VIDEO', [
     { label: 'CALIDAD', value: () => QUALITY_NAME[SET.quality] || 'PERSONALIZADA', adj: d => { const i = QUALITY_ORDER.indexOf(SET.quality); applyQuality(QUALITY_ORDER[(Math.max(0, i) + d + QUALITY_ORDER.length) % QUALITY_ORDER.length]); listRender(PANEL); }, desc: 'AUTO: empieza en alta y baja sola si el equipo no llega a 60 FPS (ideal en teléfono) · ALTA · MEDIA · BAJA: para teléfonos lentos.' },
     { label: 'FPS DE DIBUJO', value: () => SET.drawFps === 30 ? '30' : '60', adj: () => { SET.drawFps = SET.drawFps === 30 ? 60 : 30; SET.quality = 'custom'; }, desc: 'Cuántas veces por segundo se dibuja la pelea. 30 ahorra batería y ayuda a teléfonos lentos; el juego sigue corriendo a 60.' },
-    { label: 'GRÁFICOS', value: () => nameOf(GFX_MODES, SET.gfx), adj: d => { SET.gfx = cyc(GFX_MODES, SET.gfx, d); rebuildGfx(); }, desc: '32 BITS HD: estilo de píxel con más resolución · 32 BITS RETRO: píxel grueso clásico · ALTA DEFINICIÓN: dibujo original sin pixelar.' },
     { label: 'SOMBRAS', value: () => SHD[SET.shadows || 'full'], adj: d => { SET.shadows = SHL[(SHL.indexOf(SET.shadows || 'full') + d + 3) % 3]; SET.quality = 'custom'; }, desc: 'COMPLETAS: sombra con la forma de la piñata · SIMPLES: mancha bajo los pies (más rápido) · NO: sin sombras.' },
     { label: 'ANTI-ALIASING', value: () => onoff(SET.aa), adj: () => { SET.aa = !SET.aa; }, desc: 'Suaviza los bordes de los sprites al escalarlos. Apagado: píxel nítido.' },
     { label: 'V-SYNC', value: () => onoff(SET.vsync !== false), adj: () => { SET.vsync = SET.vsync === false; }, desc: 'Sincroniza el dibujo con el monitor: movimiento parejo, sin tirones. Apagado: un poco menos de retraso, pero puede verse menos fluido.' },
@@ -399,6 +399,7 @@ function selBlinkStep() {
 }
 let PADTEST = false;
 function padTest(back) {
+  if (typeof ovOpenPad === 'function') return ovOpenPad(back);   // vista del control (transparente, por color de mando)
   openPanel('PRUEBA DE MANDO', [{ label: 'VOLVER', act: () => { PADTEST = false; back(); } }], () => { PADTEST = false; back(); }, { scroll: '<div id="padInfo"></div>', top: '560px' });
   PADTEST = true;
 }
@@ -509,6 +510,7 @@ function autoSelColors() {
   for (const q of ['p1', 'p2']) {
     const st = S[q], o = S[q === 'p1' ? 'p2' : 'p1'];
     if (st.done || st.step) continue;
+    if (soloPick()) { if (st.color !== 0) { st.color = 0; renderOpts(q); } continue; }   // arcade/tutorial: no hay jugador 2 en pantalla → siempre el color 1
     const same = GRID[o.cur] === GRID[st.cur] && (o.done || o.step || q === 'p2');
     const want = same ? (o.color === 0 ? 1 : 0) : 0;
     if (st.color !== want) { st.color = want; renderOpts(q); }
@@ -585,7 +587,7 @@ function confirmSel(p) {
   if (!CHARS[GRID[st.cur]].playable) { SFX.deny(); side.classList.remove('shake'); void side.offsetWidth; side.classList.add('shake'); return; }
   const humanSide = p === 'p1' || S.p2.human || G.mode === 'training';   // en entrenamiento también se elige color y control del muñeco
   if (humanSide && st.step < 1) {   // elegir piñata → color (el control se cambia en OPCIONES)
-    if (st.step === 0) { st.ctrl = SET.ctrl[p] || 'NORMAL'; const o = p === 'p1' ? S.p2 : S.p1; st.color = (o.done || o.step) && GRID[o.cur] === GRID[st.cur] && o.color === st.color ? (st.color + 1) % PALETTES.length : st.color; }
+    if (st.step === 0) { st.ctrl = SET.ctrl[p] || 'NORMAL'; const o = p === 'p1' ? S.p2 : S.p1; st.color = !soloPick() && (o.done || o.step) && GRID[o.cur] === GRID[st.cur] && o.color === st.color ? (st.color + 1) % PALETTES.length : st.color; }
     st.step++; SFX.confirm(); renderOpts(p); refreshSel(p, false); return;
   }
   if (!humanSide && p === 'p2' && cpuPick() && st.step === 0) {   // rival CPU: personaje → nivel de dificultad
@@ -841,8 +843,16 @@ function nextArcade() {
    ===================================================================== */
 /* Del face off al combate: el contorno VS se agranda y dentro de él aparece el escenario, hasta cubrir la pantalla */
 const VS_SHAPE = [[121,179],[584,134],[625,366],[826,112],[1316,30],[1165,196],[1764,146],[1497,446],[1457,397],[1425,440],[1513,547],[1334,780],[567,838],[609,785],[392,835],[282,376]];   // silueta de vs_outline.webp (1821×864)
-const VS_TIME = 1300;
+const VS_TIME = 2000;
+function vsWhoosh() {   // acercamiento: ruido filtrado que sube de tono y volumen, como un golpe de aire cortado
+  const a = ac(); if (!a) return; const t = a.currentTime, d = VS_TIME / 1000, n = Math.floor(a.sampleRate * (d + .1)), buf = a.createBuffer(1, n, a.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1;
+  const s = a.createBufferSource(); s.buffer = buf; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(5200, t + d * .92);
+  const g = a.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.55, t + d * .85); g.gain.exponentialRampToValueAtTime(.0001, t + d + .08);
+  s.connect(f).connect(g).connect(SFX_GAIN); s.start(t); s.stop(t + d + .1);
+}
 function vsTransition() {
+  try { vsWhoosh(); } catch (e) {}
   startFight();
   const v = $('#vs'), f = $('#fight'), o = $('#vsZoom'), t0 = performance.now();
   const CX = 942, CY = 434, BASE = 420 / 1821;   // centro de la silueta (se expande parejo, sin irse hacia abajo) · tamaño inicial
@@ -876,8 +886,8 @@ function enterVS() {
   v.querySelector('.stg').textContent = '— ' + st.name + ' —';
   v.querySelector('.mode').textContent = MODE_NAME[G.mode] + (G.mode === 'arcade' ? ` · COMBATE ${G.arc.idx + 1} DE ${G.arc.ladder.length}` : '') + (G.mode === 'cpucpu' ? ` · ${cpuLvName(CPU_MAX)}` : G.p1.cpu ? ` · J2 ${G.p2.ctrl}` : ` · J1 ${G.p1.ctrl}` + (G.p2.cpu ? '' : ` · J2 ${G.p2.ctrl}`));
   v.querySelectorAll('.half,.vsbig,.stg').forEach(el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
-  show('vs'); tone(110, .5, 'sawtooth', .15, .5); setTimeout(() => SFX.hitH(), 380);
-  setTimeout(() => { if (scene === 'vs') vsTransition(); }, 2400);
+  show('vs'); tone(110, .5, 'sawtooth', .15, .5); setTimeout(() => SFX.hitH(), 700);
+  setTimeout(() => { if (scene === 'vs') vsTransition(); }, 3200);
 }
 
 /* =====================================================================
@@ -1702,6 +1712,7 @@ function step() {
   if (toastT && --toastT === 0) $('#toast').classList.remove('on');
   padOpenUpdate();
   if (lockT > 0) lockT--;
+  if (typeof ovStep === 'function' && ovStep()) { endInputFrame(); return; }   // pausa/vista del control encima
   switch (scene) {
     case 'logo': logoStep(); break;
     case 'lang': langStep(); break;

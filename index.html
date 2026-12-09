@@ -111,18 +111,18 @@ html,body{margin:0;height:100%;position:fixed;inset:0;width:100%;background:#070
 /* ---------- VS SPLASH ---------- */
 #vs{background:#0d0318;overflow:hidden}
 #vs .half{position:absolute;top:0;bottom:0;width:760px;overflow:hidden}
-#vs .l{left:-60px;clip-path:polygon(0 0,100% 0,82% 100%,0 100%);background:linear-gradient(135deg,var(--c) 0%,#2a0b45 75%);animation:vl .45s cubic-bezier(.2,1.2,.4,1) both}
-#vs .r{right:-60px;clip-path:polygon(18% 0,100% 0,100% 100%,0 100%);background:linear-gradient(225deg,var(--c) 0%,#2a0b45 75%);animation:vr .45s cubic-bezier(.2,1.2,.4,1) both}
+#vs .l{left:-60px;clip-path:polygon(0 0,100% 0,82% 100%,0 100%);background:linear-gradient(135deg,var(--c) 0%,#2a0b45 75%);animation:vl .85s cubic-bezier(.2,1.2,.4,1) both}
+#vs .r{right:-60px;clip-path:polygon(18% 0,100% 0,100% 100%,0 100%);background:linear-gradient(225deg,var(--c) 0%,#2a0b45 75%);animation:vr .85s cubic-bezier(.2,1.2,.4,1) both}
 @keyframes vl{from{transform:translateX(-100%)}}
 @keyframes vr{from{transform:translateX(100%)}}
 #vs .half img{position:absolute;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;opacity:.82}
 #vs .nm{position:absolute;top:40px;font-size:84px;color:#ffe14d;-webkit-text-stroke:9px #1a0630;paint-order:stroke fill;text-shadow:6px 6px 0 #ff2fa8}
 #vs .l .nm{left:90px}#vs .r .nm{right:90px}
 /* el nombre no se desliza con su mitad: se mueve al revés con la misma curva y queda quieto en pantalla */
-#vs .l .nm{animation:nmStill .45s cubic-bezier(.2,1.2,.4,1) both;--nx:760px}#vs .r .nm{animation:nmStill .45s cubic-bezier(.2,1.2,.4,1) both;--nx:-760px}
+#vs .l .nm{animation:nmStill .85s cubic-bezier(.2,1.2,.4,1) both;--nx:760px}#vs .r .nm{animation:nmStill .85s cubic-bezier(.2,1.2,.4,1) both;--nx:-760px}
 @keyframes nmStill{from{transform:translateX(var(--nx))}}
-#vs .vsbig{position:absolute;left:50%;top:50%;width:330px;transform:translate(-50%,-50%);animation:vsin .5s .35s cubic-bezier(.2,1.8,.4,1) both;filter:drop-shadow(0 12px 0 rgba(20,4,40,.55)) drop-shadow(0 0 40px rgba(255,63,192,.45))}
-#vs .vsbig img{width:100%;display:block;animation:vsWiggle 1.4s .9s ease-in-out infinite}
+#vs .vsbig{position:absolute;left:50%;top:50%;width:330px;transform:translate(-50%,-50%);animation:vsin .95s .7s cubic-bezier(.2,1.8,.4,1) both;filter:drop-shadow(0 12px 0 rgba(20,4,40,.55)) drop-shadow(0 0 40px rgba(255,63,192,.45))}
+#vs .vsbig img{width:100%;display:block;animation:vsWiggle 1.4s 1.7s ease-in-out infinite}
 #vs .vsbig span{display:block;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;-webkit-text-stroke:3px #1a0630;filter:drop-shadow(4px 0 0 #1a0630) drop-shadow(-4px 0 0 #1a0630) drop-shadow(0 4px 0 #1a0630) drop-shadow(0 -4px 0 #1a0630) drop-shadow(9px 10px 0 rgba(26,6,48,.85));animation:vsWiggle 1.2s .9s ease-in-out infinite}
 /* tiras de papel de piñata: bandas con flecos (borde dentado) en dos tonos */
 #vs .vsbig .v{background-image:linear-gradient(0deg,rgba(0,0,0,.18),transparent 30%),repeating-linear-gradient(180deg,#ff5fd0 0 15px,#ff2fae 15px 25px,#c8128a 25px 29px),repeating-linear-gradient(90deg,rgba(255,255,255,.25) 0 3px,transparent 3px 9px);transform:rotate(-6deg)}
@@ -227,7 +227,7 @@ html,body{margin:0;height:100%;position:fixed;inset:0;width:100%;background:#070
 #story h2{position:absolute;left:560px;top:60px;margin:0;font-size:70px;color:#ffe14d;-webkit-text-stroke:8px #1a0630;paint-order:stroke fill;text-shadow:5px 5px 0 #ff2fa8}
 
 /* ---------- VS: nombre del escenario ---------- */
-#vs .stg{position:absolute;left:0;right:0;bottom:36px;text-align:center;font:30px Bangers,'DotGothic16';letter-spacing:6px;color:#fff;text-shadow:3px 3px 0 #1a0630;z-index:5;animation:logoSub .5s .8s both}
+#vs .stg{position:absolute;left:0;right:0;bottom:36px;text-align:center;font:30px Bangers,'DotGothic16';letter-spacing:6px;color:#fff;text-shadow:3px 3px 0 #1a0630;z-index:5;animation:logoSub .8s 1.4s both}
 #vs .mode{position:absolute;left:0;right:0;bottom:76px;text-align:center;font:20px Bangers,'DotGothic16';letter-spacing:4px;color:#8fe3ff;z-index:5}
 
 /* ---------- PAUSA / RESULTADOS / LISTA DE MOVIMIENTOS ---------- */
@@ -767,7 +767,113 @@ html body #root #select .opts .row i{background:linear-gradient(135deg,var(--c1)
 #rankCard .plat{position:absolute;left:19px;top:2px;width:107px;height:81px;background:url(assets/ranks.webp) -228.7px -48px/564px auto no-repeat}
 #rankCard .platW{position:absolute;left:134px;top:43px;width:110px;height:28px;display:flex;align-items:center;justify-content:center;background:#18032e}
 </style>
-</head>
+<style>
+/* ===== SELECCIÓN estilo "character select": título arriba, recuadro sobre la línea blanca, nombres grandes debajo ===== */
+@keyframes selFade{from{opacity:0}to{opacity:1}}
+@keyframes selRise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+#select.on{animation:selFade .85s ease-out both}   /* fundido desde el menú */
+html body #root #select #selLogo{display:none!important}
+html body #root #select .selTitle{position:absolute;left:0;right:0;top:26px;z-index:9;text-align:center;pointer-events:none;white-space:nowrap;
+  font:italic 800 74px/1 'Barlow Condensed','Bangers',sans-serif;letter-spacing:8px;transform:skewX(-6deg);
+  color:#fff!important;-webkit-text-fill-color:#fff!important;-webkit-text-stroke:7px #0b1a52!important;paint-order:stroke fill;
+  text-shadow:0 5px 0 #0b1a52,0 0 26px rgba(120,170,255,.75),0 0 60px rgba(120,170,255,.35)!important;animation:selRise .7s .25s ease-out both}
+#select:after{content:"";position:absolute;left:0;right:0;top:562px;height:3px;z-index:6;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#fff 10%,#fff 90%,transparent);box-shadow:0 0 12px rgba(255,255,255,.85),0 0 30px rgba(140,180,255,.55)}
+html body #root #select .board{top:210px!important}
+html body #root #select #boardShadow{top:536px!important;height:46px!important}
+html body #root #select .side .arch{bottom:auto!important;top:566px;width:620px;padding:0;background:none!important;border-radius:0;
+  font:italic 800 112px/1.02 'Barlow Condensed','Bangers',sans-serif!important;letter-spacing:5px!important;text-transform:uppercase;z-index:7;
+  color:#fff!important;-webkit-text-fill-color:#fff!important;-webkit-text-stroke:8px #0b1a52!important;paint-order:stroke fill;
+  text-shadow:0 6px 0 #0b1a52,0 0 24px rgba(120,170,255,.5)!important;transform:skewX(-6deg)}
+html body #root #select .side.p1 .arch{left:34px;right:auto;text-align:left}
+html body #root #select .side.p2 .arch{right:34px;left:auto;text-align:right}
+html body #root #select .side:has(.opts.on) .arch{display:none}
+html body #root #select #selHint{bottom:6px;font-size:21px;letter-spacing:4px;opacity:.8}
+
+/* ===== PAUSA de la selección y vista del control ===== */
+/* ===== AJUSTES / RANKED (pausa del menú principal) ===== */
+#ovSet{background:#12042a;overflow:hidden}
+#ovSet .sbg{position:absolute;inset:0;width:100%;height:100%;filter:blur(3px) saturate(.9)}
+#ovSet .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,2,26,.93) 0,rgba(10,2,26,.72) 46%,rgba(10,2,26,.55) 70%,rgba(10,2,26,.9) 100%),radial-gradient(ellipse 50% 60% at 52% 46%,rgba(80,30,140,.35),transparent 70%)}
+#ovSet .pbig{position:absolute;left:500px;top:24px;width:480px;height:690px;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,#000 80%,transparent 99%),linear-gradient(270deg,#000 80%,transparent),linear-gradient(90deg,#000 84%,transparent);mask-image:linear-gradient(180deg,#000 80%,transparent 99%),linear-gradient(270deg,#000 80%,transparent),linear-gradient(90deg,#000 84%,transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
+#ovSet .pbig img{position:absolute;max-width:none;object-fit:fill}
+#ovSet .pname{position:absolute;left:560px;bottom:40px;font:italic 800 78px/1 'Barlow Condensed','Bangers',sans-serif;letter-spacing:4px;text-transform:uppercase;color:#fff;-webkit-text-stroke:7px #0b1a52;paint-order:stroke fill;text-shadow:0 5px 0 #0b1a52,0 0 24px rgba(255,63,192,.5);transform:skewX(-6deg)}
+#ovSet .stabs{position:absolute;left:24px;top:16px;width:640px;display:flex;align-items:center;gap:6px;border-bottom:2px solid rgba(255,255,255,.55);padding-bottom:6px;font:italic 700 20px 'Barlow Condensed',sans-serif;letter-spacing:2px}
+#ovSet .stabs i{font-style:normal;font-size:14px;padding:1px 7px;border:2px solid #fff;border-radius:6px;background:rgba(255,255,255,.12)}
+#ovSet .stabs span{flex:1;text-align:center;color:#b9a2e6;cursor:pointer;padding:2px 0}
+#ovSet .stabs span.on{color:#fff;text-shadow:0 0 14px #ff3fc0;box-shadow:inset 0 -3px 0 #ff3fc0}
+#ovSet .items{position:absolute;left:24px;top:76px;width:480px;display:flex;flex-direction:column;align-items:stretch;gap:8px}
+#ovSet .it{display:grid;grid-template-columns:1fr auto;align-items:center;gap:14px;height:42px;padding:0 12px!important;transform:none;white-space:nowrap;text-align:left;
+  font:600 22px 'Barlow Condensed',sans-serif;font-style:normal;letter-spacing:2px;color:#fff;opacity:1;background:rgba(10,2,26,.72);border:2px solid rgba(255,255,255,.4);border-radius:5px;text-shadow:none}
+#ovSet .it:before,#ovSet .it:after{display:none}
+#ovSet .it .v{display:flex;align-items:center;gap:6px;color:#ffd21a}
+#ovSet .it .vv{min-width:140px;text-align:center}
+#ovSet .it.sel{background:linear-gradient(90deg,rgba(255,63,192,.85),rgba(255,140,26,.6));border-color:#fff;animation:none;color:#fff}
+#ovSet .it.sel .v{color:#fff}
+#ovSet .cstrip{position:absolute;left:24px;top:190px;width:480px;display:flex;flex-wrap:wrap;gap:8px}
+#ovSet .cstrip .ch{width:68px;height:68px;border:3px solid rgba(255,255,255,.35);border-radius:8px;overflow:hidden;cursor:pointer;opacity:.7;background:#1a0630}
+#ovSet .cstrip .ch.on{border-color:#ffd21a;opacity:1;box-shadow:0 0 16px #ffd21a;transform:scale(1.06)}
+#ovSet .cstrip img{width:100%;height:100%;object-fit:cover;display:block}
+#ovSet .sum{position:absolute;right:22px;top:76px;width:260px;padding:12px 14px;background:rgba(10,2,26,.62);border-radius:6px;font:italic 600 17px 'Barlow Condensed',sans-serif;letter-spacing:1.5px}
+#ovSet .sum h4{margin:10px 0 5px;padding:2px 8px;font:italic 800 15px 'Barlow Condensed',sans-serif;letter-spacing:2px;color:#fff;background:linear-gradient(90deg,rgba(255,255,255,.28),transparent)}
+#ovSet .sum h4:first-child{margin-top:0}
+#ovSet .sum div{display:flex;justify-content:space-between;gap:10px;padding:1px 4px}
+#ovSet .sum b{color:#8fe3ff;font-weight:700;text-align:right}
+#ovSet .sum .thumb{display:block;height:92px;margin:4px 0;padding:0;border:2px solid rgba(255,255,255,.5);border-radius:6px;overflow:hidden;cursor:pointer;background:#14102a;text-align:center}
+#ovSet .sum .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+#ovSet .sum .thumb em{font:800 60px/88px sans-serif;color:#ffd24a}
+#ovSet .rk{position:absolute;right:22px;bottom:28px;display:flex;align-items:center;gap:10px;padding:6px 16px 6px 8px;background:rgba(10,2,26,.7);border-radius:8px}
+#ovSet .desc{left:24px;right:auto;width:480px;bottom:44px;text-align:left;font:italic 600 19px 'Barlow Condensed',sans-serif;letter-spacing:1.5px}
+#ovSet .hint{left:24px;right:auto;text-align:left;bottom:14px}
+html body #root #select #modeTag{display:none!important}   /* el rótulo del modo quedaba detrás del título */
+#ovMenu{background:rgba(10,2,20,.88)}
+#ovMenu .items{position:absolute;left:0;right:0;top:210px}
+#ovMenu .it{font:italic 700 30px/1.1 'Barlow Condensed','DotGothic16',sans-serif;letter-spacing:10px;color:#fff;opacity:.5;text-shadow:0 0 18px rgba(255,63,192,.85),0 0 42px rgba(255,140,26,.45),2px 3px 0 rgba(20,4,35,.9)}
+#ovMenu .it.sel{opacity:1;color:#fff}
+.ovx.on{animation:selFade .25s ease-out}
+#ovPad{background:rgba(8,2,22,.86)}   /* el dibujo del control no lleva fondo; esto solo oscurece la pantalla de atrás para poder leer */
+#ovPad .pvwrap{position:absolute;left:50%;top:120px;width:620px;margin-left:-310px}
+#ovPad .pvwrap svg{width:100%;height:auto;display:block;overflow:visible;filter:drop-shadow(0 8px 18px rgba(0,0,0,.55))}
+#ovPad .pb{transition:fill .08s,filter .08s}
+#ovPad .pb.hit circle,#ovPad .pb.hit rect{fill:#ffd21a!important;stroke:#fff!important}
+#ovPad .pb.hit{filter:drop-shadow(0 0 8px #ffd21a)}
+#ovPad .pb.hit text{fill:#1a0630!important}
+#ovPad .pvname{position:absolute;left:0;right:0;top:456px;text-align:center;font:italic 700 17px 'Barlow Condensed',sans-serif;letter-spacing:3px;color:#cfd8ff}
+#ovPad .pvleg{position:absolute;left:90px;right:90px;top:488px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px 18px}
+#ovPad .lg{display:flex;align-items:center;gap:10px;padding:3px 8px;border-radius:8px;background:rgba(255,255,255,.07);font:italic 700 17px 'Barlow Condensed',sans-serif;letter-spacing:1.5px;color:#fff}
+#ovPad .lg b{min-width:52px;text-align:center;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.18);font-weight:800}
+#ovPad .lg.hit{background:#ffd21a;color:#1a0630}#ovPad .lg.hit b{background:rgba(26,6,48,.25)}
+</style>
+<style>
+/* ===== Fuera del combate todo el texto va en blanco (como el menú principal). El combate (HUD, pausa de pelea, resultados) conserva sus colores ===== */
+#ovMenu *,#ovPad *,#ovSet *,#ctrl *,#arts *,#stages *,#story *,#rankOv *{color:#fff!important;-webkit-text-fill-color:#fff!important}
+#ovSet .stabs span:not(.on),#ovSet .sum span{opacity:.7}
+#ovPad .lg.hit{background:rgba(255,63,192,.85);color:#fff}#ovPad .lg.hit b{background:rgba(255,255,255,.28)}
+#ovSet .rk{background:none;padding:0;right:22px;bottom:30px}
+/* insignia de rango sin panel */
+.rkb{display:flex;align-items:center;gap:calc(var(--s)*.14)}
+.rkb .em{height:var(--s);width:auto;display:block;filter:drop-shadow(0 3px 6px rgba(0,0,0,.65))}
+.rkb .sl{display:block;width:calc(var(--s)*.055);height:calc(var(--s)*.95);border-radius:9px;background:#fff;transform:skewX(-14deg);box-shadow:0 0 8px rgba(255,255,255,.85)}
+.rkb .nm{display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--s)*.04)}
+html body #root .rkb .nm b{display:block;font:italic 800 calc(var(--s)*.46)/1 'Barlow Condensed','Noto Sans JP',sans-serif!important;letter-spacing:1px!important;color:#fff!important;-webkit-text-fill-color:#fff!important;-webkit-text-stroke:calc(var(--s)*.1) #000!important;paint-order:stroke fill;text-shadow:0 2px 0 #000!important;white-space:nowrap}
+#panel.home #rankCard{width:auto!important;height:auto!important;right:22px!important;bottom:16px!important;display:block}
+#panel.home #rankCard .art,#panel.home #rankCard .me{display:none!important}
+/* ===== Rangos en PNG a resolución original (emblemas, letreros y la tarjeta transparente) ===== */
+img.rkico{background:none!important;object-fit:contain;display:block}
+img.rkword{background:none!important;display:block;max-width:none}
+.rkword.txt{display:block;width:auto!important;white-space:nowrap;font:italic 800 1em/1 'Barlow Condensed',sans-serif;letter-spacing:1px;background-image:linear-gradient(180deg,#eafff4 0,#5dffb0 45%,#12c98a 55%,#0a8f9e 100%)!important;background-color:transparent!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent!important;filter:drop-shadow(0 0 5px rgba(60,255,170,.7)) drop-shadow(0 2px 0 #04281f)}
+#panel.home #rankCard .art{background:url(assets/rank_card_platinum.png) 0 0/100% 100% no-repeat!important;clip-path:none!important;filter:drop-shadow(0 4px 10px rgba(0,0,0,.55))}
+#panel.home #rankCard .plat,#panel.home #rankCard .platW,#panel.home #rankCard .emb,#panel.home #rankCard .rk{display:none!important}
+</style><style>
+/* menú principal: escenario Sakura Lunar (video) con Karameru y Minty encima */
+#homeArt #homeVs{display:none!important}
+#homeArt #homeK,#homeArt #homeT{opacity:1;transition:none;bottom:18px;height:600px;width:auto;filter:drop-shadow(0 10px 18px rgba(0,0,0,.55))}
+#homeArt #homeK{left:330px}
+#homeArt #homeT{left:720px}
+</style><style>
+#homeArt #homeK,#homeArt #homeT{display:none!important}
+#homeArt #homePose{inset:0;left:0;bottom:0;width:100%;height:100%;opacity:1;object-fit:contain;object-position:center;-webkit-mask-image:radial-gradient(ellipse 58% 62% at 50% 52%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 58% 62% at 50% 52%,#000 62%,transparent 100%)}
+</style><style>#homeArt #homePose{-webkit-mask-image:none!important;mask-image:none!important;filter:drop-shadow(0 8px 16px rgba(0,0,0,.5))}</style><style>#homeArt #homePose{object-fit:cover!important;filter:none!important}#panel.home #rankCard{bottom:auto!important;top:14px!important;right:96px!important}</style><style>#panel.home #rankCard .rkb .em{display:none!important}#panel.home #rankCard .rkb{--s:64px!important}#panel.home #rankCard{top:16px!important;right:84px!important}</style></head>
 <body>
 <div id="root">
   <div id="loading"></div>
@@ -799,7 +905,7 @@ html body #root #select .opts .row i{background:linear-gradient(135deg,var(--c1)
 
   <div id="panel" class="screen panel">
     <div class="bgcycle"></div><div class="rays"></div><div class="floor"></div>
-    <div id="homeArt"><video id="homeVid" muted loop playsinline preload="auto" src="assets/menu_nubes.mp4"></video><img id="homeArc" src="assets/menu_arcade.webp" alt=""><img id="homeVs" src="assets/menu_vs.webp" alt=""><img id="homeLl" src="assets/menu_bg.webp" alt=""></div><div id="btnBar" class="xbox"><span class="bb ok"><i></i><em>ACEPTAR</em></span><span class="sep"></span><span class="bb bk"><i></i><em>ATRÁS</em></span></div>
+    <div id="homeArt"><video id="homeVid" muted loop playsinline preload="auto" src="assets/menu_sakura.mp4"></video><img id="homePose" src="assets/menu_pose2.webp" alt=""><img id="homeArc" src="assets/menu_arcade.webp" alt=""><img id="homeVs" src="assets/menu_vs.webp" alt=""><img id="homeLl" src="assets/menu_bg.webp" alt=""></div><div id="btnBar" class="xbox"><span class="bb ok"><i></i><em>ACEPTAR</em></span><span class="sep"></span><span class="bb bk"><i></i><em>ATRÁS</em></span></div>
     <h1></h1><div id="logoBox"><div class="cf"></div><img id="menuLogo" src="assets/logo_anim.gif" alt="Piñata Brawl"></div><div class="items"></div><div class="scroll"><div class="in"></div></div>
     <div class="desc"></div>
     <div class="hint"><b>↑↓</b> elegir · <b>←→</b> cambiar · <b>ENTER / J / ✕</b> aceptar · <b>ESC / K / ○</b> volver · ratón</div>
@@ -814,8 +920,9 @@ html body #root #select .opts .row i{background:linear-gradient(135deg,var(--c1)
     <div class="side p2"><div class="big"><img alt=""><img class="lid" alt=""></div><img class="body" alt=""><div class="letters"></div><div class="prov">MODELO PROVISIONAL</div><div class="soon">PRÓXIMAMENTE</div><div class="stamp">¡LISTO!</div><div class="opts"></div><div class="arch"></div><div class="plate"><span></span></div></div>
     <div class="ps-title"><img src="assets/sel_title.jpg" alt="Player Select VS"></div>
     <img id="selLogo" src="assets/logo_anim.gif" alt="Piñata Brawl">
+    <div class="selTitle">SELECT YOUR PIÑATA</div>
     <div class="modeTag" id="modeTag"></div>
-    <div id="selHint">SELECCIONA TU PERSONAJE</div>
+    <div id="selHint">START / P · PAUSA Y CONTROL</div>
     <button id="selBack" type="button">◀ ATRÁS</button>
     <div id="boardShadow"></div>
     <div class="board"><div id="grid"></div></div>
@@ -888,7 +995,9 @@ html body #root #select .opts .row i{background:linear-gradient(135deg,var(--c1)
 <script src="js/netplay.js"></script>
 <script src="js/sides.js"></script>
 <script src="js/main.js"></script>
+<script src="js/padview.js"></script>
 <script src="js/ranked.js"></script>
+<script src="js/settings.js"></script>
 <script>
 /* un color pastel por letra (sin tocar el DOM: Custom Highlight API). Los textos largos y lo seleccionado conservan su color */
 (() => {
@@ -900,7 +1009,7 @@ html body #root #select .opts .row i{background:linear-gradient(135deg,var(--c1)
     while ((n = w.nextNode())) {
       const t = n.data, p = n.parentElement; if (!p || !t.trim() || t.trim().length > 34 || p.closest('script,style')) continue;
       if (p.closest('#pause .items') || p.closest('#title') || p.closest('#panel.home .items') || p.closest('#btnBar') || p.closest('#homeGhost')) continue;   // menú principal: blanco, sin colores por palabra   // pausa y título: un solo color   // pausa: letra blanca como PRESS ANY BUTTON, sin colores por palabra
-      if (p.closest('#panel,#netbox,#loading,#toast,#sides,#select,#vs')) continue;   // menús y cargas: letra blanca, sin colores
+      if (p.closest('#panel,#netbox,#loading,#toast,#sides,#select,#vs,#ctrl,#arts,#stages,#story,#title,#lang,#logo,#rankOv,#ovMenu,#ovPad,#ovSet')) continue;   // fuera del combate: todo en blanco   // menús y cargas: letra blanca, sin colores
       if (p.closest('#panel,#pause,.ovl,#results')) {   // en el menú: un color fijo por PALABRA; moverse entre opciones no cambia ningún color
         const it = p.closest('.it'); let k = it ? Array.prototype.indexOf.call(it.parentElement.children, it) : 0;
         for (const m of t.matchAll(/\S+/g)) { const r = new Range(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); H[k++ % 5].add(r); }

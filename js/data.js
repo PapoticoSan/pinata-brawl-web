@@ -156,12 +156,12 @@ const CHARS = {
     ending: 'Minty devuelve el Golden Candy al santuario. Por primera vez se quita la máscara… y debajo hay otra máscara, igual de sonriente.',
   },
   kara: {
-    id: 'kara', name: 'KARAMERU', arche: 'Tricky', archeGdd: 'Tricky', diff: 'Media', body: 'k_body', bodyL: 'k_bodyL', bodyR: 'k_bodyR', seals: ['k_seal1', 'k_seal2', 'k_seal3'], big: 'k_big', icon: 'k_iconM', cut: 'k_cut', wallCling: true, airThrow: true, bdash: { st: 30, v: 24, fr: .94, inv: 8 }, blink: ['k_blink1', 'k_blink2'], idleCurve: [.15, .45, .45, .2, .05, 0, .1, .25, .5, .7, .85, .9, 1, .8, .7, .4], blockFx: 'barrier', walkSheet: { img: 'k_walkL', n: 10, fw: 427, fh: 497, ax: 213.5, ay: 493, figH: 465, face: -1, ph: 180, tpf: 5 }, walkRSheet: { img: 'k_walkR', n: 10, fw: 427, fh: 497, ax: 213.5, ay: 493, figH: 465, face: 1, ph: 180, tpf: 5 },     bodyFace: -1, bigFace: -1, iconFace: -1, h: 390, speed: 4.8, back: 3.9, jumpV: -22.5, jumpX: 5.2, dash: 16, atk: .86, def: 1.12,
+    id: 'kara', name: 'KARAMERU', arche: 'Tricky', archeGdd: 'Tricky', diff: 'Media', body: 'k_body', bodyL: 'k_bodyL', bodyR: 'k_bodyR', seals: ['k_seal1', 'k_seal2', 'k_seal3'], big: 'k_big', icon: 'k_iconM', cut: 'k_cut', wallCling: true, airThrow: true, bdash: { st: 30, v: 24, fr: .94, inv: 8 }, idleCurve: [.15, .45, .45, .2, .05, 0, .1, .25, .5, .7, .85, .9, 1, .8, .7, .4], blockFx: 'barrier',     bodyFace: -1, bigFace: -1, iconFace: -1, h: 390, speed: 4.8, back: 3.9, jumpV: -22.5, jumpX: 5.2, dash: 16, atk: .86, def: 1.12,
     col: '#2f5bff', col2: '#ff3a3a', candy: 'wrap', playable: true,
     // espadazos: los golpes fuertes y las patadas tienen alcance de katana
     sword: true, run: true,   // el PUÑO FUERTE es un espadazo con alcance de katana
     diveKick: 'KUNAI DIVE',   // patada en picada: en el aire ↓ + MK
-    normals: { sH: { name: 'Espadazo', st: 11, rx: [20, 215], ry: [.35, .92] }, cH: { name: 'Katana antiaérea', rx: [10, 165], ry: [.4, 1.3] },
+    normals: { sL: { ac: 3 }, sH: { name: 'Espadazo', st: 11, rx: [20, 215], ry: [.35, .92] }, cH: { name: 'Katana antiaérea', rx: [10, 165], ry: [.4, 1.3] },
       jH: { name: 'Remolino de katana', ac: 9, hits: 2, rx: [-135, 175], ry: [.1, .85], spinSword: true }, grab: { name: 'Agarre ninja (LP+LK)' } },
     rating: { mov: 5, alc: 4, pres: 4, dano: 3, def: 2 },
     desc: 'Ninja de caramelo: espadazos de largo alcance, shurikens de dulce y se pega a las paredes para atacar desde arriba.',

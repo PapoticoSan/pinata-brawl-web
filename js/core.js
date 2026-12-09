@@ -40,7 +40,7 @@ const DEFAULT_KEYS = {   // 6 botones estilo Street Fighter: puños (LP MP HP) y
         L: ['Numpad4'], M: ['Numpad5'], H: ['Numpad6'], LK: ['Numpad1'], MK: ['Numpad2'], HK: ['Numpad3'], SP: ['Numpad7'], SU: ['Numpad8'], SB: ['Numpad0'] },
 };
 const DEFAULT_SETTINGS = {
-  musicVol: 0.6, sfxVol: 0.8, voiceDuck: 0.4, announcer: true, vibration: true, gfx: 'hd32',
+  musicVol: 0.6, sfxVol: 0.8, voiceDuck: 0.4, announcer: true, vibration: true, gfx: 'hd',
   reduceFlash: false, reduceMotion: false, showInputs: true,
   // video: sombras (full = con la forma del personaje · simple = mancha bajo los pies · off), anti-aliasing (suavizado de sprites),
   // V-Sync (sincronía con el monitor), contador de FPS y calidad de efectos (high / low)
@@ -50,7 +50,7 @@ const DEFAULT_SETTINGS = {
   keys: JSON.parse(JSON.stringify(DEFAULT_KEYS)),
 };
 let SET = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
-const AA = () => !!SET.aa;   // anti-aliasing de los sprites (apagado = píxel nítido)
+const AA = () => { try { ctx.imageSmoothingQuality = 'high'; } catch (e) {} return !!SET.aa; };   // anti-aliasing de los sprites (apagado = píxel nítido)
 /* Niveles de la CPU: 1 a 8 (8 = PRO). Nombre que se muestra en menús. */
 const CPU_MAX = 8, CPU_LV = ['', 'FÁCIL', 'NORMAL', 'DIFÍCIL', 'EXPERTO', 'MAESTRO', 'CAMPEÓN', 'LEYENDA', 'PRO'];
 const cpuLvName = n => 'LVL ' + n + ' · ' + (typeof tr === 'function' ? tr(CPU_LV[n] || '') : CPU_LV[n]);

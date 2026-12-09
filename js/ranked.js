@@ -4,11 +4,12 @@
    Rangos, tarjeta de jugador (abajo a la derecha) y ventana RANKED del
    menú (START / OPTIONS / ENTER): personaje y repeticiones de EJEMPLO.
    ===================================================================== */
-const RANKS = ['SILVER', 'GOLD', 'PLATINUM', 'MASTER', 'DIAMOND'];   // orden de los emblemas en assets/ranks.webp
+const RANKS = ['SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND'];   // MASTER (amatista) se reemplazó por EMERALD; emblemas en assets/rank_emblem_*.png
 /* Letreros de rango (assets/rank_names.webp): [x, y, ancho, alto] */
-const RANK_WORD = { ROOKIE: [200, 60, 370, 120], IRON: [670, 60, 280, 120], BRONZE: [1030, 60, 380, 120], SILVER: [1505, 60, 335, 120], GOLD: [255, 212, 320, 136], PLATINUM: [690, 212, 505, 136], DIAMOND: [1298, 212, 494, 136], MASTER: [142, 400, 433, 150], 'GRAND MASTER': [640, 385, 665, 167], LEGEND: [1355, 378, 500, 192] };
-const rankWord = (name, h = 24) => { const [x, y, w, a] = RANK_WORD[name], k = h / a; return `<span class="rkword" aria-label="${name}" style="width:${w * k}px;height:${h}px;background-size:${2000 * k}px ${667 * k}px;background-position:${-x * k}px ${-y * k}px"></span>`; };
-const rankIcon = name => `<span class="rkico" style="--i:${RANKS.indexOf(name)}"></span>`;
+const RANK_WORD = { ROOKIE: [200, 60, 370, 120], IRON: [670, 60, 280, 120], BRONZE: [1030, 60, 380, 120], SILVER: [1505, 60, 335, 120], GOLD: [255, 212, 320, 136], PLATINUM: [690, 212, 505, 136], DIAMOND: [1298, 212, 494, 136], EMERALD: [0, 0, 433, 150],'GRAND MASTER': [640, 385, 665, 167], LEGEND: [1355, 378, 500, 192] };
+const rankWord = (name, h = 24) => { const [x, y, w, a] = RANK_WORD[name], k = h / a; if (name === 'EMERALD') return `<span class="rkword txt" aria-label="EMERALD" style="font-size:${h * .96}px;height:${h}px;line-height:${h}px">EMERALD</span>`;   // letrero en texto (sin arte propio todavía)
+  return `<img class="rkword" alt="${name}" src="assets/rank_word_${name.toLowerCase().replace(/[^a-z0-9]/g, '_')}.png" style="width:${w * k}px;height:${h}px">`; };   // PNG recortado a resolución original (antes: recorte de la hoja)
+const rankIcon = name => `<img class="rkico" alt="${name}" src="assets/rank_emblem_${name.toLowerCase()}.png">`;
 const RANK = { open: false, cur: 0, tab: 0 };   // tab: 0 = elegir piñata · 1 = ver repeticiones (van por separado)
 const rankChars = () => GRID.filter(Boolean);
 const rankMine = () => rankChars().includes(SET.rankChar) ? SET.rankChar : 'kara';

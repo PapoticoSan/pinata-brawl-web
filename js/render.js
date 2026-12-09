@@ -74,10 +74,9 @@ function buildSkullPlaceholder() {
    se limita la paleta a 15 bits de color (5 por canal) y el borde queda duro, sin suavizado. */
 const PIX_H = 168;
 /* Calidad de los sprites (Opciones > Gráficos): 32 bits HD (más filas de píxel), 32 bits retro, o alta definición sin pixelar */
-const GFX_MODES = [['hd32', '32 BITS HD'], ['retro', '32 BITS RETRO'], ['hd', 'ALTA DEFINICIÓN']];
+const GFX_MODES = [['hd', 'ALTA DEFINICIÓN']];   // el filtro de 32 bits se eliminó: solo alta definición
 function pixelate(img, ph = PIX_H) {
-  const mode = (typeof SET !== 'undefined' && SET.gfx) || 'hd32';
-  ph = mode === 'retro' ? ph : mode === 'hd32' ? Math.round(ph * 1.75) : Math.min(img.height, Math.round(ph * 3.1));
+  const mode = 'hd'; ph = img.height;   // sin reducir: resolución completa del dibujo
   const k = ph / img.height, sw = Math.max(1, Math.round(img.width * k)), sh = ph;
   const small = mkCanvas(sw, sh), s = small.getContext('2d'); s.imageSmoothingQuality = 'high'; s.drawImage(img, 0, 0, sw, sh);
   try {
@@ -1955,7 +1954,7 @@ function drawHUDTop(sim, tick) {
     }
     drawBars(sim, tick);
     const [tx, ty] = hp_(1062, 162);
-    if (sim.training) strokeText('∞', tx, ty + 4, 56, '#fbe8c6', '#1a0630', 8);
+    if (sim.training) drawClockNum(sim, tx, ty + 4, 99);   // entrenamiento: siempre 99
     else drawClockNum(sim, tx, ty + 4);
     // iconos de victoria: ahora ENCIMA de la barra de vida (se borran los huecos que traía dibujados el marco debajo)
     [[808, p1], [880, p1], [1312, p2], [1240, p2]].forEach(([dx]) => { const [x, y] = hp_(dx, 269); ctx.clearRect(x - 34, y - 30, 68, 60); });
@@ -1976,15 +1975,15 @@ function drawHUDTop(sim, tick) {
   else { CLOCK_BOOM = null; put(E1, T1, tx, tw); }       // reloj
 }
 /* RELOJ: 99–31 blanco · 30–11 amarillo con brillo · 10–06 naranja que late cada segundo · 05–01 rojo que crece 12 % cada segundo */
-function drawClockNum(sim, x, y) {
-  const t = sim.timer, ph = sim.phase === 'fight' ? (sim.phaseT % 60) / 60 : 1, kick = Math.max(0, 1 - ph / .35);   // justo al cambiar de segundo
+function drawClockNum(sim, x, y, val) {
+  const t = val != null ? 99 : sim.timer, ph = val != null ? 1 : sim.phase === 'fight' ? (sim.phaseT % 60) / 60 : 1, kick = Math.max(0, 1 - ph / .35);   // justo al cambiar de segundo
   let col = '#ffffff', glow = 0, sc = 1;
   if (t <= 5) { col = '#ff3434'; sc = 1 + .12 * kick; glow = 10 + 14 * kick; }
   else if (t <= 10) { col = '#ff9a1f'; sc = 1 + .05 * kick; glow = 6 + 16 * kick; }
   else if (t <= 30) { col = '#ffe14d'; glow = 8; }
   ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
-  ctx.font = "56px 'Bangers', 'DotGothic16', sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  const s = String(Math.max(0, t)).padStart(2, '0');
+  ctx.font = "italic 800 64px 'Barlow Condensed', 'Noto Sans JP', sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const s = String(val != null ? val : Math.max(0, t)).padStart(2, '0');
   ctx.lineWidth = 12; ctx.strokeStyle = INK; ctx.strokeText(s, 0, 0);
   if (glow) { ctx.shadowColor = col; ctx.shadowBlur = glow; }
   ctx.fillStyle = col; ctx.fillText(s, 0, 0); ctx.shadowBlur = 0; ctx.restore();
@@ -2284,6 +2283,12 @@ function dirImg(d) {   // íconos de dirección (los mismos de la lista de movim
   const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(dirSVG(d).replace('class="ci" ', '')); DIR_IMG[d] = im; return null;
 }
 function drawBtnIcon(t, x, y, sz) { const im = IMG['ic_' + t]; if (im && im.width) ctx.drawImage(im, x - sz / 2, y - sz / 2, sz, sz); else strokeText(t, x, y, sz * .6, '#ffd21a', '#1a0630', 3, 'center', 'Bangers'); }
+/* Números con el estilo de los menús (Barlow Condensed cursiva, blanco con contorno oscuro y brillo) */
+function menuNum(t, x, y, size, align = 'center', fill = '#fff', sw = .22) {
+  ctx.save(); ctx.font = "italic 800 " + size + "px 'Barlow Condensed', 'Noto Sans JP', sans-serif"; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(2, size * sw); ctx.strokeStyle = '#0a0418'; ctx.strokeText(t, x, y);
+  ctx.shadowColor = 'rgba(180,200,255,.55)'; ctx.shadowBlur = size * .25; ctx.fillStyle = fill; ctx.fillText(t, x, y); ctx.restore();
+}
 function drawTrainingOverlay(sim, hist1) {
   // historial de J1 (mantiene los últimos cambios)
   if (SET.showInputs) {
@@ -2292,24 +2297,12 @@ function drawTrainingOverlay(sim, hist1) {
     hist1.forEach((h, i) => {
       const y = 214 + i * 26; ctx.globalAlpha = 1 - i * .045;
       ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(18, y + 13); ctx.lineTo(176, y + 13); ctx.stroke();
-      strokeText(String(Math.min(99, h.n)), 44, y, 17, '#fff', '#1a0630', 4, 'right', 'Bangers');
+      menuNum(String(Math.min(99, h.n)), 44, y, 20, 'right');
       const di = dirImg(h.d); if (di) ctx.drawImage(di, 50, y - 11, 22, 22);
       if (h.btn) h.btn.split('+').forEach((b, k) => { if (/^(L|M|H)(P|K)$/.test(b)) drawBtnIcon(b, 88 + k * 23, y, 24); else strokeText(b, 78 + k * 23, y, 14, '#ffd21a', '#1a0630', 3, 'left', 'Bangers'); });
     });
     ctx.restore();
   }
-  // frame data del último golpe
-  if (SET.frameData === false) return;
-  const d = sim.lastMoveData, a = sim.lastAdv;
-  ctx.save(); ctx.fillStyle = 'rgba(10,4,24,.6)'; ctx.fillRect(1010, 196, 256, 128);
-  strokeText('FRAME DATA', 1138, 212, 18, '#8fe3ff', '#1a0630', 4, 'center', 'Bangers');
-  if (d) {
-    strokeText(d.name, 1138, 236, 17, '#fff', '#1a0630', 4, 'center', 'Bangers');
-    strokeText(`Inicio ${d.st} · Activo ${d.ac} · Recup. ${d.rc}`, 1138, 260, 15, '#e8d4ff', '#1a0630', 3, 'center', 'Bangers');
-    strokeText(`Daño base ${d.dmg}`, 1138, 282, 15, '#e8d4ff', '#1a0630', 3, 'center', 'Bangers');
-    if (a) strokeText(`Ventaja al ${a.blocked ? 'bloqueo' : 'impacto'}: ${a.adv >= 0 ? '+' : ''}${a.adv}`, 1138, 306, 17, a.adv >= 0 ? '#8be22a' : '#ff6b6b', '#1a0630', 4, 'center', 'Bangers');
-  } else strokeText('Golpea al muñeco', 1138, 260, 15, '#e8d4ff', '#1a0630', 3, 'center', 'Bangers');
-  ctx.restore();
 }
 function drawBoxes(sim, cam) {
   ctx.save(); ctx.translate(-cam, 0); ctx.lineWidth = 2;
