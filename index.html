@@ -24,7 +24,7 @@ html,body{margin:0;height:100%;position:fixed;inset:0;width:100%;background:#070
 
 /* ---------- TITLE ---------- */
 #title{background:#0b0418;cursor:pointer}
-#title .bgv{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(26px) brightness(.55) saturate(1.3)}
+#titlebg{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);image-rendering:auto}   /* fondo: 160×120 ya difuminado y escalado (barato) */
 #title .fgv{position:absolute;left:50%;top:0;height:100%;transform:translateX(-50%);-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
 #press{position:absolute;left:50%;bottom:58px;transform:translateX(-50%) skewX(-8deg);display:flex;align-items:center;gap:26px;white-space:nowrap;font:italic 700 38px/1 'Barlow Condensed','DotGothic16',sans-serif;letter-spacing:12px;padding-left:12px;color:#fff;text-shadow:0 0 18px rgba(255,63,192,.85),0 0 42px rgba(255,140,26,.45),2px 3px 0 rgba(20,4,35,.9);animation:pressPulse 1.8s ease-in-out infinite}
 #press:before,#press:after{content:"";height:3px;width:170px;background:linear-gradient(90deg,transparent,#ff3fc0 35%,#ffd21a);box-shadow:0 0 12px #ff3fc0}
@@ -363,7 +363,10 @@ html,body{margin:0;height:100%;position:fixed;inset:0;width:100%;background:#070
 #blink{display:none}
 #titlecv{position:absolute;left:50%;top:0;height:100%;transform:translateX(-50%);-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
 #title .fgv{opacity:0}
-#titleLogo{position:absolute;left:736px;top:219px;width:388px;pointer-events:none;filter:drop-shadow(0 0 22px rgba(255,63,192,.35))}
+#titleLogo{position:absolute;left:736px;top:219px;width:388px;pointer-events:none}
+#title .lglow{position:absolute;left:706px;top:180px;width:450px;height:330px;pointer-events:none;background:radial-gradient(closest-side,rgba(255,63,192,.28),transparent)}   /* brillo fijo detrás del logo (antes un drop-shadow que se recalculaba en cada cuadro del GIF) */
+/* textos chicos del título: un solo color y letra recta, más legible */
+#title .copy,#sndHint{font-family:'Barlow Condensed',sans-serif!important;font-style:normal!important;font-weight:700!important;font-size:17px!important;letter-spacing:2.5px!important;color:#f3eaff!important;opacity:.92!important;text-shadow:0 1px 0 #12031f,0 0 6px rgba(18,3,31,.95)!important;text-transform:uppercase}
 
 /* ---------- Nombres de personajes: letra de 16 bits ---------- */
 .plate span{font-family:'Press Start 2P','DotGothic16',monospace!important;letter-spacing:0!important;line-height:1.2!important;-webkit-text-stroke:0!important;color:#ffe14d!important;-webkit-text-fill-color:#ffe14d!important;background:none!important;text-shadow:3px 0 0 #1a0630,-3px 0 0 #1a0630,0 3px 0 #1a0630,0 -3px 0 #1a0630,3px 3px 0 #1a0630,-3px 3px 0 #1a0630,3px -3px 0 #1a0630,-3px -3px 0 #1a0630,5px 5px 0 #ff2fa8!important}
@@ -470,6 +473,36 @@ html.nocur,html.nocur *{cursor:none!important}
 .cell.locked .in img{position:absolute;width:480px;height:480px;max-width:none;left:-160px;top:-26px;object-fit:fill;filter:brightness(.7) saturate(.55)}   /* solo la cara */
 /* LETRAS: todas con el estilo de los letreros (ROUND, COUNTER…): fuente inclinada, contorno morado grueso y colores pastel */
 html body #root,html body #root *,html body #root *::before,html body #root *::after{font-family:'Bangers','DotGothic16',sans-serif!important;-webkit-text-stroke:.17em #3a0f66!important;paint-order:stroke fill;text-shadow:0 .08em 0 rgba(20,4,35,.85)!important;font-synthesis:style}
+html body #root #panel.home .items .it,html body #root #panel.home .items .it *{font-family:"Barlow Condensed","DotGothic16",sans-serif!important;font-style:italic!important;font-weight:800!important;-webkit-text-stroke:0!important;text-shadow:none!important;color:#fff!important;-webkit-text-fill-color:#fff!important}   /* menú principal: letra blanca en cursiva, semitransparente y sin contorno (como hace una semana) */
+html body #root #panel.home .items .it{opacity:1;letter-spacing:4px}   /* todas blancas por completo, como la seleccionada */
+html body #root #panel.home .items .it.sel{opacity:1}
+/* submenús: a la derecha del menú principal, que queda a la izquierda un poco apagado con su opción marcada */
+html body #root #panel.home.sub .items{left:330px;width:520px}
+html body #root #homeGhost{display:none;position:absolute;left:34px;top:150px;width:290px;z-index:3}
+html body #root #panel.home.sub #homeGhost{display:block}
+html body #root #homeGhost .g{height:46px;display:flex;align-items:center;white-space:nowrap;cursor:pointer;font:italic 800 25px/1.1 "Barlow Condensed","DotGothic16",sans-serif!important;letter-spacing:4px;text-transform:uppercase;-webkit-text-stroke:0!important;text-shadow:none!important;color:#fff;-webkit-text-fill-color:#fff;opacity:.38}
+html body #root #homeGhost .g.on{font-size:42px!important;opacity:1}
+html body #root #panel.home.sub:before{background:linear-gradient(90deg,rgba(10,2,26,.88),rgba(10,2,26,.72) 42%,transparent 68%)}
+/* TODAS las letras de los menús, ventanas de conexión y pantallas de carga: blancas, en cursiva y sin contorno (como el menú principal) */
+html body #root #panel,html body #root #panel *,html body #root #netbox,html body #root #netbox *,html body #root #loading,html body #root #loading *,html body #root #toast,html body #root #toast *,html body #root .candyload b{font-family:"Barlow Condensed","DotGothic16",sans-serif!important;font-style:italic!important;font-weight:800!important;-webkit-text-stroke:0!important;text-shadow:none!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html body #root #netbox button{background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.75);border-radius:6px;letter-spacing:3px}html body #root #netbox button:hover{background:rgba(255,255,255,.25)}
+/* barra de botones (abajo a la derecha): Xbox por defecto · teclado F / ESC · PS5 ✕ / ○ */
+html body #root #btnBar{position:absolute;right:30px;bottom:18px;z-index:8;display:flex;align-items:center;gap:22px;padding:10px 6px 0 60px;pointer-events:none}
+html body #root #btnBar .bb{pointer-events:auto;cursor:pointer;transition:transform .08s}html body #root #btnBar .bb:hover{transform:scale(1.08)}html body #root #btnBar .bb:active{transform:scale(.94)}
+html body #root #btnBar:before{content:"";position:absolute;left:0;right:-30px;top:0;height:2px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75) 30%,rgba(255,255,255,.75));transform:skewX(-40deg);transform-origin:left}
+html body #root #btnBar .bb{display:flex;align-items:center;gap:12px}
+html body #root #btnBar,html body #root #btnBar *{font-family:"Barlow Condensed","DotGothic16",sans-serif!important;-webkit-text-stroke:0!important;text-shadow:none!important}
+html body #root #btnBar em{font-style:normal;font-weight:700;font-size:21px;letter-spacing:2px;color:#fff;-webkit-text-fill-color:#fff}
+html body #root #btnBar i{display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:32px;height:32px;padding:0 6px;border:2px solid var(--bc);border-radius:50%;background:rgba(10,4,24,.55);color:var(--bc);-webkit-text-fill-color:var(--bc);font-style:normal;font-weight:800;font-size:19px;line-height:1}
+html body #root #btnBar i{color:var(--bc)!important;-webkit-text-fill-color:var(--bc)!important}
+html body #root #btnBar .sep{width:2px;height:30px;background:rgba(255,255,255,.55)}
+html body #root #btnBar.xbox .ok i{--bc:#45d34a}html body #root #btnBar.xbox .ok i:after{content:"A"}
+html body #root #btnBar.xbox .bk i{--bc:#ff3b3b}html body #root #btnBar.xbox .bk i:after{content:"B"}
+html body #root #btnBar.ps .ok i{--bc:#7fa8ff}html body #root #btnBar.ps .ok i:after{content:"✕";font-size:20px}
+html body #root #btnBar.ps .bk i{--bc:#ff4f6a}html body #root #btnBar.ps .bk i:after{content:"○";font-size:22px}
+html body #root #btnBar.kb i{--bc:#fff;border-radius:6px;border-bottom-width:4px;font-size:16px}
+html body #root #btnBar.kb .ok i:after{content:"F"}html body #root #btnBar.kb .bk i:after{content:"ESC"}
+html body #root #panel .hint{display:none!important}   /* la barra de botones reemplaza la ayuda de texto */
 ::highlight(pl0){color:#ffe3ae;-webkit-text-fill-color:#ffe3ae}
 ::highlight(pl1){color:#ff8fd6;-webkit-text-fill-color:#ff8fd6}
 ::highlight(pl2){color:#7fe4ff;-webkit-text-fill-color:#7fe4ff}
@@ -514,7 +547,16 @@ html body #root,html body #root *,html body #root *::before,html body #root *::a
 #vs .stg,#vs .mode{font-family:Bangers,'DotGothic16'!important;letter-spacing:3px!important}
 #vs .stg{bottom:24px;font-size:36px!important;animation:none!important}#vs .mode{bottom:86px;font-size:26px!important}
 /* ---------- MENÚ PRINCIPAL: fondo de Llamato y todo a la izquierda; la opción elegida crece ---------- */
-#panel.home{background:#2a0a4e url(assets/menu_bg.webp) center/cover no-repeat!important}
+#panel.home{background:#1a1060!important}
+/* MENÚ PRINCIPAL: nubes en movimiento (video de 60 fps al doble de velocidad = 120 cuadros por segundo) y el arte según la opción:
+   ARCADE (y el resto) → Karameru solo · VERSUS / ONLINE → Karameru y su compañera. Cambio con fundido rápido. */
+#homeArt{display:none;position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#panel.home #homeArt{display:block}
+#homeVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#homeArt img{position:absolute;bottom:0;height:720px;opacity:0;transition:opacity .14s linear;will-change:opacity}
+#homeArt img.on{opacity:1}
+#homeArc{left:470px}
+#homeArt #homeVs,#homeArt #homeLl{inset:0;width:100%;height:100%;object-fit:contain;object-position:center}
 #panel.home .bgcycle,#panel.home .rays,#panel.home .floor{display:none}
 #panel.home:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,2,26,.85),rgba(10,2,26,.6) 24%,transparent 44%);pointer-events:none}
 #panel.home #logoBox{left:22px;margin-left:0;width:360px;top:0}
@@ -528,9 +570,10 @@ html body #root,html body #root *,html body #root *::before,html body #root *::a
 @keyframes homeShrink{from{font-size:42px}to{font-size:25px}}
 #panel.home .desc{left:34px;right:auto;width:420px;bottom:46px;text-align:left;font-size:18px}
 #panel.home .hint{left:34px;right:auto;width:330px;text-align:left;font-size:13px;bottom:8px}
+#panel.home .desc,#panel.home .hint{display:none!important}   /* menú principal: sin descripción ni ayuda de controles (se encimaban con la lista) */
 /* dentro de cada opción del menú: el mismo fondo, borroso y en blanco y negro */
 #panel:not(.home) .bgcycle,#panel:not(.home) .rays,#panel:not(.home) .floor{display:none}
-#panel:not(.home):before{content:"";position:absolute;inset:-30px;background:url(assets/menu_bg.webp) center/cover no-repeat;filter:grayscale(1) blur(9px) brightness(.5);animation:menuGray .35s ease-out;pointer-events:none}
+#panel:not(.home):before{content:"";position:absolute;inset:-30px;background:url(assets/menu_vs.webp) center/cover no-repeat;filter:grayscale(1) blur(9px) brightness(.5);animation:menuGray .35s ease-out;pointer-events:none}
 @keyframes menuGray{from{filter:grayscale(0) blur(0px) brightness(1)}}
 /* nombre en vertical, detrás del luchador */
 #select .side .big{z-index:1}#select .side .body{z-index:3}
@@ -551,6 +594,178 @@ html body #root,html body #root *,html body #root *::before,html body #root *::a
 #select .side .big img{object-fit:fill!important;max-width:none;opacity:1}
 #select .side.ready .big img{filter:none}
 #select .side .big img.lid{display:none}
+html body #root #title .copy,html body #root #title #sndHint{font-family:"Barlow Condensed",sans-serif!important;-webkit-text-stroke:0!important;text-shadow:0 1px 0 #12031f,0 0 6px rgba(18,3,31,.95)!important;-webkit-text-fill-color:#f3eaff!important}   /* textos chicos del título: letra recta y legible, un solo color */
+</style>
+<style>
+/* VERSUS → LOCAL: elegir lado */
+#sides canvas{position:absolute;inset:0;width:100%;height:100%}
+#sides .zone{position:absolute;top:9%;bottom:15%;width:32%;border:3px solid var(--n);background:linear-gradient(180deg,var(--f),rgba(0,0,0,.55) 55%,var(--f));box-shadow:0 0 14px var(--n),0 0 46px var(--n),inset 0 0 60px var(--f);opacity:.72;transition:opacity .15s;clip-path:none;transform:skewX(-5deg)}
+#sides .zone.p1{--n:#ff1e37;--f:rgba(255,30,55,.34);left:4%}
+#sides .zone.p2{--n:#1e78ff;--f:rgba(30,120,255,.34);right:4%}
+#sides .zone.on{opacity:1}
+#sides .zone:before,#sides .zone:after{content:'';position:absolute;left:-3px;width:38%;height:9px;background:#fff;box-shadow:0 0 12px var(--n),0 0 26px var(--n)}
+#sides .zone:before{top:-5px}
+#sides .zone:after{bottom:-5px;left:auto;right:-3px}
+html body #root #sides .zone em,html body #root #sides .vs{font-family:'Barlow Condensed',sans-serif!important;font-style:italic!important;font-weight:900!important;-webkit-text-stroke:0!important;-webkit-text-fill-color:#fff!important;color:#fff!important}
+html body #root #sides .zone em{position:absolute;left:0;right:0;top:44%;text-align:center;font-size:84px!important;letter-spacing:6px;text-shadow:0 0 18px var(--n),0 0 40px var(--n)!important}
+html body #root #sides .vs{position:absolute;left:0;right:0;top:11%;text-align:center;font-size:128px!important;line-height:1;text-shadow:-5px 0 18px #ff1e37,5px 0 18px #1e78ff,0 6px 0 #000!important;opacity:.8}
+html body #root #sides .vs.ready{opacity:1;animation:sidesVs .8s ease-in-out infinite alternate}
+@keyframes sidesVs{to{transform:scale(1.09)}}
+#sides .dev{position:absolute;left:calc(50% + var(--x) * 30%);top:calc(40% + var(--y) * 24%);width:0;height:0;transition:left .16s ease-out}
+#sides .art{position:absolute;left:-119px;top:-75px;width:238px;height:150px;display:flex;align-items:center;justify-content:center}
+/* recortes de la lámina de mandos (2000×667) a escala .45 */
+#sides .padart,#sides .arw{display:block;background:url(assets/sides_pads.webp) no-repeat;background-size:900px 300.15px}
+#sides .padart{width:238px;height:151px}
+#sides .padart.p1{background-position:-94.5px -71px}
+#sides .padart.p2{background-position:-568.5px -71px}
+#sides .arw{position:absolute;top:-34px;width:48px;height:68px;cursor:pointer;pointer-events:auto}
+#sides .arw.off{visibility:hidden}
+#sides .arw.l{left:-180px}
+#sides .arw.r{left:132px}
+#sides .arw.l.p1{background-position:-32.4px -111.6px}
+#sides .arw.r.p1{background-position:-346.5px -111.6px}
+#sides .arw.l.p2{background-position:-507.6px -111.6px}
+#sides .arw.r.p2{background-position:-821.7px -111.6px}
+#sides .kbsvg{width:238px;height:150px;overflow:visible;--n:#ff1e37}
+#sides .c2 .kbsvg{--n:#1e78ff}
+#sides .kbsvg .shell{fill:#07040a;stroke:#000;stroke-width:5}
+#sides .kbsvg .line{fill:none;stroke:#fff;stroke-width:2.4;filter:drop-shadow(0 0 3px var(--n)) drop-shadow(0 0 8px var(--n))}
+#sides .kbsvg .shell{filter:drop-shadow(0 0 10px var(--n))}
+#sides .kbsvg .key{fill:none;stroke:var(--n);stroke-width:2;filter:drop-shadow(0 0 3px var(--n))}
+#sides .kbsvg .tag{fill:#07040a;stroke:var(--n);stroke-width:2.5}
+html body #root #sides .kbsvg text{font-family:'Barlow Condensed',sans-serif!important;font-weight:900!important;font-size:32px!important;text-anchor:middle;fill:#fff!important;-webkit-text-fill-color:#fff!important;-webkit-text-stroke:0!important}
+</style>
+<style>
+/* barra de botones: letra recta (nunca cursiva), con cualquier control */
+html body #root #btnBar,html body #root #btnBar *,html body #root #btnBar i:after{font-style:normal!important}
+html body #root #btnBar i,html body #root #btnBar i:after{font-family:'Barlow Condensed',Arial,sans-serif!important;font-weight:800!important;-webkit-text-stroke:0!important;text-shadow:none!important;transform:none}
+</style>
+<style>
+/* logo VS del autor en la pantalla de elegir lado */
+html body #root #sides .vs{top:12%;left:50%;right:auto;width:250px;margin-left:-125px;text-shadow:none!important;filter:drop-shadow(-6px 0 16px rgba(255,30,55,.8)) drop-shadow(6px 0 16px rgba(30,120,255,.8))}
+#sides .vs img{display:block;width:100%}
+</style>
+<style>
+/* el VS solo sale en el face off: fuera el letrero «Player Select VS» y el VS de elegir lado */
+html body #root #select .ps-title,html body #root #sides .vs{display:none!important}
+</style>
+<style>
+/* transición face off → combate */
+html body #root #vs.under{display:block}
+html body #root #vs.under .vsbig{display:none}
+html body #root #fight.over{z-index:6}
+#vsZoom{position:absolute;left:0;top:0;width:1821px;height:864px;max-width:none;transform-origin:0 0;z-index:7;display:none;pointer-events:none}
+</style>
+<style>
+/* RANKED: tarjeta abajo a la derecha, botón arriba, ventana opaca · barra de botones a la izquierda */
+html body #root #btnBar{left:30px;right:auto;padding:10px 60px 0 6px}
+#rankCard,#rankBtn,#rankOv{display:none}
+#panel.home #rankCard{display:block;position:absolute;right:18px;bottom:10px;width:440px;height:80px;z-index:7}
+#rankCard .art{position:absolute;inset:0;background:url(assets/rank_card.webp) -3.3px -49px/550px 183.4px no-repeat;clip-path:polygon(43.5px 4.1px,68.8px 4.1px,71.5px 0.0px,77.0px 4.1px,150.7px 4.1px,156.2px 9.4px,336.3px 9.4px,344.6px 0.3px,419.4px 0.3px,440.6px 14.9px,407.0px 77.8px,288.8px 77.8px,286.8px 76.5px,79.2px 76.5px,71.5px 79.8px,62.7px 76.5px,2.8px 76.5px,0.0px 72.6px)}
+#rankCard .me img{position:absolute;left:348px;top:16px;width:50px;height:50px;object-fit:cover;border:2px solid #d38bff;border-radius:6px}
+#panel.home #rankBtn{display:flex;position:absolute;right:30px;top:22px;z-index:7;align-items:center;gap:10px;cursor:pointer;font-size:22px;letter-spacing:3px}
+html body #root #rankBtn i{display:flex;align-items:center;justify-content:center;height:30px;min-width:30px;padding:0 8px;box-sizing:border-box;border:2px solid #fff;border-radius:15px;background:rgba(10,4,24,.6);font-family:'Barlow Condensed',Arial,sans-serif!important;font-style:normal!important;font-size:16px;letter-spacing:1px}
+#rankBtn i:after{content:"\2261";font-size:22px}
+#btnBar.ps~#rankBtn i:after{content:"OPTIONS";font-size:15px}
+#btnBar.kb~#rankBtn i{border-radius:6px;border-bottom-width:4px}
+#btnBar.kb~#rankBtn i:after{content:"ENTER";font-size:15px}
+#panel.home #rankOv.on{display:flex;position:absolute;inset:0;z-index:20;align-items:center;justify-content:center;background:rgba(6,2,16,.74)}
+#rankOv .box{width:900px;padding:20px 26px 22px;background:rgba(20,6,40,.94);border:2px solid #a83bff;box-shadow:0 0 28px rgba(168,59,255,.55)}
+#rankOv h3{margin:0 0 12px;font-size:28px;letter-spacing:4px;display:flex;justify-content:space-between}
+#rankOv h4{margin:18px 0 8px;font-size:19px;letter-spacing:4px;opacity:.7}
+#rankOv .chars{display:flex;gap:10px;justify-content:center}
+#rankOv .ch{width:104px;height:88px;border:3px solid transparent;background:#0c0418;cursor:pointer;opacity:.55}
+#rankOv .ch.on{border-color:#fff;opacity:1;box-shadow:0 0 16px #a83bff}
+#rankOv .ch img{width:100%;height:100%;object-fit:cover;display:block}
+#rankOv .rp{display:flex;align-items:center;gap:14px;height:58px;margin-top:6px;padding:0 12px;background:rgba(255,255,255,.07);font-size:19px}
+#rankOv .res{width:96px}
+html body #root #rankOv .res.w{color:#6dff8a!important;-webkit-text-fill-color:#6dff8a!important}
+html body #root #rankOv .res.l{color:#ff6076!important;-webkit-text-fill-color:#ff6076!important}
+#rankOv .who{display:flex;align-items:center;gap:9px;width:270px}
+#rankOv .who.foe{text-align:right}
+#rankOv .who>span:not(.rkico){display:flex;flex-direction:column;flex:1;line-height:1.05}
+#rankOv .who small{font-size:13px;opacity:.75;letter-spacing:2px}
+#rankOv .who img{width:44px;height:44px;object-fit:cover}
+#rankOv .score{width:70px;text-align:center;font-size:26px}
+#rankOv .when{flex:1;text-align:right;opacity:.6;font-size:15px}
+/* emblemas: recortes de assets/ranks.webp (2000x667) a escala .13 */
+.rkico{display:block;flex:none;width:50px;height:38px;background:url(assets/ranks.webp) no-repeat;background-size:260px 86.7px;background-position:calc(-3.1px - var(--i) * 51px) -21.5px}
+</style>
+<style>
+/* botón de arriba: solo la silueta de la tecla / botón del dispositivo en uso */
+#panel.home #rankBtn{font-size:0}
+#rankBtn svg{display:none;width:48px;height:44px;fill:rgba(10,4,24,.55);stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#rankBtn svg path:last-child{fill:none}
+#rankBtn .k-xbox{display:block}
+#btnBar.ps~#rankBtn .k-xbox,#btnBar.kb~#rankBtn .k-xbox{display:none}
+#btnBar.ps~#rankBtn .k-ps,#btnBar.kb~#rankBtn .k-kb{display:block}
+/* círculo de PS5 dibujado (la letra ○ quedaba descentrada) */
+html body #root #btnBar.ps .bk i{position:relative}
+html body #root #btnBar.ps .bk i:after{content:"";position:absolute;left:50%;top:50%;width:11px;height:11px;margin:-8px 0 0 -8px;border:2.5px solid var(--bc);border-radius:50%}
+/* ventana: personaje y repeticiones en dos paneles separados */
+html body #root #rankOv .box{width:900px;padding:0;background:none;border:0;box-shadow:none;display:flex;flex-direction:column;gap:30px}
+#rankOv .sec{padding:18px 26px 20px;background:rgba(20,6,40,.94);border:2px solid #a83bff;box-shadow:0 0 28px rgba(168,59,255,.55)}
+#rankOv .sec h4{margin-top:0}
+</style>
+<style>
+/* ranked: dos apartados con pestañas · emblemas iguales a la lámina, más grandes */
+html body #root #rankOv .box{gap:14px}
+#rankOv .tabs{display:flex;gap:14px}
+#rankOv .tab{flex:1;text-align:center;padding:12px;font-size:24px;letter-spacing:4px;cursor:pointer;background:rgba(20,6,40,.9);border:2px solid rgba(168,59,255,.35);opacity:.55}
+#rankOv .tab.on{opacity:1;border-color:#fff;box-shadow:0 0 18px #a83bff}
+#rankOv .rp{height:72px}
+.rkico{width:78px;height:60px;background-size:400px 133.4px;background-position:calc(-4.8px - var(--i) * 78.4px) -32.6px}
+</style>
+<style>
+/* tarjeta: rango PLATINUM encima del arte original (emblema de la lámina a escala .258) */
+#rankCard .emb{position:absolute;left:21.5px;top:1.9px;width:98px;height:75.6px;background:url(assets/ranks.webp) -209px -42.6px/516px 172px no-repeat}
+html body #root #rankCard .rk{position:absolute;left:132px;top:41px;width:102px;height:25px;line-height:25px;background:#1b0533;font-size:21px;letter-spacing:1px;color:#7ff0ff!important;-webkit-text-fill-color:#7ff0ff!important}
+</style>
+<style>
+/* selección de piñata y face off: las mismas letras que el menú (blancas, cursiva, sin contorno) */
+html body #root #select,html body #root #select *,html body #root #vs .nm,html body #root #vs .nm *,html body #root #vs .mode,html body #root #vs .mode *,html body #root #vs .stg,html body #root #vs .stg *{font-family:'Barlow Condensed','DotGothic16',sans-serif!important;font-style:italic!important;font-weight:800!important;color:#fff!important;-webkit-text-fill-color:#fff!important;-webkit-text-stroke:0!important;text-shadow:none!important;background-image:none!important}
+/* face off: las piñatas más cerca de la cámara */
+#vs .half img{opacity:1;transform:scale(1.28);transform-origin:50% 28%}
+</style>
+<style>
+/* tarjeta nueva del autor (2000x668, escala .24) */
+#panel.home #rankCard{width:478px;height:87px;right:14px;bottom:8px}
+#rankCard .art{background:url(assets/rank_card3.webp) 0 -38.4px/480px 160.3px no-repeat;clip-path:polygon(38.9px 6.7px,62.9px 6.7px,72.0px 1.0px,80.6px 6.7px,150.7px 6.7px,158.9px 12.5px,359.0px 12.5px,369.1px 1.7px,450.0px 1.7px,462.0px 12.5px,476.4px 17.3px,446.4px 83.5px,306.7px 83.5px,300.0px 79.7px,151.2px 79.7px,144.0px 82.8px,79.2px 82.8px,71.5px 86.4px,61.9px 82.1px,4.8px 81.6px,1.0px 76.3px,14.9px 18.2px,24.0px 17.3px)}
+#rankCard .me img{left:378px;top:25px;width:46px;height:46px}
+/* letreros de rango */
+.rkword{display:block;background:url(assets/rank_names.webp) no-repeat}
+#rankOv .who.foe .rkword{margin-left:auto}
+/* selección: nombre abajo (sin dificultad), sin letras verticales ni ayuda de controles */
+html body #root #select .side .letters,html body #root #select .legend{display:none!important}
+html body #root #select .side .arch{font-size:40px!important;letter-spacing:7px!important;line-height:1.2}
+</style>
+<style>
+#rankCard .me canvas{position:absolute;left:370px;top:12px;width:68px;height:68px}
+</style>
+<style>
+/* fondo en video de la selección de piñata (el escenario elegido se dibuja encima) */
+#selVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+html body #root #select .rays,html body #root #select .floor,html body #root #select .lights,html body #root #select .glow{display:none}
+</style>
+<style>
+/* el logo va en el centro de la selección de piñata y ya no en el menú principal */
+html body #root #panel.home #logoBox{display:none!important}
+#selLogo{position:absolute;left:50%;top:70px;width:400px;transform:translateX(-50%);z-index:2;pointer-events:none}
+html body #root #select #modeTag{top:22px;bottom:auto}
+</style>
+<style>
+html body #root #select .opts .row i{background:linear-gradient(135deg,#3b6bff 0 50%,#ff3a4a 50% 100%)!important}
+#pause .it.sep{margin-top:26px}
+.tbtns [data-b="SP"],.tbtns [data-b="SU"]{display:none!important}
+</style>
+<style>
+#selHint{position:absolute;left:0;right:0;bottom:24px;z-index:9;text-align:center;pointer-events:none;font:italic 800 30px 'Barlow Condensed','DotGothic16',sans-serif;letter-spacing:5px;white-space:nowrap}
+html body #root #select .opts .row i{background:linear-gradient(135deg,var(--c1) 0 50%,var(--c2) 50% 100%)!important}
+</style>
+<style>
+/* tarjeta: PLATINUM encima del arte original (el arte no se toca) */
+#rankCard .plat{position:absolute;left:19px;top:2px;width:107px;height:81px;background:url(assets/ranks.webp) -228.7px -48px/564px auto no-repeat}
+#rankCard .platW{position:absolute;left:134px;top:43px;width:110px;height:28px;display:flex;align-items:center;justify-content:center;background:#18032e}
 </style>
 </head>
 <body>
@@ -571,32 +786,36 @@ html body #root,html body #root *,html body #root *::before,html body #root *::a
   <div id="logo" class="screen"><div class="mark">PUELLOSAN</div><div class="sub">PRESENTA</div></div>
 
   <div id="title" class="screen">
-    <video class="bgv" src="assets/title.mp4" muted loop playsinline autoplay></video>
+    <canvas id="titlebg" width="160" height="120"></canvas>
     <video class="fgv" src="assets/title.mp4" muted loop playsinline autoplay></video>
     <canvas id="blink" width="956" height="716"></canvas>
     <canvas id="titlecv" width="956" height="716"></canvas>
-    <img id="titleLogo" src="assets/logo_anim.gif" alt="Piñata Brawl">
+    <div class="lglow"></div><img id="titleLogo" src="assets/logo_anim.gif" alt="Piñata Brawl">
     <div class="band"></div>
-    <div id="press">PRESIONA CUALQUIER BOTÓN</div>
+    <div id="press">PRESS ANY BUTTON</div>
     <div id="sndHint">🔊 PRIMERA PULSACIÓN: ACTIVA EL SONIDO</div>
     <div class="copy">PUELLOSAN · PIÑATA BRAWL © 2026</div>
   </div>
 
   <div id="panel" class="screen panel">
     <div class="bgcycle"></div><div class="rays"></div><div class="floor"></div>
+    <div id="homeArt"><video id="homeVid" muted loop playsinline preload="auto" src="assets/menu_nubes.mp4"></video><img id="homeArc" src="assets/menu_arcade.webp" alt=""><img id="homeVs" src="assets/menu_vs.webp" alt=""><img id="homeLl" src="assets/menu_bg.webp" alt=""></div><div id="btnBar" class="xbox"><span class="bb ok"><i></i><em>ACEPTAR</em></span><span class="sep"></span><span class="bb bk"><i></i><em>ATRÁS</em></span></div>
     <h1></h1><div id="logoBox"><div class="cf"></div><img id="menuLogo" src="assets/logo_anim.gif" alt="Piñata Brawl"></div><div class="items"></div><div class="scroll"><div class="in"></div></div>
     <div class="desc"></div>
     <div class="hint"><b>↑↓</b> elegir · <b>←→</b> cambiar · <b>ENTER / J / ✕</b> aceptar · <b>ESC / K / ○</b> volver · ratón</div>
   </div>
 
+  <div id="sides" class="screen"><canvas></canvas><div class="zone p1"><em></em></div><div class="zone p2"><em></em></div><div class="vs"><img src="assets/vs_logo.webp" alt="VS"></div><div class="devs"></div></div>
   <div id="select" class="screen">
-    <div class="bgcycle"></div><canvas id="selStage" width="1280" height="720"></canvas>
+    <div class="bgcycle"></div><video id="selVid" muted loop playsinline preload="none" src="assets/select_bg.mp4"></video><canvas id="selStage" width="1280" height="720"></canvas>
     <div class="rays"></div><div class="floor"></div><div class="lights"><i></i><i></i><i></i><i></i></div><div class="glow"></div>
     <div id="confs"></div>
     <div class="side p1"><div class="big"><img alt=""><img class="lid" alt=""></div><img class="body" alt=""><div class="letters"></div><div class="prov">MODELO PROVISIONAL</div><div class="soon">PRÓXIMAMENTE</div><div class="stamp">¡LISTO!</div><div class="opts"></div><div class="arch"></div><div class="plate"><span></span></div></div>
     <div class="side p2"><div class="big"><img alt=""><img class="lid" alt=""></div><img class="body" alt=""><div class="letters"></div><div class="prov">MODELO PROVISIONAL</div><div class="soon">PRÓXIMAMENTE</div><div class="stamp">¡LISTO!</div><div class="opts"></div><div class="arch"></div><div class="plate"><span></span></div></div>
     <div class="ps-title"><img src="assets/sel_title.jpg" alt="Player Select VS"></div>
+    <img id="selLogo" src="assets/logo_anim.gif" alt="Piñata Brawl">
     <div class="modeTag" id="modeTag"></div>
+    <div id="selHint">SELECCIONA TU PERSONAJE</div>
     <button id="selBack" type="button">◀ ATRÁS</button>
     <div id="boardShadow"></div>
     <div class="board"><div id="grid"></div></div>
@@ -631,10 +850,11 @@ html body #root,html body #root *,html body #root *::before,html body #root *::a
   <div id="vs" class="screen">
     <div class="half l"><img alt=""><div class="nm"></div></div>
     <div class="half r"><img alt=""><div class="nm"></div></div>
-    <div class="vsbig"><img src="assets/vs_logo.gif" alt="VS"></div>
+    <div class="vsbig"><img src="assets/vs_logo.webp" alt="VS"></div>
     <div class="mode"></div><div class="stg"></div>
   </div>
 
+  <img id="vsZoom" src="assets/vs_outline.webp" alt="">
   <div id="fight" class="screen">
     <canvas id="cv" width="1280" height="720"></canvas>
     <div id="touch">
@@ -666,7 +886,9 @@ html body #root,html body #root *,html body #root *::before,html body #root *::a
 <script src="js/galaxy.js"></script>
 <script src="js/beatemup.js"></script>
 <script src="js/netplay.js"></script>
+<script src="js/sides.js"></script>
 <script src="js/main.js"></script>
+<script src="js/ranked.js"></script>
 <script>
 /* un color pastel por letra (sin tocar el DOM: Custom Highlight API). Los textos largos y lo seleccionado conservan su color */
 (() => {
@@ -677,7 +899,8 @@ html body #root,html body #root *,html body #root *::before,html body #root *::a
     let n, word = 0;
     while ((n = w.nextNode())) {
       const t = n.data, p = n.parentElement; if (!p || !t.trim() || t.trim().length > 34 || p.closest('script,style')) continue;
-      if (p.closest('#pause .items')) continue;   // pausa: letra blanca como PRESS ANY BUTTON, sin colores por palabra
+      if (p.closest('#pause .items') || p.closest('#title') || p.closest('#panel.home .items') || p.closest('#btnBar') || p.closest('#homeGhost')) continue;   // menú principal: blanco, sin colores por palabra   // pausa y título: un solo color   // pausa: letra blanca como PRESS ANY BUTTON, sin colores por palabra
+      if (p.closest('#panel,#netbox,#loading,#toast,#sides,#select,#vs')) continue;   // menús y cargas: letra blanca, sin colores
       if (p.closest('#panel,#pause,.ovl,#results')) {   // en el menú: un color fijo por PALABRA; moverse entre opciones no cambia ningún color
         const it = p.closest('.it'); let k = it ? Array.prototype.indexOf.call(it.parentElement.children, it) : 0;
         for (const m of t.matchAll(/\S+/g)) { const r = new Range(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); H[k++ % 5].add(r); }

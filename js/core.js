@@ -84,11 +84,11 @@ const SRC = {
   s_big2: 'assets/s_big.png',   // cara grande de Laka Laka con el modelo actual
   pw_big: 'assets/powl.webp', pw_icon: 'assets/powl.webp',   // POWL (personaje bloqueado)
   g_body: 'assets/g_body.png',y_body: 'assets/y_body.png', l_body: 'assets/l_body.png', l_body2: 'assets/l_body2.png', l_body3: 'assets/l_body3.png', l_body4: 'assets/l_body4.png',
-  g_big: 'assets/g_big.jpg', g_big_sel: 'assets/g_big_sel.jpg', g_big_sel2: 'assets/g_big_sel2.webp', s_big_sel: 'assets/s_big_sel.webp', k_big_sel: 'assets/k_big_sel.webp', t_big_sel: 'assets/t_big_sel.webp', k_big_sel_r: 'assets/k_big_sel_r.png', l_big_sel: 'assets/l_big_sel.webp',y_big_sel: 'assets/y_big_sel.jpg', y_big_png: 'assets/y_big_sel.png', k_big_r: 'assets/k_big_r.jpg', y_big: 'assets/y_big.jpg', l_big: 'assets/l_big.jpg',
-  g_icon: 'assets/g_icon2.jpg', y_icon: 'assets/y_icon2.jpg', l_icon: 'assets/l_icon3.jpg', l_big2: 'assets/l_big2.jpg', s_icon: 'assets/s_icon2.jpg', t_body: 'assets/t_body.png', t_big: 'assets/t_big.jpg', t_icon: 'assets/t_icon.jpg', t_cut: 'assets/t_cut.png', t_fx: 'assets/t_fx.png', s_fx: 'assets/s_fx.png', s_cut: 'assets/s_cut.png', s_body: 'assets/s_body.png', k_body: 'assets/k_body.png', k_big: 'assets/k_big.jpg', k_icon: 'assets/k_icon.jpg', l_cut: 'assets/l_cut.png', y_cut: 'assets/y_cut.png', g_cut: 'assets/g_cut.png', k_cut: 'assets/k_cut.png', k_log: 'assets/k_log.png', k_run: 'assets/k_run.png', p_body: 'assets/p_body.png', p_big: 'assets/p_big.png', p_icon: 'assets/p_icon.jpg', p_cut: 'assets/p_cut.png', k_walk: 'assets/k_walk.png', dokan: 'assets/dokan.png', fx_block2: 'assets/fx_block2.png', fx_sblock: 'assets/fx_sblock.png', fx_shuriken: 'assets/fx_shuriken.png', fx_llama_ball: 'assets/fx_llama_ball.png', fx_hit: 'assets/fx_hit.png', t_rounds: 'assets/t_rounds.png', t_fiesta: 'assets/t_fiesta.png', k_doll: 'assets/k_doll.png', k_seal1: 'assets/k_seal1.png', k_seal2: 'assets/k_seal2.png', k_seal3: 'assets/k_seal3.png', ic_LP: 'assets/ic_LP.png', ic_MP: 'assets/ic_MP.png', ic_HP: 'assets/ic_HP.png', ic_LK: 'assets/ic_LK.png', ic_MK: 'assets/ic_MK.png', ic_HK: 'assets/ic_HK.png', ic_P: 'assets/ic_P.png', ic_K: 'assets/ic_K.png', l_iconM: 'assets/l_iconM.jpg', y_iconM: 'assets/y_iconM.jpg', g_iconM: 'assets/g_iconM.jpg', t_iconM: 'assets/t_iconM.jpg', k_iconM: 'assets/k_iconM.jpg', p_iconM: 'assets/p_iconM.jpg', s_iconM: 'assets/s_iconM.jpg', k_bodyL: 'assets/k_bodyL.png', k_bodyR: 'assets/k_bodyR.png', k_walkL: 'assets/k_walkL.png', k_walkR: 'assets/k_walkR.png', k_crouch: 'assets/k_crouch.png', fs_main: 'assets/fs_main.png', st_carnival: 'assets/st_carnival.jpg', st_hall: 'assets/st_hall.jpg', st_training: 'assets/st_training.jpg', fs_city: 'assets/fs_city.png', fs_cloud: 'assets/fs_cloud.png', k_blink1: 'assets/k_blink1.png', k_blink2: 'assets/k_blink2.png',
+  g_big: 'assets/g_big.jpg', g_big_sel: 'assets/g_big_sel.jpg', g_big_sel2: 'assets/g_big_sel2.webp', s_big_sel: 'assets/s_big_sel.webp', k_big_sel: 'assets/k_big_sel.webp', t_big_sel: 'assets/t_big_sel.webp', k_big_sel_r: 'assets/k_big_sel_r.png', l_big_sel: 'assets/l_big_sel.webp',y_big_sel: 'assets/y_big_sel.jpg', y_big_png: 'assets/y_big_sel.png', hurt_llama1: 'assets/hurt_llama1.webp', hurt_llama2: 'assets/hurt_llama2.webp', hurt_kara1: 'assets/hurt_kara1.webp', hurt_kara2: 'assets/hurt_kara2.webp', hud_wins: 'assets/hud_wins.webp', fx_parry1: 'assets/fx_parry1.webp', fx_parry2: 'assets/fx_parry2.png', k_big_r: 'assets/k_big_r.jpg', y_big: 'assets/y_big.jpg', l_big: 'assets/l_big.jpg',
+  g_icon: 'assets/g_icon2.jpg', y_icon: 'assets/y_icon2.jpg', l_icon: 'assets/l_icon3.jpg', l_big2: 'assets/l_big2.jpg', s_icon: 'assets/s_icon2.jpg', t_body: 'assets/t_body.png', t_big: 'assets/t_big.jpg', t_icon: 'assets/t_icon.jpg', t_cut: 'assets/t_cut.png', t_fx: 'assets/t_fx.png', s_fx: 'assets/s_fx.png', s_cut: 'assets/s_cut.png', s_body: 'assets/s_body.png', k_body: 'assets/k_body.png', k_big: 'assets/k_big.jpg', k_icon: 'assets/k_icon.jpg', l_cut: 'assets/l_cut.png', y_cut: 'assets/y_cut.png', g_cut: 'assets/g_cut.png', k_cut: 'assets/k_cut.png', k_log: 'assets/k_log.png', k_run: 'assets/k_run.png', p_body: 'assets/p_body.png', p_big: 'assets/p_jabaru.webp', p_icon: 'assets/p_icon.jpg', p_cut: 'assets/p_cut.png', k_walk: 'assets/k_walk.png', dokan: 'assets/dokan.png', fx_block2: 'assets/fx_block2.png', fx_sblock: 'assets/fx_sblock.png', fx_shuriken: 'assets/fx_shuriken.png', fx_llama_ball: 'assets/fx_llama_ball.png', fx_hit: 'assets/fx_hit.png', t_rounds: 'assets/t_rounds.png', t_fiesta: 'assets/t_fiesta.png', k_doll: 'assets/k_doll.png', k_seal1: 'assets/k_seal1.png', k_seal2: 'assets/k_seal2.png', k_seal3: 'assets/k_seal3.png', ic_LP: 'assets/ic_LP.png', ic_MP: 'assets/ic_MP.png', ic_HP: 'assets/ic_HP.png', ic_LK: 'assets/ic_LK.png', ic_MK: 'assets/ic_MK.png', ic_HK: 'assets/ic_HK.png', ic_P: 'assets/ic_P.png', ic_K: 'assets/ic_K.png', l_iconM: 'assets/l_iconM.jpg', y_iconM: 'assets/y_iconM.jpg', g_iconM: 'assets/g_iconM.jpg', t_iconM: 'assets/t_iconM.jpg', k_iconM: 'assets/k_iconM.jpg', p_iconM: 'assets/p_iconM.jpg', s_iconM: 'assets/s_iconM.jpg', k_bodyL: 'assets/k_bodyL.png', k_bodyR: 'assets/k_bodyR.png', k_walkL: 'assets/k_walkL.png', k_walkR: 'assets/k_walkR.png', k_crouch: 'assets/k_crouch.png', fs_main: 'assets/fs_main.png', st_carnival: 'assets/st_carnival.jpg', st_hall: 'assets/st_hall.jpg', st_llamadojo: 'assets/st_llamadojo.webp', st_training: 'assets/st_training.jpg', fs_city: 'assets/fs_city.png', fs_cloud: 'assets/fs_cloud.png', k_blink1: 'assets/k_blink1.png', k_blink2: 'assets/k_blink2.png',
   hud_bar: 'assets/hud_bar.png', hud_mask: 'assets/hud_mask.png', hud_round: 'assets/hud_round.png', hud_final: 'assets/hud_final.png',
   hud_fight: 'assets/hud_fight.png', hud_dale: 'assets/hud_dale.png', hud_super: 'assets/hud_super.png', hud_sbar: 'assets/hud_sbar.png', hud_sbar_mask: 'assets/hud_sbar_mask.png', hud_super_mask: 'assets/hud_super_mask.png',
-  vs_logo: 'assets/vs_logo.png', stage_canyon: 'assets/stage.jpg', candy_sheet: 'assets/candy_sheet.png', candy_bursts: 'assets/candy_bursts.png',
+  vs_logo: 'assets/vs_logo.webp', stage_canyon: 'assets/stage.jpg', candy_sheet: 'assets/candy_sheet.png', candy_bursts: 'assets/candy_bursts.png',
   sel_title: 'assets/sel_title.jpg',
 };
 function loadImages() {
@@ -234,10 +234,14 @@ function whistle(f, d, delay = 0) {
   noise(d, .07, f * 2, delay, 'bandpass');
 }
 // Impactos de cartón, choques de dulces, papel rasgado, envoltorios… (GDD §13)
+const MENU_MOVE_VOL = 2.4;   // sfx_menu_move.mp3 (menu_navegation_figh_#2)
+const MENU_OK_VOL = 1;   // sfx_menu_ok.mp3 (Futuristic_electroni_#2)
+const MENU_BACK_VOL = 1;   // sfx_menu_back.mp3 (Futuristic_electroni_#4)
+try { setTimeout(() => { playSample('sfx_menu_move', 0); playSample('sfx_menu_ok', 0); playSample('sfx_menu_back', 0); playSample('vo_select.ogg?v=2', 0); }, 0); } catch (e) {}
 const SFX = {
-  move: () => { tone(620, .045, 'sine', .055); tone(930, .06, 'sine', .035, 0, .03); },   // menú: gotita suave y bajita
-  confirm: () => { tone(880, .06, 'triangle', .09); tone(1320, .09, 'triangle', .09, 0, .055); tone(1760, .16, 'sine', .06, 0, .11); noise(.03, .06, 8000, 0, 'highpass'); },
-  back: () => { tone(1180, .05, 'triangle', .08); tone(740, .09, 'triangle', .08, 0, .045); },
+  move: () => playFx('sfx_menu_move', MENU_MOVE_VOL, 1, () => { tone(620, .045, 'sine', .055); tone(930, .06, 'sine', .035, 0, .03); }),   // menú: sonido del usuario (mientras carga, la gotita de antes)
+  confirm: () => playFx('sfx_menu_ok', MENU_OK_VOL, 1, () => { tone(880, .06, 'triangle', .09); tone(1320, .09, 'triangle', .09, 0, .055); tone(1760, .16, 'sine', .06, 0, .11); noise(.03, .06, 8000, 0, 'highpass'); }),   // aceptar: sonido del usuario (mientras carga, el de antes)
+  back: () => playFx('sfx_menu_back', MENU_BACK_VOL, 1, () => { tone(1180, .05, 'triangle', .08); tone(740, .09, 'triangle', .08, 0, .045); }),   // atrás: sonido del usuario (mientras carga, el de antes)
   deny: () => tone(160, .18, 'sawtooth', .1),
   start: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .13, 'square', .09, 0, i * .07)),
   whoosh: () => noise(.1, .1, 3200),
@@ -284,8 +288,8 @@ const SFX = {
 
 /* ---------- Música (pistas normalizadas al mismo volumen) ---------- */
 const TRACKS = {};
-const TRACK_SRC = { crowd: 'assets/music_crowd.wav', title: 'assets/music_title.mp3', select: 'assets/music_select.mp3', fight: 'assets/music_fight.mp3', plaza: 'assets/music_plaza.mp3', insulin: 'assets/music_insulin2.mp3', carnival: 'assets/music_carnival.mp3', factory: 'assets/music_factory.mp3' };   // provisionales (insulin2 = Turnabout Mode)   // insulin: PRUEBA (suena en MODO INSULIN)
-const TRACK_GAIN = { insulin: .38, carnival: .5, factory: .49 };   // RMS medido: insulin .196, carnival .149, factory .153 → al nivel del resto (~.075)   // la pista INSULIN suena ~2,4× más fuerte que las demás (RMS .18 vs .075): se baja al mismo nivel
+const TRACK_SRC = { crowd: 'assets/music_crowd.wav', title: 'assets/music_title.mp3', select: 'assets/music_select.mp3', fight: 'assets/music_fight.mp3', plaza: 'assets/music_plaza.mp3', insulin: 'assets/music_insulin2.mp3', carnival: 'assets/music_carnival.mp3', factory: 'assets/music_factory.mp3', llamadojo: 'assets/music_llamadojo.mp3', menu: 'assets/music_menu.mp3' };   // menu: DBZ Ultimate Tenkaichi - Anything Is Possible (provisional, pantalla de título y menú principal)   // llamadojo: Fighter's Destiny 2 - The Great Wall (provisional)   // provisionales (insulin2 = Turnabout Mode)   // insulin: PRUEBA (suena en MODO INSULIN)
+const TRACK_GAIN = { insulin: .38, carnival: .5, factory: .49, llamadojo: .51, menu: .37, select: .37 };   // select: RMS .200 (DBZ Ultimate Tenkaichi - The Warrior, provisional)   // menu: RMS .204   // llamadojo: RMS .147   // RMS medido: insulin .196, carnival .149, factory .153 → al nivel del resto (~.075)   // la pista INSULIN suena ~2,4× más fuerte que las demás (RMS .18 vs .075): se baja al mismo nivel
 const tg = k => TRACK_GAIN[k] || 1;
 const LAZY_TRACKS = ['insulin', 'carnival', 'factory'];   // pistas grandes: se descargan al pedirlas (no todas a la vez al abrir el juego)
 for (const k in TRACK_SRC) { const a = new Audio(TRACK_SRC[k]); a.loop = true; a.preload = LAZY_TRACKS.includes(k) ? 'none' : 'auto'; a.volume = SET.musicVol * tg(k); TRACKS[k] = a; }
@@ -295,9 +299,20 @@ const CROWD = { buf: null, src: null, gain: null, loading: null };
 function crowdLoad() {
   if (CROWD.loading) return CROWD.loading;
   if (!ac()) return Promise.reject(new Error('sin audio'));
-  CROWD.loading = fetch(TRACK_SRC.crowd).then(r => r.arrayBuffer()).then(b => new Promise((res, rej) => AC.decodeAudioData(b, res, rej))).then(buf => (CROWD.buf = buf));
+  CROWD.loading = fetch(TRACK_SRC.crowd).then(r => r.arrayBuffer()).then(b => new Promise((res, rej) => AC.decodeAudioData(b, res, rej))).then(buf => (CROWD.buf = crowdSeamless(buf)));
   CROWD.loading.catch(() => { CROWD.loading = null; });
   return CROWD.loading;
+}
+/* El final se funde con el principio (0,4 s, potencia constante): al repetirse no hay salto, clic ni silencio */
+function crowdSeamless(buf) {
+  const sr = buf.sampleRate, X = Math.min(Math.round(sr * .4), buf.length >> 2), N = buf.length - X;
+  const out = AC.createBuffer(buf.numberOfChannels, N, sr);
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const a = buf.getChannelData(ch), o = out.getChannelData(ch);
+    o.set(a.subarray(0, N));
+    for (let i = 0; i < X; i++) { const t = i / X; o[i] = a[i] * Math.sin(t * Math.PI / 2) + a[N + i] * Math.cos(t * Math.PI / 2); }
+  }
+  return out;
 }
 function crowdStop() { if (CROWD.src) { try { CROWD.src.stop(); } catch (e) {} CROWD.src.disconnect(); CROWD.src = null; } }
 function crowdPlay() {
@@ -311,6 +326,8 @@ function crowdPlay() {
       if (!CROWD.gain) { CROWD.gain = AC.createGain(); CROWD.gain.connect(AC.destination); }
       CROWD.gain.gain.value = SET.musicVol * musicDuck;
       const src = AC.createBufferSource(); src.buffer = CROWD.buf; src.loop = true; src.connect(CROWD.gain); src.start(); CROWD.src = src;
+      src.onended = () => { if (CROWD.src === src) { CROWD.src = null; if (curTrack === 'crowd') crowdPlay().catch(() => {}); } };   // si algo lo corta, vuelve solo
+      if (!AC.onstatechange) AC.onstatechange = () => { if (AC.state === 'running' && curTrack === 'crowd' && !CROWD.src) crowdPlay().catch(() => {}); };   // al volver el audio (pestaña, auriculares…)
     });
   });
 }
@@ -390,4 +407,24 @@ function fnv(str) {
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return (h >>> 0).toString(16).toUpperCase().padStart(8, '0');
+}
+
+/* VOZ DE PRESENTADOR POR MEGÁFONO: la grabación del autor sin tocar; el efecto se aplica al sonar
+   (banda estrecha de bocina, saturación, compresión y eco de estadio). */
+function playAnnouncer(name, vol = 1) {
+  const a = ac(); if (!a) return; const S = SAMPLES[name];
+  if (!S || !S.buf) { playSample(name, 0); if (SAMPLES[name].load) SAMPLES[name].load.then(() => { if (SAMPLES[name].buf) playAnnouncer(name, vol); }); return; }
+  const g = v => { const n = a.createGain(); n.gain.value = v; return n; };
+  const f = (type, freq, q, db) => { const n = a.createBiquadFilter(); n.type = type; n.frequency.value = freq; n.Q.value = q; if (db) n.gain.value = db; return n; };
+  const src = a.createBufferSource(); src.buffer = S.buf; src.playbackRate.value = .96;
+  const drive = a.createWaveShaper(), curve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) curve[i] = Math.tanh((i / 511.5 - 1) * 3.2);
+  drive.curve = curve; drive.oversample = '2x';
+  const comp = a.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 6; comp.attack.value = .003; comp.release.value = .18;
+  const out = g(.62 * vol);
+  [src, f('highpass', 380, .8), f('highpass', 300, .7), f('peaking', 1900, 1.1, 9), drive, f('lowpass', 4200, .8), comp, out].reduce((x, y) => (x.connect(y), y));
+  out.connect(SFX_GAIN);
+  const d = a.createDelay(1), fb = g(.34), wet = g(.4);   // eco que rebota en el estadio
+  d.delayTime.value = .17; out.connect(d); d.connect(f('lowpass', 2600, .7)).connect(fb).connect(d); d.connect(wet).connect(SFX_GAIN);
+  src.start(); voiceDuck(Math.min(4, S.buf.duration + .4));
 }

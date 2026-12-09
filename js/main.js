@@ -6,7 +6,18 @@
    tutorial · opciones · créditos.
    ===================================================================== */
 let scene = 'loading', lockT = 0;
-function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); scene = id; lockT = 6; $('#root').classList.toggle('menuback', ['panel', 'select', 'ctrl', 'arts', 'stages'].includes(id)); }
+{ const v = document.getElementById('selVid'); if (v) { v.loop = true; const go = () => { if (scene === 'select' && !document.hidden && (v.paused || v.ended)) { if (v.ended) v.currentTime = 0; v.play().catch(() => {}); } }; v.addEventListener('ended', go); setInterval(go, 1000); } }
+function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); scene = id; lockT = 6; { const v = $('#selVid'); if (v) { if (id !== 'select') v.pause(); else if (v.paused) v.play().catch(() => {}); } } if (typeof rankClose === 'function') { rankClose(); rankSync(); } if (id === 'panel' && curTrack === 'select') setTrack('menu').catch(() => {}); { const b = $('#btnBar'), h = b && $(id === 'sides' ? '#sides' : '#panel'); if (h && b.parentNode !== h) h.appendChild(b); } $('#root').classList.toggle('menuback', ['panel', 'select', 'ctrl', 'arts', 'stages'].includes(id)); homeArtSync(); }
+/* Fondo del menú principal: el video solo corre mientras se ve (al doble de velocidad: 60 fps × 2 = 120 cuadros por segundo) */
+function homeArtSync() {
+  const v = $('#homeVid'), p = $('#panel'); if (!v || !p) return;
+  const on = scene === 'panel' && p.classList.contains('home');
+  if (on) { v.defaultPlaybackRate = 2; v.playbackRate = 2; if (v.paused) v.play().catch(() => {}); } else if (!v.paused) v.pause();
+}
+function homeArtPick(L) {   // menú principal: siempre Karameru y Minty (las otras imágenes quedan sin usar)
+  const a = $('#homeArc'), b = $('#homeVs'), c = $('#homeLl'); if (!a || !b || !c || !$('#panel').classList.contains('home') || L.box !== $('#panel .items')) return;
+  const art = 'vs'; a.classList.toggle('on', art === 'arc'); b.classList.toggle('on', art === 'vs'); c.classList.toggle('on', art === 'llama');
+}
 const PLAYABLE = Object.keys(CHARS).filter(k => CHARS[k].playable);
 const SRCX = k => { if (SRC[k]) return SRC[k]; const c = IMG[k]; if (!c || !c.toDataURL) return ''; try { return c._url || (c._url = c.toDataURL()); } catch (e) { return SRC.s_icon; } };
 
@@ -34,17 +45,17 @@ function listRender(L) {
   L.items.forEach((it, i) => {
     const d = document.createElement('div');
     if (L.sty) d.style.cssText = L.sty;
-    d.className = 'it' + (L.small ? ' small' : '') + (i === L.idx ? ' sel' : '') + (i === L.shown && i !== L.idx ? ' was' : '') + (it.dis ? ' dis' : '') + (it.head ? ' head' : '');
+    d.className = 'it' + (L.small ? ' small' : '') + (i === L.idx ? ' sel' : '') + (i === L.shown && i !== L.idx ? ' was' : '') + (it.dis ? ' dis' : '') + (it.head ? ' head' : '') + (it.sep ? ' sep' : '');
     const v = it.value ? it.value() : null;
     d.innerHTML = `<span class="lb">${it.label}</span>` + (v != null ? `<span class="v">${it.adj ? '<b class="ar" data-d="-1">◀</b><span class="vv">' + v + '</span><b class="ar" data-d="1">▶</b>' : v}</span>` : '');
     d.querySelectorAll('.ar').forEach(a => a.addEventListener('pointerdown', e => {   // tap / click en las flechas: cambia el valor hacia ese lado
-      e.preventDefault(); e.stopPropagation(); ac(); if (it.dis || !it.adj) return; L.idx = i; it.adj(+a.dataset.d); SFX.move(); saveSettings(); if (L === curList()) listRender(L);
+      if (e.button > 0) return; e.preventDefault(); e.stopPropagation(); ac(); if (it.dis || !it.adj) return; L.idx = i; it.adj(+a.dataset.d); SFX.move(); saveSettings(); if (L === curList()) listRender(L);
     }));
     d.addEventListener('pointerenter', () => { if (MOUSE_ON && !it.dis && L.idx !== i) { L.idx = i; SFX.move(); listRender(L); } });
-    d.addEventListener('pointerdown', e => { e.preventDefault(); ac(); if (it.dis) return; L.idx = i; listActivate(L, 1); });
+    d.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); ac(); if (it.dis) return; L.idx = i; listActivate(L, 1); });
     L.box.appendChild(d);
   });
-  L.shown = L.idx;
+  L.shown = L.idx; homeArtPick(L);
   if (L.descEl) { const it = L.items[L.idx]; L.descEl.textContent = (it && it.desc) || ''; }
 }
 function listActivate(L, d) {
@@ -63,11 +74,18 @@ function listUpdate(L, I) {
 let PANEL = null, credY = 0;
 function curList() { if (scene === 'panel') return PANEL; if (scene === 'fight' && FT) return FT.list; return null; }
 function openPanel(title, items, back, opt = {}) {
-  show('panel'); { for (const id of ['#netfaces', '#netinfo']) { const el = $(id); if (el) el.remove(); } $('#panel').classList.remove('netroom'); } $('#panel h1').textContent = title; $('#panel').classList.toggle('logo', !!opt.logo); $('#panel').classList.toggle('opts', !!opt.opts); $('#panel').classList.toggle('home', !!opt.home);
+  show('panel'); { for (const id of ['#netfaces', '#netinfo']) { const el = $(id); if (el) el.remove(); } $('#panel').classList.remove('netroom'); } $('#panel h1').textContent = title; $('#panel').classList.toggle('logo', !!opt.logo); $('#panel').classList.toggle('opts', !!opt.opts); const sub = opt.sub != null; $('#panel').classList.toggle('home', !!opt.home || sub); $('#panel').classList.toggle('sub', sub); if (opt.home) MAIN_LABELS = items.map(i => i.label); homeGhost(sub ? opt.sub : -1); homeArtSync();
   const sc = $('#panel .scroll'); sc.classList.toggle('on', !!opt.scroll);
   if (opt.scroll) { const inn = sc.querySelector('.in'); inn.innerHTML = opt.scroll; inn.style.top = '0px'; credY = 0; }
   PANEL = mkList($('#panel .items'), $('#panel .desc'), items, back, opt.small);
-  $('#panel .items').style.top = opt.top || '150px';
+  $('#panel .items').style.top = sub ? Math.min(150 + opt.sub * 46, 640 - items.length * 46) + 'px' : (opt.top || '150px');   // submenú: a la altura de su opción del menú principal
+}
+/* Menú principal "fantasma" a la izquierda mientras se navega un submenú (su opción queda marcada; clic = volver a ella) */
+let MAIN_LABELS = ['ARCADE', 'HISTORIA', 'VERSUS', 'ENTRENAMIENTO', 'GALERÍA', 'OPCIONES', 'CRÉDITOS', 'SALIR AL ESCRITORIO'];
+function homeGhost(sel) {
+  let g = $('#homeGhost'); if (!g) { g = document.createElement('div'); g.id = 'homeGhost'; $('#panel').appendChild(g); }
+  if (sel < 0) { g.innerHTML = ''; return; }
+  g.innerHTML = ''; MAIN_LABELS.forEach((t, i) => { const d = document.createElement('div'); d.className = 'g' + (i === sel ? ' on' : ''); d.textContent = t; d.addEventListener('click', e => { e.stopPropagation(); SFX.back(); mainMenu(i); }); g.appendChild(d); });
 }
 const onoff = v => v ? 'SÍ' : 'NO';
 
@@ -82,38 +100,72 @@ function buildLogoConfetti() {
     e.style.animationDuration = (2.2 + Math.random() * 2) + 's'; e.style.animationDelay = (-Math.random() * 4) + 's'; box.appendChild(e);
   }
 }
-function mainMenu(idx = 0) {
+function mainMenu(idx = 0) { DEVMAP = null; if (G.p1) G.p1.cpu = false;
   G.trials = false;
   buildLogoConfetti();
-  if (curTrack !== 'title') setTrack('title').catch(() => {});
+  if (curTrack !== 'menu') setTrack('menu').catch(() => {});
   openPanel('PIÑATA BRAWL', [
-    { label: 'ARCADE', desc: 'Elige una piñata y vence a cinco rivales para ganar el Golden Candy.', act: () => { G.mode = 'arcade'; enterSelect(); } },
-    { label: 'VERSUS', desc: 'Combate local: contra otro jugador o contra la CPU.', act: versusMenu },
-    { label: 'ONLINE', desc: 'Juega contra otra persona por internet, conectando las dos PCs directamente.', act: () => netMenu() },
-    { label: 'ENTRENAMIENTO', desc: 'Entrenamiento libre, trials de cada personaje y práctica de Fiestality.', act: trainingMenu },
-    { label: 'TUTORIAL', desc: 'Aprende paso a paso: moverte, bloquear, agarrar, especiales, combos y súper.', act: () => { G.mode = 'tutorial'; enterSelect(); } },
-    { label: 'MINIJUEGOS', desc: 'Juegos extra de Piñata Brawl. El primero: PIÑATA STREETS, un beat \'em up de 8 bits.', act: () => minigamesMenu() },
+    { label: 'ARCADE', desc: 'Arcade, modo supervivencia y minijuegos.', act: () => arcadeMenu() },
+    { label: 'HISTORIA', desc: 'El modo historia de Piñata Brawl.', act: () => storyMenu() },
+    { label: 'VERSUS', desc: 'Combate local (otro jugador o la CPU) u online.', act: () => versusHub() },
+    { label: 'ENTRENAMIENTO', desc: 'Práctica libre, trials, práctica de Fiestality, tutorial y guía.', act: () => trainingMenu() },
+    { label: 'GALERÍA', desc: 'Arte, piñatas y extras del juego.', act: soonMsg },
     { label: 'OPCIONES', desc: 'Volumen, anunciador, vibración, accesibilidad, control por defecto y teclas.', act: () => optionsMenu() },
     { label: 'CRÉDITOS', desc: '', act: credits },
     { label: 'SALIR AL ESCRITORIO', desc: 'Cierra el juego y vuelve al escritorio.', act: quitToDesktop },
-  ], () => { show('title'); setTrack('crowd').catch(() => {}); }, { logo: true, home: true, top: '244px' });
+  ], () => { show('title'); if (curTrack !== 'menu') setTrack('menu').catch(() => {}); }, { logo: true, home: true, top: '150px' });
+  PANEL.idx = idx; listRender(PANEL);
+}
+/* Opciones que todavía no existen: avisan y no hacen nada más */
+function soonMsg() { SFX.deny(); netToast('PRÓXIMAMENTE'); }
+const menuMusic = () => { if (curTrack !== 'menu') setTrack('menu').catch(() => {}); };
+function arcadeMenu(idx = 0) {
+  menuMusic();
+  openPanel('ARCADE', [
+    { label: 'ARCADE', desc: 'Elige una piñata y vence a cinco rivales para ganar el Golden Candy.', act: () => { G.mode = 'arcade'; enterSelect(); } },
+    { label: 'SUPERVIVENCIA', desc: 'Pelea contra rivales sin fin con una sola barra de vida. (Próximamente)', act: soonMsg },
+    { label: 'MINIJUEGOS', desc: 'Juegos extra de Piñata Brawl. El primero: PIÑATA STREETS, un beat \'em up de 8 bits.', act: () => minigamesMenu() },
+    { label: 'VOLVER', act: () => mainMenu(0) },
+  ], () => mainMenu(0), { logo: true, sub: 0 });
+  PANEL.idx = idx; listRender(PANEL);
+}
+function storyMenu(idx = 0) {
+  menuMusic();
+  openPanel('HISTORIA', [
+    { label: 'NUEVA PARTIDA', desc: 'Empieza la historia desde el principio. (Próximamente)', act: soonMsg },
+    { label: 'CAPÍTULOS', desc: 'Vuelve a jugar cualquier capítulo que ya hayas superado. (Próximamente)', act: soonMsg },
+    { label: 'VOLVER', act: () => mainMenu(1) },
+  ], () => mainMenu(1), { logo: true, sub: 1 });
+  PANEL.idx = idx; listRender(PANEL);
+}
+function versusHub(idx = 0) {
+  menuMusic();
+  openPanel('VERSUS', [
+    { label: 'LOCAL', desc: 'En el mismo equipo: J1 contra J2, contra la CPU o CPU contra CPU.', act: () => versusMenu() },
+    { label: 'ONLINE', desc: 'Juega contra otra persona por internet, conectando las dos PCs directamente.', act: () => netServerCheck(() => netMenu()) },
+    { label: 'VOLVER', act: () => mainMenu(2) },
+  ], () => mainMenu(2), { logo: true, sub: 2 });
   PANEL.idx = idx; listRender(PANEL);
 }
 function minigamesMenu(idx = 0) {
   if (curTrack !== 'title') setTrack('title').catch(() => {});
   openPanel('MINIJUEGOS', [
     { label: '1 · PIÑATA STREETS', desc: 'Beat \'em up de 8 bits: recorre la Calle Dulce a golpes y recupera el Golden Candy que robó la Banda Gomita.', act: () => buEnter() },
-    { label: 'VOLVER', act: () => mainMenu(5) },
-  ], () => mainMenu(5), { logo: true, top: '270px' });
+    { label: 'VOLVER', act: () => arcadeMenu(2) },
+  ], () => arcadeMenu(2), { logo: true, sub: 0 });
   PANEL.idx = idx; listRender(PANEL);
 }
-function trainingMenu() {
+function trainingMenu(idx = 0) {
+  menuMusic();
   openPanel('ENTRENAMIENTO', [
-    { label: 'ENTRENAMIENTO LIBRE', desc: 'Muñeco configurable, grabación de acciones, cambio de escenario, cajas de colisión, historial de entradas y frame data.', act: () => { G.mode = 'training'; G.trials = false; enterSelect(); } },
-    { label: 'TRIALS', desc: 'Retos de cada personaje: de los golpes básicos y especiales hasta combos completos.', act: () => { G.mode = 'training'; G.trials = true; enterSelect(); } },
-    { label: 'PRÁCTICA FIESTALITY', desc: 'El rival empieza aturdido en DALE DALE DALE: practica el comando de remate propio de cada personaje (aparece abajo, ficha por ficha) una y otra vez.', act: () => { G.mode = 'fiesta'; G.trials = false; enterSelect(); } },
+    { label: 'PRÁCTICA', desc: 'Muñeco configurable, grabación de acciones, cambio de escenario, cajas de colisión, historial de entradas y frame data.', act: () => { G.mode = 'training'; G.trials = false; enterSelect(); } },
+    { label: 'TRIALS', desc: 'Retos de cada piñata: de los golpes básicos y especiales hasta combos completos.', act: () => { G.mode = 'training'; G.trials = true; enterSelect(); } },
+    { label: 'PRÁCTICA FIESTALITY', desc: 'El rival empieza aturdido en DALE DALE DALE: practica el comando de remate propio de cada piñata (aparece abajo, ficha por ficha) una y otra vez.', act: () => { G.mode = 'fiesta'; G.trials = false; enterSelect(); } },
+    { label: 'TUTORIAL', desc: 'Aprende paso a paso: moverte, bloquear, agarrar, especiales, combos y súper.', act: () => { G.mode = 'tutorial'; enterSelect(); } },
+    { label: 'GUÍA', desc: 'Explicación de los sistemas del juego: parry, súper, Fiestality y más. (Próximamente)', act: soonMsg },
     { label: 'VOLVER', act: () => mainMenu(3) },
-  ], () => mainMenu(3), { logo: true, top: '270px' });
+  ], () => mainMenu(3), { logo: true, sub: 3 });
+  PANEL.idx = idx; listRender(PANEL);
 }
 /* ---------- Trials: retos por personaje (básicos → especiales → combos) ---------- */
 const BTN_TXT = { L: 'LP', M: 'MP', H: 'HP', LK: 'LK', MK: 'MK', HK: 'HK' };
@@ -185,13 +237,26 @@ function drawTrial(R, s) {
 function trialOk(R) { R.k = R.list[R.i].steps.length; R.done = 100; R.cleared[R.i] = true; SFX.ok(); try { announce && announce('PERFECT'); } catch (e) {} }
 /* Grabación del muñeco: los ← → se guardan relativos a hacia dónde mira (adelante / atrás) */
 const relDir = (v, facing) => facing === -1 ? (v & ~12) | ((v & 4) << 1) | ((v & 8) >> 1) : v;
-function versusMenu() {
-  openPanel('VERSUS', [
+function backFromSelect() {
+  const m = G.mode;
+  if (m === 'arcade') return arcadeMenu(0);
+  if (m === 'versus') return versusMenu(0);
+  if (m === 'cpu') return versusMenu(1);
+  if (m === 'cpucpu') return versusMenu(2);
+  if (m === 'training') return trainingMenu(G.trials ? 1 : 0);
+  if (m === 'fiesta') return trainingMenu(2);
+  if (m === 'tutorial') return trainingMenu(3);
+  return mainMenu();
+}
+function versusMenu(idx = 0) {   // VERSUS → LOCAL (la pantalla de elegir lado, js/sides.js, está desactivada: enterSides('versus'|'cpu'))
+  DEVMAP = null;
+  openPanel('LOCAL', [
     { label: 'J1 VS J2', desc: 'Dos jugadores en el mismo equipo (teclado compartido o dos mandos).', act: () => { G.mode = 'versus'; G.vsHuman = true; enterSelect(); } },
     { label: 'J1 VS CPU', desc: 'Juega contra la computadora. Eliges su dificultad al escoger al rival.', act: () => { G.mode = 'cpu'; G.vsHuman = false; enterSelect(); } },
     { label: 'CPU VS CPU', desc: 'Elige dos luchadores y un escenario, y mira pelear a la computadora contra sí misma.', act: () => { G.mode = 'cpucpu'; G.vsHuman = false; enterSelect(); } },
-    { label: 'VOLVER', act: () => mainMenu(1) },
-  ], () => mainMenu(1), { logo: true, top: '270px' });
+    { label: 'VOLVER', act: () => versusHub(0) },
+  ], () => versusHub(0), { logo: true, sub: 2 });
+  PANEL.idx = idx; listRender(PANEL);
 }
 
 /* ---------- Perfil de calidad gráfica (solo dibujo: no toca la simulación) ---------- */
@@ -221,7 +286,7 @@ function videoMenu(idx = 0, back) {
     { label: 'CALIDAD', value: () => QUALITY_NAME[SET.quality] || 'PERSONALIZADA', adj: d => { const i = QUALITY_ORDER.indexOf(SET.quality); applyQuality(QUALITY_ORDER[(Math.max(0, i) + d + QUALITY_ORDER.length) % QUALITY_ORDER.length]); listRender(PANEL); }, desc: 'AUTO: empieza en alta y baja sola si el equipo no llega a 60 FPS (ideal en teléfono) · ALTA · MEDIA · BAJA: para teléfonos lentos.' },
     { label: 'FPS DE DIBUJO', value: () => SET.drawFps === 30 ? '30' : '60', adj: () => { SET.drawFps = SET.drawFps === 30 ? 60 : 30; SET.quality = 'custom'; }, desc: 'Cuántas veces por segundo se dibuja la pelea. 30 ahorra batería y ayuda a teléfonos lentos; el juego sigue corriendo a 60.' },
     { label: 'GRÁFICOS', value: () => nameOf(GFX_MODES, SET.gfx), adj: d => { SET.gfx = cyc(GFX_MODES, SET.gfx, d); rebuildGfx(); }, desc: '32 BITS HD: estilo de píxel con más resolución · 32 BITS RETRO: píxel grueso clásico · ALTA DEFINICIÓN: dibujo original sin pixelar.' },
-    { label: 'SOMBRAS', value: () => SHD[SET.shadows || 'full'], adj: d => { SET.shadows = SHL[(SHL.indexOf(SET.shadows || 'full') + d + 3) % 3]; SET.quality = 'custom'; }, desc: 'COMPLETAS: sombra con la forma del personaje · SIMPLES: mancha bajo los pies (más rápido) · NO: sin sombras.' },
+    { label: 'SOMBRAS', value: () => SHD[SET.shadows || 'full'], adj: d => { SET.shadows = SHL[(SHL.indexOf(SET.shadows || 'full') + d + 3) % 3]; SET.quality = 'custom'; }, desc: 'COMPLETAS: sombra con la forma de la piñata · SIMPLES: mancha bajo los pies (más rápido) · NO: sin sombras.' },
     { label: 'ANTI-ALIASING', value: () => onoff(SET.aa), adj: () => { SET.aa = !SET.aa; }, desc: 'Suaviza los bordes de los sprites al escalarlos. Apagado: píxel nítido.' },
     { label: 'V-SYNC', value: () => onoff(SET.vsync !== false), adj: () => { SET.vsync = SET.vsync === false; }, desc: 'Sincroniza el dibujo con el monitor: movimiento parejo, sin tirones. Apagado: un poco menos de retraso, pero puede verse menos fluido.' },
     { label: 'EFECTOS VISUALES', value: () => SET.fxq === 'low' ? 'BAJOS' : 'ALTOS', adj: () => { SET.fxq = SET.fxq === 'low' ? 'high' : 'low'; SET.quality = 'custom'; }, desc: 'BAJOS: menos partículas y capas del aura. Para equipos lentos.' },
@@ -233,26 +298,23 @@ function videoMenu(idx = 0, back) {
   PANEL.idx = idx; listRender(PANEL);
 }
 function optionsMenu(idx = 1, from) {   // por secciones: SONIDO · JUEGO · CONTROLES (los encabezados no se seleccionan)
-  const back = from || (() => mainMenu(6));
+  const back = from || (() => mainMenu(5));
   openPanel('OPCIONES', [
     { label: 'SONIDO', head: true, dis: true },
     { label: 'MÚSICA', value: () => Math.round(SET.musicVol * 100) + '%', adj: d => setMusicVol(clamp(Math.round((SET.musicVol + d * .1) * 10) / 10, 0, 1)) },
-    { label: 'MÚSICA BAJO VOCES', value: () => { const v = SET.voiceDuck == null ? .4 : SET.voiceDuck; return v >= 1 ? 'NO BAJA' : Math.round(v * 100) + '%'; }, adj: d => { const L = [1, .7, .55, .4, .25, .1], v = SET.voiceDuck == null ? .4 : SET.voiceDuck; let i = L.findIndex(x => Math.abs(x - v) < .01); if (i < 0) i = 3; SET.voiceDuck = L[clamp(i + d, 0, L.length - 1)]; saveSettings(); }, desc: 'Cuánto baja la música mientras suenan golpes, voces y frases de los personajes. NO BAJA: la música no cambia.' },
     { label: 'EFECTOS', value: () => Math.round(SET.sfxVol * 100) + '%', adj: d => { setSfxVol(clamp(Math.round((SET.sfxVol + d * .1) * 10) / 10, 0, 1)); SFX.hitM(); } },
     { label: 'ANUNCIADOR', value: () => onoff(SET.announcer), adj: () => { SET.announcer = !SET.announcer; announce('Piñata Brawl!'); } },
     { label: 'JUEGO', head: true, dis: true },
-    { label: 'VIDEO', value: () => '', desc: 'Gráficos, sombras, anti-aliasing, V-Sync, efectos visuales y contador de FPS.', act: () => videoMenu(0, () => optionsMenu(6, from)) },
+    { label: 'VIDEO', value: () => '', desc: 'Gráficos, sombras, anti-aliasing, V-Sync, efectos visuales y contador de FPS.', act: () => videoMenu(0, () => optionsMenu(5, from)) },
     { label: 'DIFICULTAD CPU', value: () => cpuLvName(SET.cpuLevel), adj: d => { SET.cpuLevel = clamp(SET.cpuLevel + d, 1, CPU_MAX); }, desc: 'Nivel de la computadora: 1 (fácil) a 8 (PRO, juega como un profesional).' },
     { label: 'HISTORIAL DE ENTRADAS', value: () => onoff(SET.showInputs), adj: () => { SET.showInputs = !SET.showInputs; }, desc: 'Se muestra en Entrenamiento.' },
     { label: 'VIBRACIÓN', value: () => onoff(SET.vibration), adj: () => { SET.vibration = !SET.vibration; rumble(0, .8, .8, 200); } },
     { label: 'IDIOMA / LANGUAGE', value: () => LANGS.find(l => l.id === LANG).name, adj: d => { const i = LANGS.findIndex(l => l.id === LANG); setLang(LANGS[(i + d + LANGS.length) % LANGS.length].id); STAGE_CACHE.bash = null; delete STAGE_CACHE.bash; } },
     { label: 'CONTROLES', head: true, dis: true },
-    { label: 'CONTROL J1', value: () => SET.ctrl.p1, adj: () => { SET.ctrl.p1 = SET.ctrl.p1 === 'AUTO' ? 'NORMAL' : 'AUTO'; }, desc: 'Modo que aparece marcado al elegir control.' },
-    { label: 'CONTROL J2', value: () => SET.ctrl.p2, adj: () => { SET.ctrl.p2 = SET.ctrl.p2 === 'AUTO' ? 'NORMAL' : 'AUTO'; } },
-    { label: 'TECLAS J1', value: () => '', act: () => remapMenu('p1', 0, () => optionsMenu(14, from)) },
-    { label: 'TECLAS J2', value: () => '', act: () => remapMenu('p2', 0, () => optionsMenu(15, from)) },
-    { label: 'PRUEBA DE MANDO', desc: 'Comprueba si el navegador ve tu mando PS5 y qué botones pulsas.', act: () => padTest(() => optionsMenu(16, from)) },
-    { label: 'RESTABLECER', desc: 'Vuelve a los valores de fábrica.', act: () => { SET = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); saveSettings(); setMusicVol(SET.musicVol); setSfxVol(SET.sfxVol); optionsMenu(17, from); } },
+    { label: 'TECLAS J1', value: () => '', act: () => remapMenu('p1', 0, () => optionsMenu(11, from)) },
+    { label: 'TECLAS J2', value: () => '', act: () => remapMenu('p2', 0, () => optionsMenu(12, from)) },
+    { label: 'PRUEBA DE MANDO', desc: 'Comprueba si el navegador ve tu mando PS5 y qué botones pulsas.', act: () => padTest(() => optionsMenu(15, from)) },
+    { label: 'RESTABLECER', desc: 'Vuelve a los valores de fábrica.', act: () => { SET = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); saveSettings(); setMusicVol(SET.musicVol); setSfxVol(SET.sfxVol); optionsMenu(16, from); } },
     { label: 'VOLVER', act: () => { saveSettings(); back(); } },
   ], () => { saveSettings(); back(); }, { small: true, opts: true, top: '112px' });
   while (idx < PANEL.items.length - 1 && PANEL.items[idx].dis) idx++;
@@ -260,7 +322,7 @@ function optionsMenu(idx = 1, from) {   // por secciones: SONIDO · JUEGO · CON
 }
 const ACT_NAME = { up: 'ARRIBA', down: 'ABAJO', left: 'IZQUIERDA', right: 'DERECHA', L: 'PUÑO LIGERO (LP)', M: 'PUÑO MEDIO (MP)', H: 'PUÑO FUERTE (HP)', LK: 'PATADA LIGERA (LK)', MK: 'PATADA MEDIA (MK)', HK: 'PATADA FUERTE (HK)', SP: 'ESPECIAL AUTO (SP)', SU: 'SÚPER AUTO (SU)' , SB: 'SUGAR BLOCK' };
 function remapMenu(p, idx, back) {
-  const items = Object.keys(ACT_NAME).map(a => ({
+  const items = Object.keys(ACT_NAME).filter(a => a !== 'SP' && a !== 'SU').map(a => ({
     label: ACT_NAME[a], value: () => (SET.keys[p][a] || []).map(keyLabel).join(' / '),
     act: () => {
       $('#remap').classList.add('on');
@@ -271,7 +333,7 @@ function remapMenu(p, idx, back) {
       };
     },
   }));
-  items.push({ label: 'VALORES DE FÁBRICA', act: () => { SET.keys[p] = JSON.parse(JSON.stringify(DEFAULT_KEYS[p])); saveSettings(); remapMenu(p, 12, back); } });
+  items.push({ label: 'VALORES DE FÁBRICA', act: () => { SET.keys[p] = JSON.parse(JSON.stringify(DEFAULT_KEYS[p])); saveSettings(); remapMenu(p, 11, back); } });
   items.push({ label: 'VOLVER', act: back });
   openPanel('TECLAS ' + (p === 'p1' ? 'J1' : 'J2'), items, back, { small: true, top: '140px' });
   PANEL.idx = idx; listRender(PANEL); $$('#panel .it').forEach(e => { e.style.fontSize = '21px'; e.style.padding = '2px 0 1px 6px'; });
@@ -355,13 +417,13 @@ function credits() {
   const lines = `
     <h3>PIÑATA BRAWL</h3>Un juego de PUELLOSAN
     <h3>DIRECCIÓN Y DISEÑO</h3>PuelloSan
-    <h3>PERSONAJES</h3>Llamato · Yogetta · Gator-8 · Karameru · Minty · Laka Laka
+    <h3>PIÑATAS</h3>Llamato · Yogetta · Gator-8 · Karameru · Minty · Laka Laka
     <h3>ARTE</h3>Retratos, HUD, escenario del cañón y caramelos: PuelloSan
     <h3>PROGRAMACIÓN</h3>PuelloSan con ayuda de Claude (Anthropic)
     <h3>MÚSICA</h3>Pistas temporales solo para pruebas<br>(reemplazar antes de publicar)
     <h3>DOCUMENTO DE DISEÑO</h3>GDD Piñata Brawl
     <h3>GRACIAS POR JUGAR</h3>¡Dale, dale, dale!<br><br><br>`;
-  openPanel('CRÉDITOS', [], () => mainMenu(7), { scroll: lines });
+  openPanel('CRÉDITOS', [], () => mainMenu(6), { scroll: lines });
 }
 
 /* =====================================================================
@@ -377,7 +439,7 @@ function renderOpts(p) {   // panel de color y control de cada jugador en la sel
   const o = $('.side.' + p + ' .opts'), st = S[p]; if (!o) return;
   o.classList.toggle('on', st.step > 0 || st.done);
   o.classList.toggle('s1', st.step === 1 && !st.done); o.classList.toggle('s2', st.step === 2 && !st.done); o.classList.toggle('fin', st.done);   // cada paso muestra solo lo suyo
-  const sw = PALETTES.map((q, i) => `<i data-c="${i}" class="${i === st.color ? 'on' : ''}" style="filter:${palFilter(i)}"></i>`).join('');
+  const sw = PALETTES.map((q, i) => `<i data-c="${i}" class="${i === st.color ? 'on' : ''}" style="filter:${palFilter(i)};--c1:${CHARS[GRID[st.cur]].col};--c2:${CHARS[GRID[st.cur]].col2}"></i>`).join('');
   const btns = st.done ? '' : `<div class="btns"><u class="bk" data-a="back">${tr('ATRÁS')}</u><u data-a="ok">${tr('ACEPTAR')}</u></div>`;
   o.onpointerdown = e => optsClick(p, e);
   // pasar el ratón por un color lo muestra en el retrato y el cuerpo; al salir vuelve el color elegido
@@ -392,7 +454,6 @@ function renderOpts(p) {   // panel de color y control de cada jugador en la sel
     return;
   }
   o.innerHTML = `<div class="row${st.step === 1 && !st.done ? ' act' : ''}" data-r="color"><span>COLOR</span><b data-d="-1">◀</b><em>${sw}</em><b data-d="1">▶</b></div>` +
-    `<div class="row${st.step === 2 && !st.done ? ' act' : ''}" data-r="ctrl"><span>CONTROL</span><b data-d="-1">◀</b><em class="t">${st.ctrl}</em><b data-d="1">▶</b></div>` +
     `<div class="tip">${st.done ? '¡LISTO!' : st.step === 1 ? '←/→ COLOR · ACEPTAR' : st.step === 2 ? (st.ctrl === 'AUTO' ? 'ESPECIALES CON UN BOTÓN' : 'COMANDOS CLÁSICOS') : ''}</div>` + btns;
   for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = palFilter(st.color) || '';
 }
@@ -426,7 +487,7 @@ function buildGrid() {
       const inn = document.createElement('div'); inn.className = 'in'; const im = document.createElement('img'); im.src = SRCX(CHARS[c].icon); inn.appendChild(im); d.appendChild(inn);
       d.addEventListener('pointerenter', () => { if (!MOUSE_ON) return; const w = ctrlTarget(); if (w && S[w].cur !== i) { S[w].cur = i; SFX.move(); refreshSel(w, true); } });
       d.addEventListener('pointerdown', e => {
-        e.preventDefault(); ac(); const w = ctrlTarget();
+        if (e.button > 0) return; e.preventDefault(); ac(); const w = ctrlTarget();
         if (!w) {   // ya eligió personaje: el cursor NO se mueve; un clic sobre SU personaje acepta de una vez todo lo que falta (color, control…)
           const q = !S.p1.done ? 'p1' : (!S.p2.human && !S.p2.done ? 'p2' : null);
           if (q && S[q].step > 0 && S[q].cur === i && !S.stagePick) for (let n = 0; n < 4 && !S[q].done; n++) confirmSel(q);
@@ -461,7 +522,7 @@ const SEL_FRAME = {
   llama: { img: 'l_big_sel', noLid: 1, w: 1254, h: 1254, fx: 560, fy: 420, s: .6, y: 240 },
   kat: { img: 't_big_sel', noLid: 1, w: 1254, h: 1254, fx: 510, fy: 430, s: .6, y: 240 },
   yogetta: { img: 'y_big_sel', w: 437, h: 580, fx: 260, fy: 218, s: 1.17, y: 270 },
-  pig: { w: 1080, h: 1024, fx: 445, fy: 131, s: 1.24, y: 188, x: 260 },
+  pig: { noLid: 1, w: 1122, h: 1402, fx: 640, fy: 330, s: .52, y: 230 },   // JABARU
   gator: { img: 'g_big_sel2', noLid: 1, w: 1254, h: 1254, fx: 760, fy: 200, s: .6, y: 135 },   // más alto que la fórmula: la cresta casi toca el borde de arriba
   skull: { img: 's_big_sel', noLid: 1, w: 1254, h: 1254, fx: 620, fy: 460, s: .58, y: 180 },
 };
@@ -494,7 +555,7 @@ function refreshSel(p, anim) {
   L.innerHTML = [...ch.name].map((c, i) => `<span style="--i:${i};--c:${ch.col};--c2:${p === 'p1' ? '#ff2b3a' : '#2f7bff'};font-size:${fs}px">${c}</span>`).join('');
   const ps = side.querySelector('.plate span'); ps.textContent = ch.name; ps.style.fontSize = Math.min(58, Math.round(560 / ch.name.length)) + 'px';
   const r = ch.rating;
-  side.querySelector('.arch').innerHTML = `DIFICULTAD ${diffStars(ch.diff)}`;
+  side.querySelector('.arch').textContent = ch.name;   // abajo va el nombre (la dificultad está quitada por ahora)
   if (anim) for (const el of [big, body]) { el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); }
   for (const q of ['p1', 'p2']) {
     const c = $('#cur_' + q), pos = cellPos(S[q].cur); c.style.left = pos.x + 'px'; c.style.top = pos.y + 'px';
@@ -523,8 +584,8 @@ function confirmSel(p) {
   const side = $('.side.' + p), st = S[p];
   if (!CHARS[GRID[st.cur]].playable) { SFX.deny(); side.classList.remove('shake'); void side.offsetWidth; side.classList.add('shake'); return; }
   const humanSide = p === 'p1' || S.p2.human || G.mode === 'training';   // en entrenamiento también se elige color y control del muñeco
-  if (humanSide && st.step < 2) {   // elegir personaje → color → control
-    if (st.step === 0) { st.ctrl = 'NORMAL'; const o = p === 'p1' ? S.p2 : S.p1; st.color = (o.done || o.step) && GRID[o.cur] === GRID[st.cur] && o.color === st.color ? (st.color + 1) % PALETTES.length : st.color; }
+  if (humanSide && st.step < 1) {   // elegir piñata → color (el control se cambia en OPCIONES)
+    if (st.step === 0) { st.ctrl = SET.ctrl[p] || 'NORMAL'; const o = p === 'p1' ? S.p2 : S.p1; st.color = (o.done || o.step) && GRID[o.cur] === GRID[st.cur] && o.color === st.color ? (st.color + 1) % PALETTES.length : st.color; }
     st.step++; SFX.confirm(); renderOpts(p); refreshSel(p, false); return;
   }
   if (!humanSide && p === 'p2' && cpuPick() && st.step === 0) {   // rival CPU: personaje → nivel de dificultad
@@ -539,6 +600,7 @@ function unconfirm(p) { S[p].done = false; if (!(p === 'p1' || S.p2.human || G.m
 function stepBack(p) { S[p].step--; SFX.back(); renderOpts(p); refreshSel(p, false); }
 function enterSelect() {
   if (curTrack !== 'select') setTrack('select').catch(() => {});
+  playAnnouncer('vo_select.ogg?v=2');   // voz «select piñata» con efecto de megáfono
   S.p2.human = (G.mode === 'versus');
   S.p1.done = false; S.p2.done = soloPick(); S.p1.step = S.p2.step = 0; S.stagePick = false; stagePickRender(); selStageBg(); renderOpts('p1'); renderOpts('p2');
   $$('.side').forEach(s => s.classList.remove('ready'));
@@ -556,7 +618,7 @@ function selBack() {
   }
   if (S.p1.done) return unconfirm('p1');
   if (S.p1.step) return stepBack('p1');
-  SFX.back(); mainMenu(S.p2.human ? 1 : undefined);
+  SFX.back(); backFromSelect();
 }
 $('#selBack').addEventListener('click', e => { e.stopPropagation(); e.currentTarget.blur(); selBack(); });
 function selectStep() {
@@ -579,11 +641,11 @@ function selectStep() {
   };
   const back = (p, I) => I.back && S[p].step > 0 && !S[p].done ? (stepBack(p), true) : false;
   if (human2) {
-    if (!S.p1.done) { if (back('p1', i1)) return; if (i1.back && !S.p2.done && !S.p2.step) { SFX.back(); return mainMenu(1); } drive('p1', i1); } else if (i1.back) unconfirm('p1');
+    if (!S.p1.done) { if (back('p1', i1)) return; if (i1.back && !S.p2.done && !S.p2.step) { SFX.back(); return backFromSelect(); } drive('p1', i1); } else if (i1.back) unconfirm('p1');
     if (!S.p2.done) { if (!back('p2', i2)) drive('p2', i2); } else if (i2.back) unconfirm('p2');
     return;
   }
-  if (!S.p1.done) { if (back('p1', i1)) return; if (i1.back) { SFX.back(); return mainMenu(); } drive('p1', i1); }
+  if (!S.p1.done) { if (back('p1', i1)) return; if (i1.back) { SFX.back(); return backFromSelect(); } drive('p1', i1); }
   else if (soloPick()) { if (i1.back) unconfirm('p1'); }
   else if (!S.p2.done) { if (back('p2', i1)) return; if (i1.back) unconfirm('p1'); else drive('p2', i1); }
   else if (G.mode === 'training' && i1.back) unconfirm('p2');
@@ -597,7 +659,7 @@ const ROMAN = ['I', 'II', 'III'];
 function enterArts() {
   G.p1.id = GRID[S.p1.cur];
   if (!soloPick()) G.p2.id = GRID[S.p2.cur];
-  G.p2.cpu = !S.p2.human;
+  G.p2.cpu = !S.p2.human; G.p1.cpu = false;
   G.p1.sa = G.p2.sa = 0;   // ya no se elige: los 3 súpers están disponibles con comandos distintos
   G.p1.color = S.p1.color; G.p2.color = S.p2.color;
   if (G.mode === 'cpucpu') { G.p1.ctrl = 'NORMAL'; G.p2.ctrl = 'NORMAL'; G.p2.level = CPU_MAX; return enterStages(); }
@@ -619,7 +681,7 @@ function renderArts() {
     const card = document.createElement('div'); card.className = 'card' + (c.done ? ' done' : '');
     card.innerHTML = `<div class="who">${p === 'p1' ? 'J1' : 'J2'} · ${CHARS[id].name}<small>${c.done ? '¡LISTO!' : ''}</small></div>` +
       arts.map((a, i) => `<div class="opt${c.v === i ? ' sel' : ''}" data-v="${i}"><h4>${ROMAN[i]} · ${a.name}</h4><p>${a.desc}</p><p class="lv">NIVELES ${'●'.repeat(a.stocks)}${'○'.repeat(3 - a.stocks)}</p></div>`).join('');
-    card.querySelectorAll('.opt').forEach(o => o.addEventListener('pointerdown', e => { e.preventDefault(); ac(); if (c.done) return; c.v = +o.dataset.v; artConfirm(p); }));
+    card.querySelectorAll('.opt').forEach(o => o.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); ac(); if (c.done) return; c.v = +o.dataset.v; artConfirm(p); }));
     box.appendChild(card);
   }
 }
@@ -669,7 +731,7 @@ function renderCtrl() {
     const card = document.createElement('div'); card.className = 'card' + (c.done ? ' done' : '');
     card.innerHTML = `<div class="who">${p === 'p1' ? 'J1' : 'J2'} · ${ch.name}<small>${c.done ? '¡LISTO!' : ''}</small></div>` +
       ['NORMAL', 'AUTO'].map(v => `<div class="opt${c.v === v ? ' sel' : ''}" data-v="${v}"><h4>${v}</h4><p>${CTRL_TXT[v].t}</p><p class="dmg">${CTRL_TXT[v].d}</p></div>`).join('');
-    card.querySelectorAll('.opt').forEach(o => o.addEventListener('pointerdown', e => { e.preventDefault(); ac(); if (c.done) return; c.v = o.dataset.v; ctrlConfirm(p); }));
+    card.querySelectorAll('.opt').forEach(o => o.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); ac(); if (c.done) return; c.v = o.dataset.v; ctrlConfirm(p); }));
     box.appendChild(card);
   }
 }
@@ -718,8 +780,8 @@ function stagePickRender() {
   const b = $('#stagePick'), s = STG_LIST[STG_I]; b.classList.toggle('on', !!S.stagePick); $('#select').classList.toggle('picking', !!S.stagePick);
   if (!S.stagePick) return;
   b.innerHTML = `<small>ESCENARIO</small><div><b data-d="-1">◀</b><span>${tr(s.name)}</span><b data-d="1">▶</b></div><em>${tr(s.desc)}</em><i>${STG_I + 1} / ${STG_LIST.length} · ACEPTAR para pelear</i><u>${tr('ACEPTAR')}</u>`;
-  b.querySelectorAll('b').forEach(e => e.addEventListener('pointerdown', ev => { ev.preventDefault(); stagePickMove(+e.dataset.d); }));
-  for (const el of [b.querySelector('span'), b.querySelector('u')]) el.addEventListener('pointerdown', ev => { ev.preventDefault(); stagePickOk(); });
+  b.querySelectorAll('b').forEach(e => e.addEventListener('pointerdown', ev => { if (ev.button > 0) return; ev.preventDefault(); stagePickMove(+e.dataset.d); }));
+  for (const el of [b.querySelector('span'), b.querySelector('u')]) el.addEventListener('pointerdown', ev => { if (ev.button > 0) return; ev.preventDefault(); stagePickOk(); });
 }
 function stagePickMove(d) { STG_I = (STG_I + d + STG_LIST.length) % STG_LIST.length; G.stage = STG_LIST[STG_I].id; SFX.move(); selStageBg(); stagePickRender(); }
 function stagePickOk() { S.stagePick = false; stagePickRender(); G.stage = STG_LIST[STG_I].id; resolveStage(); SFX.confirm(); enterVS(); }
@@ -736,7 +798,7 @@ function enterStages() {
     if (THUMBS[s.id]) d.appendChild(THUMBS[s.id]);
     d.insertAdjacentHTML('beforeend', `<span>${s.name}</span>`);
     d.addEventListener('pointerenter', () => { if (MOUSE_ON && STG_I !== i) { STG_I = i; SFX.move(); refreshStages(); } });
-    d.addEventListener('pointerdown', e => { e.preventDefault(); ac(); STG_I = i; confirmStage(); });
+    d.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); ac(); STG_I = i; confirmStage(); });
     box.appendChild(d);
   });
   refreshStages();
@@ -777,7 +839,28 @@ function nextArcade() {
 /* =====================================================================
    VS (pantalla de carga)
    ===================================================================== */
+/* Del face off al combate: el contorno VS se agranda y dentro de él aparece el escenario, hasta cubrir la pantalla */
+const VS_SHAPE = [[121,179],[584,134],[625,366],[826,112],[1316,30],[1165,196],[1764,146],[1497,446],[1457,397],[1425,440],[1513,547],[1334,780],[567,838],[609,785],[392,835],[282,376]];   // silueta de vs_outline.webp (1821×864)
+const VS_TIME = 1300;
+function vsTransition() {
+  startFight();
+  const v = $('#vs'), f = $('#fight'), o = $('#vsZoom'), t0 = performance.now();
+  const CX = 942, CY = 434, BASE = 420 / 1821;   // centro de la silueta (se expande parejo, sin irse hacia abajo) · tamaño inicial
+  v.classList.add('under'); f.classList.add('over'); o.style.display = 'block';
+  const end = () => { v.classList.remove('under'); f.classList.remove('over'); f.style.clipPath = ''; o.style.display = 'none'; };
+  const step = () => {
+    const p = clamp((performance.now() - t0) / VS_TIME, 0, 1);
+    if (p >= 1 || scene !== 'fight') return end();
+    const k = BASE * Math.pow(32, p * p);
+    f.style.clipPath = 'polygon(' + VS_SHAPE.map(([x, y]) => `${640 + (x - CX) * k}px ${360 + (y - CY) * k}px`).join(',') + ')';
+    o.style.transform = `translate(${640 - CX * k}px, ${360 - CY * k}px) scale(${k})`;
+    requestAnimationFrame(step);
+  };
+  step();
+}
 function enterVS() {
+  // J1 VS CPU jugando del lado azul: la CPU pasa a la izquierda
+  if (G.mode === 'cpu' && DEVMAP && !DEVMAP[0] && !G.p1.cpu) { const a = G.p1, b = G.p2; G.p1 = Object.assign({}, b, { cpu: true }); G.p2 = Object.assign({}, a, { cpu: false }); }
   const a = CHARS[G.p1.id], b = CHARS[G.p2.id], v = $('#vs');
   v.querySelector('.l').style.setProperty('--c', a.col); v.querySelector('.r').style.setProperty('--c', b.col);
   const li = v.querySelector('.l img'), ri = v.querySelector('.r img'); li.style.display = ri.style.display = ''; v.querySelector('.stg').style.display = v.querySelector('.mode').style.display = '';
@@ -791,10 +874,10 @@ function enterVS() {
   v.querySelector('.l .nm').textContent = a.name; v.querySelector('.r .nm').textContent = b.name;
   const st = STAGES.find(s => s.id === G.stage);
   v.querySelector('.stg').textContent = '— ' + st.name + ' —';
-  v.querySelector('.mode').textContent = MODE_NAME[G.mode] + (G.mode === 'arcade' ? ` · COMBATE ${G.arc.idx + 1} DE ${G.arc.ladder.length}` : '') + (G.mode === 'cpucpu' ? ` · ${cpuLvName(CPU_MAX)}` : ` · J1 ${G.p1.ctrl}` + (G.p2.cpu ? '' : ` · J2 ${G.p2.ctrl}`));
+  v.querySelector('.mode').textContent = MODE_NAME[G.mode] + (G.mode === 'arcade' ? ` · COMBATE ${G.arc.idx + 1} DE ${G.arc.ladder.length}` : '') + (G.mode === 'cpucpu' ? ` · ${cpuLvName(CPU_MAX)}` : G.p1.cpu ? ` · J2 ${G.p2.ctrl}` : ` · J1 ${G.p1.ctrl}` + (G.p2.cpu ? '' : ` · J2 ${G.p2.ctrl}`));
   v.querySelectorAll('.half,.vsbig,.stg').forEach(el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
   show('vs'); tone(110, .5, 'sawtooth', .15, .5); setTimeout(() => SFX.hitH(), 380);
-  setTimeout(() => { if (scene === 'vs') { flash(); startFight(); } }, 2400);
+  setTimeout(() => { if (scene === 'vs') vsTransition(); }, 2400);
 }
 
 /* =====================================================================
@@ -805,14 +888,14 @@ function startFight() {
   const tr = G.mode === 'training' ? (G.trials ? { dummy: 'stand', block: 'none', refill: true, meter: 'inf', boxes: false, reset: 'center' } : Object.assign({}, G.tset)) : G.mode === 'tutorial' ? { dummy: 'stand', block: 'none', refill: true, meter: 'inf', boxes: false } : undefined;
   const cfg = {
     mode: G.mode === 'cpu' || G.mode === 'cpucpu' || G.mode === 'fiesta' ? 'versus' : G.mode, seed: (Math.random() * 2 ** 31) | 0, training: tr, geo: STAGE_GEO[G.stage],
-    p1: { id: G.p1.id, ctrl: G.p1.ctrl, sa: G.p1.sa || 0, cpu: G.mode === 'cpucpu', level: G.mode === 'cpucpu' ? CPU_MAX : SET.cpuLevel, color: G.p1.color || 0 }, p2: { id: G.p2.id, ctrl: G.p2.cpu ? (G.mode === 'tutorial' ? 'NORMAL' : G.mode === 'training' ? (G.p2.ctrl || 'NORMAL') : (G.p2.ctrl || 'AUTO')) : G.p2.ctrl, cpu: G.p2.cpu, level: G.mode === 'cpucpu' ? CPU_MAX : G.p2.level, sa: G.p2.sa || 0, color: G.p2.id === G.p1.id && (G.p2.color || 0) === (G.p1.color || 0) ? ((G.p1.color || 0) + 1) % 4 : (G.p2.color || 0) },
+    p1: { id: G.p1.id, ctrl: G.p1.ctrl, sa: G.p1.sa || 0, cpu: G.mode === 'cpucpu' || !!G.p1.cpu, level: G.mode === 'cpucpu' ? CPU_MAX : SET.cpuLevel, color: G.p1.color || 0 }, p2: { id: G.p2.id, ctrl: G.p2.cpu ? (G.mode === 'tutorial' ? 'NORMAL' : G.mode === 'training' ? (G.p2.ctrl || 'NORMAL') : (G.p2.ctrl || 'AUTO')) : G.p2.ctrl, cpu: G.p2.cpu, level: G.mode === 'cpucpu' ? CPU_MAX : G.p2.level, sa: G.p2.sa || 0, color: G.p2.id === G.p1.id && (G.p2.color || 0) === (G.p1.color || 0) ? ((G.p1.color || 0) + 1) % 4 : (G.p2.color || 0) },
   };
   beginSim(cfg, null);
 }
 function beginSim(cfg, replay) {
   if ([cfg.p1, cfg.p2].some(p => CHARS[p.id] && CHARS[p.id].gun)) try { ['sfx_reload1', 'sfx_cock', 'sfx_deagle', 'sfx_boom', 'sfx_toss', 'sfx_bounce', 'sfx_reload'].forEach(n => playSample(n, 0)); } catch (e) {}   // precarga los sonidos del pistolero
-  try { crowdHush(.1); ['round1', 'round2', 'final', 'brawl', 'fiest', 'ko', 'win_kara', 'win_llama'].forEach(n => playSample('vo_' + n + '.ogg', 0)); playSample('sfx_counter.ogg', 0); [1, 2, 3].forEach(n => playSample('vo_dale' + n + '.ogg', 0)); playSample('music_crowd.wav', 0); } catch (e) {}
-  try { ['sfx_hit1', 'sfx_hit2', 'sfx_hit3', 'sfx_hit4', 'sfx_block'].concat([cfg.p1, cfg.p2].some(p => p.id === 'llama') ? ['sfx_trio3', 'sfx_splat'] : []).forEach(n => playSample(n, 0)); } catch (e) {}   // golpes, bloqueo y el 3er golpe del SUGAR IMPACT: listos desde el principio
+  try { crowdHush(.1); ['round1', 'round2', 'final', 'brawl', 'fiest', 'ko'].forEach(n => playSample('vo_' + n + '.ogg', 0)); playSample('sfx_counter.ogg', 0); [1, 2, 3].forEach(n => playSample('vo_dale' + n + '.ogg', 0)); playSample('music_crowd.wav', 0); } catch (e) {}
+  try { ['sfx_hit1', 'sfx_hit2', 'sfx_hit3', 'sfx_hit4', 'sfx_block', 'sfx_parry'].concat([cfg.p1, cfg.p2].some(p => p.id === 'llama') ? ['sfx_trio3', 'sfx_splat'] : []).forEach(n => playSample(n, 0)); } catch (e) {}   // golpes, bloqueo y el 3er golpe del SUGAR IMPACT: listos desde el principio
   if ([cfg.p1, cfg.p2].some(p => CHARS[p.id] && CHARS[p.id].seals)) try { ['sfx_seal1', 'sfx_seal2', 'sfx_seal3', 'sfx_katsu'].forEach(n => playSample(n, 0)); } catch (e) {}
   try { applyStageLight(G.stage); } catch (e) {}
   FX = []; CANDIES = []; SHARDS = []; RINGS = []; NOTICES = []; hudAnim = banner = superCut = null; whiteout = 0; shakeAmt = 0; barCv = null;
@@ -831,8 +914,8 @@ function contactX(s, side, x) {   // golpes y bloqueos se ven justo donde se toc
   const d = fighterOf(s, side), a = fighterOf(s, side === 1 ? 2 : 1); if (!d || !a) return x;
   const dir = d.x >= a.x ? 1 : -1; return d.x - dir * (d.hw * .95 + (d.gap || 0));
 }
-function humanSide(side) { if (G.mode === 'cpucpu') return false; return side === 1 || !G.p2.cpu; }
-function rumbleSide(side, a, b, ms) { if (FT.replay) return; if (FT.net) { if (side === (NET.host ? 1 : 2)) rumble(0, a, b, ms); return; } if (humanSide(side)) rumble(side - 1, a, b, ms); }
+function humanSide(side) { if (G.mode === 'cpucpu') return false; return side === 1 ? !G.p1.cpu : !G.p2.cpu; }
+function rumbleSide(side, a, b, ms) { if (FT.replay) return; if (FT.net) { if (side === (NET.host ? 1 : 2)) rumble(0, a, b, ms); return; } if (humanSide(side)) { const d = DEVMAP && DEVMAP[side - 1]; if (!DEVMAP) rumble(side - 1, a, b, ms); else if (d && d.pad != null) rumble(d.pad, a, b, ms); } }
 
 /* FIESTALITY: el letrero y la voz salen juntos */
 function vo(name, text) { if (!SET.announcer) return; const n = 'vo_' + name + '.ogg'; playSample(n, 1, () => { const S = SAMPLES[n]; if (S && S.load) S.load.then(() => S.buf ? playSample(n, 1) : announce(text)); else announce(text); }); }   // voces grabadas de ronda (si aún cargan, se espera)
@@ -886,8 +969,8 @@ function handleEvents(s) {
         else if (e.n === 2) { hudAnim = { k: 'title', row: 1, t: 0, hold: 1100, y: 290 }; vo('round2', 'Round two!'); }
         else { banner = { t: 'ROUND ' + e.n, big: 96, t0: FT.tick, dur: 70, y: 290 }; if (SET.announcer) announce('Round ' + e.n); }
         break;
-      case 'brawl': hudAnim = { k: 'brawl', t: 0, y: 300 }; SFX.start(); vo('brawl', 'Brawl!'); crowdSwell(.55, 3.5); break;
-      case 'super': { const f = fighterOf(s, e.f); if (e.quiet) { SFX.whoosh(); break; } superCut = { f, name: e.name, t: 0, demon: !!e.demon }; SFX.superFx();
+      case 'brawl': hudAnim = { k: 'brawl', t: 0, y: 300 }; SFX.start(); crowdSwell(.8, 4.5); vo('brawl', 'Brawl!'); break;   // el público suena de fondo mientras se dice BRAWL
+      case 'super': { const f = fighterOf(s, e.f); if (typeof PFX !== 'undefined' && PFX[e.f]) PFX[e.f].sup = FT.tick; if (e.quiet) { SFX.whoosh(); break; } superCut = { f, name: e.name, t: 0, demon: !!e.demon }; SFX.superFx();
         if (e.name === 'LAST BULLET') { playSample('sfx_reload1', 1); setTimeout(() => playSample('sfx_cock', 1), 420); }   // recarga y amartilla durante la animación
         rumbleSide(e.f, .5, 1, 400); paper(f.x, f.y - f.h * .6, 30, f.facing); break; }
       case 'special': SFX.whoosh(); break;
@@ -898,7 +981,7 @@ function handleEvents(s) {
         break;
       case 'ex': notice('EX ' + e.name + '!', e.f, '#7ff0ff'); SFX.counter(); sparks(e.x, e.y, '#7ff0ff', 14); RINGS.push({ x: e.x, y: e.y, r: 10, a: 1 }); break;
       case 'dizzy': notice('¡MAREADO!', e.f === 1 ? 2 : 1, '#ffe14d'); SFX.counter(); break;
-      case 'sblock': { playBlock(e.str === 'H' || e.special || e.isSuper); const d = fighterOf(s, e.f); rumbleSide(e.f, .1, .35, 60); if (d.sbar < SB_MAX * .3) shake(3); break; }
+      case 'sblock': { if (typeof PFX !== 'undefined' && PFX[e.f]) PFX[e.f].last = 'chip'; playBlock(e.str === 'H' || e.special || e.isSuper); const d = fighterOf(s, e.f); rumbleSide(e.f, .1, .35, 60); if (d.sbar < SB_MAX * .3) shake(3); break; }
       case 'sbOff': { const d = fighterOf(s, e.f), [x, y] = sbPos(d); FX.push({ k: 'sbfade', x, y, face: d.facing, h: d.h, col: sbCol(d.sbar / SB_MAX), age: 0, life: 14 }); break; }
       case 'sbBreak': { const d = fighterOf(s, e.f), [x, y] = sbPos(d); FX.push({ k: 'sbfade', x, y, face: d.facing, h: d.h, col: 'r', fast: true, age: 0, life: 8 }); notice('¡LOW SUGAR!', e.f === 1 ? 2 : 1, '#ff3a3a'); shake(12); SFX.ko && SFX.block(); rumbleSide(e.f, 1, 1, 300); break; }
       case 'alpha': notice('ALPHA!', e.f, '#ffd21a'); SFX.counter(); sparks(e.x, e.y, '#ffd21a', 16); if (!SET.reduceFlash) whiteout = 4; break;
@@ -944,17 +1027,17 @@ function handleEvents(s) {
         if (e.kind === 'grenade') { playSample('sfx_toss', .9, SFX.whoosh); }
         else if (e.kind === 'bullet') { if (e.name === 'LAST BULLET') playSample('sfx_deagle', 1, gunShot); else gunShot(); const f = fighterOf(s, e.f); FX.push({ k: 'gun', x: e.x - e.dir * 20, y: e.y, dir: e.dir, f0: 0, f1: 1, life: 7, max: 7, sc: 1 }); f.recoil = 6; }
         else SFX.proj(); break;
-      case 'parry': {   // parry (→) / SUGAR GUARD (↓): golpe desviado al defender; sin letrero COUNTER
-        const d = fighterOf(s, e.f); SFX.parry(e.low); notice(e.low ? 'SUGAR GUARD!' : 'SUGAR PARRY!', e.f, e.low ? '#8cff3a' : '#7fd7ff');
-        FX.push({ k: 'shield', x: contactX(s, e.f, e.x), y: e.y, face: d.facing, age: 0, life: 30, big: true, sc: 1 });
-        sparks(e.x, e.y, e.low ? '#d8ffb0' : '#cdf4ff', 12, true); rumbleSide(e.f, .2, .5, 80);
+      case 'parry': { if (typeof PFX !== 'undefined' && PFX[e.f]) PFX[e.f].jd = FT.tick;   // SUGAR PARRY (toque →, también en el aire): siempre con sonido, anillos y destello azul
+        const d = fighterOf(s, e.f); playFx('sfx_parry', .4, 1, () => SFX.parry(e.low)); notice('SUGAR PARRY!', e.f, '#7fd7ff');
+        FX.push({ k: 'pring', x: d.x, y: d.y - d.h * (e.low ? .38 : .55), r: d.h * .62, age: 0, life: PRING_LEN });   // anillo chico → anillo grande (arte del usuario)
+        rumbleSide(e.f, .2, .5, 80);
         break;
       }
       case 'armor':   // MODO INSULIN: el golpe se absorbe sin interrumpir el ataque
         SFX.block(); sparks(e.x, e.y, '#ffd21a', 14, true); notice('SUPER ARMOR', e.f, '#ffd21a'); rumbleSide(e.f, .3, .4, 70); break;
       case 'fizzle': sparks(e.x, e.y, '#fff', 10, true); break;
-      case 'clash': SFX.block(); sparks(e.x, e.y, '#fff', 14, true); notice('¡CHOQUE!', 0, '#fff'); break;
-      case 'hit': {
+      case 'clash': SFX.block(); sparks(e.x, e.y, '#fff', 14, true); if (!e.eat) notice('¡CHOQUE!', 0, '#fff'); break;   // eat: el proyectil más fuerte se comió al otro y sigue
+      case 'hit': { if (typeof PFX !== 'undefined' && PFX[e.f]) { const P = PFX[e.f]; P.last = e.isSuper ? 'super' : 'normal'; P.hurt = FT.tick; P.hurtAmp = SET.reduceMotion ? 0 : e.isSuper ? 22 : e.str === 'H' ? 16 : e.str === 'M' ? 10 : 6; }   // cara de daño y temblor del retrato
         const d = fighterOf(s, e.f), str = e.isSuper ? 'H' : e.str || 'M';
         d.flash = 6; clawFX(fighterOf(s, e.a), e.x, e.y, true);
         if (e.pkind === 'grenade') { playSample('sfx_boom', 1, SFX.boom); FX.push({ k: 'gun', x: e.x, y: e.y - 20, dir: 1, f0: 2, f1: 11, life: 34, max: 34, sc: 2.3 }); shake(10); }
@@ -987,7 +1070,7 @@ function handleEvents(s) {
         break;
       }
       case 'trio3': FT.noHitSfx = FT.tick; playFx('sfx_trio3', 1, 1, () => SFX.hitH()); break;   // SUGAR IMPACT (nivel 2 de Llamato): tercer golpe
-      case 'block': { const big = e.str === 'H' || e.special || e.isSuper; playBlock(big); FX.push({ k: 'shield', x: contactX(s, e.f, e.x), y: e.y, face: fighterOf(s, e.f).facing, age: 0, life: 30, big: true, sc: big ? 1 : .8, heat: Math.min(1, (fighterOf(s, e.f).stunV || 0) / STUN_MAX) }); rumbleSide(e.f, .1, .3, 50); break; }
+      case 'block': { if (typeof PFX !== 'undefined' && PFX[e.f]) PFX[e.f].last = 'chip'; const big = e.str === 'H' || e.special || e.isSuper; playBlock(big); FX.push({ k: 'shield', x: contactX(s, e.f, e.x), y: e.y, face: fighterOf(s, e.f).facing, age: 0, life: 30, big: true, sc: big ? 1 : .8, heat: Math.min(1, (fighterOf(s, e.f).stunV || 0) / STUN_MAX) }); rumbleSide(e.f, .1, .3, 50); break; }
       case 'ko': daleStop(); SFX.ko(); SFX.hitH(); hudAnim = { k: 'ko', t: 0, y: 300 }; banner = e.double ? { t: 'DOBLE', big: 60, t0: FT.tick, dur: 130, y: 480 } : null; vo('ko', 'K.O.!'); crowdSwell(); candyBurst(e.x, e.y, 40, e.dir, 1.8, fighterOf(s, e.f).id); confetti(e.x, e.y, 50); shake(18); if (!SET.reduceFlash) whiteout = 8; rumbleSide(e.f, 1, 1, 500); break;
       case 'dale': hudAnim = { k: 'title', row: 3, t: 0, hold: 1e9, y: 175, pulse: true }; crowdSwell(.4, 4);   /* sin la voz DALE DALE DALE: solo el letrero */ break;
       case 'pinality': hudAnim = null; SFX.superFx(); tone(55, 1.1, 'sawtooth', .18, .5); rumbleSide(e.f, .4, .8, 600); FT.fsDone = FT.tick; break;
@@ -1001,14 +1084,15 @@ function handleEvents(s) {
       case 'bodyBlast': hudAnim = null; SFX.boom(); explodeFX(s, Object.assign({ bodyOnly: true }, e)); rumbleSide(e.f, 1, 1, 500); break;
       case 'headPop': sparks(e.x, e.y, '#fff', 16); candyBurst(e.x, e.y, 18, 0, 1.4); break;
       case 'headshot': hudAnim = null; SFX.boom(); headFX(s, e); fiestaBanner(); rumbleSide(e.f, 1, 1, 700); rumbleSide(e.a, .6, .6, 400); break;
-      case 'explode': hudAnim = null; SFX.boom(); explodeFX(s, e); if (fighterOf(s, e.a).ch.seals) FT.bannerAt = 80; else fiestaBanner(); rumbleSide(e.f, 1, 1, 700); rumbleSide(e.a, .6, .6, 400); break;
+      case 'explode': if (typeof PFX !== 'undefined' && PFX[e.f] && PFX[e.f].boomT == null) { PFX[e.f].boomT = FT.tick; PFX[e.f].boomCv = null; }   // el retrato del HUD revienta con la piñata
+        hudAnim = null; SFX.boom(); explodeFX(s, e); if (fighterOf(s, e.a).ch.seals) FT.bannerAt = 80; else fiestaBanner(); rumbleSide(e.f, 1, 1, 700); rumbleSide(e.a, .6, .6, 400); break;
       case 'timeup': banner = { t: '¡TIEMPO!', big: 130, t0: FT.tick, dur: 120 }; announce('Time up!'); crowdSwell(); break;
-      case 'perfect': banner = { t: 'PERFECT!', big: 130, t0: FT.tick, dur: 110, y: 380 }; announce('Perfect!'); break;
+      case 'perfect': banner = { t: 'PERFECT!', big: 130, t0: FT.tick, dur: 110, y: 380 }; break;   // PERFECT: solo el letrero, sin voz
       case 'draw': banner = { t: 'EMPATE', big: 130, t0: FT.tick, dur: 110 }; announce('Draw!'); break;
       case 'matchEnd': {
         const w = e.f ? fighterOf(s, e.f) : null; hudAnim = null;
         banner = { t: w ? w.ch.name + ' GANA' : 'EMPATE', big: 100, t0: FT.tick, dur: 0, y: 250 };
-        { const say = w ? w.ch.name.replace('-8', ' eight').toLowerCase() + ' wins!' : 'Draw game!'; if (w && (w.id === 'kara' || w.id === 'llama')) vo('win_' + w.id, say); else announce(say); }
+        if (!w) announce('Draw game!');   // al ganar no se dice nada: solo el letrero
         FT.endT = 1; FT.endHash = s.hash(); FT.endFrame = s.frame; confetti(640 + FT.cam, 200, 120);
         break;
       }
@@ -1044,7 +1128,7 @@ function tutEvent(s, e) {
 }
 function tutFrame(s) {
   const T = FT.tut, L = LESSONS[T.i], P = T.prog;
-  if (T.endT) { if (++T.endT > 200) { FT = null; mainMenu(4); } return; }
+  if (T.endT) { if (++T.endT > 200) { FT = null; trainingMenu(3); } return; }
   if (T.doneT) {
     if (++T.doneT > 80) {
       T.i++; T.prog = {}; T.doneT = 0; s.resetPositions('center');
@@ -1109,8 +1193,8 @@ function fightStep() {
     const both = netInputs(s); if (!both) return;
     [i1, i2] = both;
   } else if (FT.view !== 'results') {
-    i1 = G.mode === 'cpucpu' ? (rawFightInput(0, true), cpuIntent(s, s.p1, s.p2)) : rawFightInput(0, G.p2.cpu);
-    i2 = G.mode === 'fiesta' ? 0 : !G.p2.cpu ? rawFightInput(1) : G.mode === 'training' ? dummyIntent(s, s.p2, s.p1, s.tset) : G.mode === 'tutorial' ? tutorIntent(s) : cpuIntent(s, s.p2, s.p1);
+    i1 = G.mode === 'cpucpu' ? (rawFightInput(0, true), cpuIntent(s, s.p1, s.p2)) : G.p1.cpu ? cpuIntent(s, s.p1, s.p2) : rawFightInput(0, G.p2.cpu);
+    i2 = G.mode === 'fiesta' ? 0 : !G.p2.cpu ? rawFightInput(1, !!G.p1.cpu) : G.mode === 'training' ? dummyIntent(s, s.p2, s.p1, s.tset) : G.mode === 'tutorial' ? tutorIntent(s) : cpuIntent(s, s.p2, s.p1);
     if (G.mode === 'training' && !G.trials && G.p2.cpu) {
       if (FT.rec) {   // grabando: el mando de J1 controla al muñeco
         if (FT.rec.cd > 0) { FT.rec.cd--; i1 = 0; i2 = 0; }
@@ -1156,13 +1240,15 @@ function fightStep() {
   if (FT.tut) { tutFrame(s); if (FT === null) return; }
   // cámara (sigue el centro de los dos luchadores)
   // se aleja (zoom out) cuando los luchadores están lejos para dar más espacio
-  const geo = FT.cfg.geo || {}, gap = Math.abs(s.p1.x - s.p2.x);
+  const camX = [s.p1.x, s.p2.x].concat((s.ents || []).filter(e => e.kind === 'puppet' && e.life > 0).map(e => e.x));   // KAGE BUNSHIN: el clon también entra en cuadro
+  const camL = Math.min(...camX), camR = Math.max(...camX);
+  const geo = FT.cfg.geo || {}, gap = camR - camL;
   let zt = geo.zk ? clamp(geo.zk / (gap + geo.zoff), geo.zmin, geo.zmax) : clamp(1280 / (gap + 560), .82, 1);
   const foc = FT.focus && FT.focus.t > 0; if (foc) zt = Math.max(zt, 1.45);
   FT.zoom = (FT.zoom || 1) + (zt - (FT.zoom || 1)) * .08;
   const W = 1280 / FT.zoom, bl = geo.bgL != null ? geo.bgL : 0, br = geo.bgR != null ? geo.bgR : WORLD_W;
   const spl = [s.p1, s.p2].find(q => q.splat || q.state === 'wallsplat');   // WALL SPLAT: la cámara sigue al rival lanzado
-  const target = clamp(foc ? FT.focus.x : spl ? spl.x : (s.p1.x + s.p2.x) / 2, bl + W / 2, br - W / 2) - 640;
+  const target = clamp(foc ? FT.focus.x : spl ? spl.x : (camL + camR) / 2, bl + W / 2, br - W / 2) - 640;
   FT.cam += (target - FT.cam) * (foc ? .2 : .12);
   // efectos visuales
   FT.tick++;
@@ -1198,7 +1284,7 @@ function openPause(tab) {
   if (G.mode === 'training') {
     FT.ptab = tab != null ? tab : (FT.ptab || 0);
     tabsEl.innerHTML = '<i>Q · L1</i>' + PTABS.map((t, i) => `<span class="${i === FT.ptab ? 'on' : ''}" data-i="${i}">${tr(t)}</span>`).join('') + '<i>E · R1</i>';
-    tabsEl.querySelectorAll('span').forEach(e => e.addEventListener('pointerdown', ev => { ev.preventDefault(); SFX.move(); openPause(+e.dataset.i); }));
+    tabsEl.querySelectorAll('span').forEach(e => e.addEventListener('pointerdown', ev => { if (ev.button > 0) return; ev.preventDefault(); SFX.move(); openPause(+e.dataset.i); }));
     tabsEl.style.display = '';
     const t = FT.ptab;
     // pestañas ordenadas de lo más usado a lo más técnico: PAUSA · MUÑECO · VIDA Y BARRA · PANTALLA · GRABAR · JUGADOR · MOVIMIENTOS
@@ -1210,7 +1296,7 @@ function openPause(tab) {
         { label: 'SIGUIENTE TRIAL', act: () => { const R = FT.trial; R.i = (R.i + 1) % R.list.length; R.k = 0; R.done = 0; G.trialSt.i = R.i; s.resetPositions('center'); closePause(); } },
         { label: 'TRIAL ANTERIOR', act: () => { const R = FT.trial; R.i = (R.i - 1 + R.list.length) % R.list.length; R.k = 0; R.done = 0; G.trialSt.i = R.i; s.resetPositions('center'); closePause(); } }] : []),
       { label: 'REINICIAR COMBATE', act: () => { closePause(); startFight(); } },
-      { label: 'SELECCIONAR PERSONAJES', act: () => { closePause(); FT = null; G.mode = 'training'; enterSelect(); }, desc: 'Vuelve a la selección para cambiar de luchador, muñeco, color o control.' },
+      { label: 'CAMBIAR PIÑATA', act: () => { closePause(); FT = null; G.mode = 'training'; enterSelect(); }, desc: 'Vuelve a la selección para cambiar de piñata, muñeco o color.' },
       { label: 'SALIR AL MENÚ', act: exitTo }];
     else if (t === 1) items = [   // todo lo que hace el muñeco
       { label: 'MUÑECO', value: () => nameOf(DUMMY, T.dummy), adj: d => { T.dummy = cyc(DUMMY, T.dummy, d); sync(); }, desc: 'Qué hace el muñeco: quieto, agachado, saltando, CPU…' },
@@ -1218,7 +1304,6 @@ function openPause(tab) {
       ...(G.trials ? [] : [
       { label: 'SUGAR COUNTER', value: () => T.counter === 'always' ? 'SIEMPRE' : 'NORMAL', adj: () => { T.counter = T.counter === 'always' ? 'normal' : 'always'; G.tset.counter = T.counter; }, desc: 'SIEMPRE: cada golpe al muñeco es SUGAR COUNTER (cámara cerca y cámara lenta). NORMAL: solo al golpear su arranque o castigar un golpe fallado.' },
       ]),
-      { label: 'TIPO DE CONTROL MUÑECO', value: () => s.p2.ctrl, adj: () => { s.p2.ctrl = s.p2.ctrl === 'AUTO' ? 'NORMAL' : 'AUTO'; G.p2.ctrl = s.p2.ctrl; } },
       { label: 'COLOR MUÑECO', value: () => PALETTES[G.p2.color || 0].name, adj: d => { G.p2.color = ((G.p2.color || 0) + d + 4) % 4; setFighterColor(s.p2, G.p2.color); } }];
     else if (t === 2) items = [   // vida y barras de los dos
       { label: 'RECUPERAR VIDA', value: () => onoff(T.refill), adj: () => { T.refill = !T.refill; sync(); }, desc: 'Al terminar cada combo la vida y la barra vuelven a los valores de abajo.' },
@@ -1243,7 +1328,6 @@ function openPause(tab) {
       ...[0, 1, 2, 3, 4].map(i => ({ label: 'REPRODUCIR SLOT ' + (i + 1), value: () => !G.recSlots[i] ? 'VACÍO' : G.playOn[i] ? 'SÍ' : 'NO', adj: () => { if (G.recSlots[i]) { G.playOn[i] = !G.playOn[i]; FT.pcur = -1; FT.pi = 0; } }, act: () => { if (G.recSlots[i]) { G.playOn[i] = !G.playOn[i]; FT.pcur = -1; FT.pi = 0; } }, desc: 'Los slots marcados con SÍ se reproducen uno tras otro al azar, en bucle.' })),
       { label: 'BORRAR GRABACIONES', act: () => { G.recSlots = [null, null, null, null, null]; G.playOn = [false, false, false, false, false]; FT.pcur = -1; openPause(4); } }];
     else if (t === 5) items = [   // tu luchador y tus controles
-      { label: 'TIPO DE CONTROL J1', value: () => s.p1.ctrl, adj: () => { s.p1.ctrl = s.p1.ctrl === 'AUTO' ? 'NORMAL' : 'AUTO'; G.p1.ctrl = s.p1.ctrl; }, desc: 'NORMAL: comandos clásicos (↓↘→ + golpe). AUTO: especiales con un botón + dirección.' },
       { label: 'COLOR J1', value: () => PALETTES[G.p1.color || 0].name, adj: d => { G.p1.color = ((G.p1.color || 0) + d + 4) % 4; setFighterColor(s.p1, G.p1.color); } },
       { label: 'TECLADO J1', value: () => 'WASD · Y U I · H J K · G · O · P', desc: 'Mover WASD · Puños Y U I · Patadas H J K · Sugar Block G · Especial O · Súper P. Se cambian en Opciones > Teclas.' },
       { label: 'MANDO', value: () => '□ △ R1 · ✕ ○ R2 · L1 · L2', desc: 'Puños □ △ R1 · Patadas ✕ ○ R2 · Sugar Block L1 · Especial L2 · Súper L3/R3 · OPTIONS pausa.' }];
@@ -1252,10 +1336,11 @@ function openPause(tab) {
     if (t === PT_MOVES) { ml.innerHTML = movesHTML(); ml.scrollTop = 0; }
   } else {
     tabsEl.style.display = 'none'; ml.style.display = 'none';
-    items = [{ label: 'CONTINUAR', act: closePause }, { label: 'LISTA DE MOVIMIENTOS', act: openMoves }];
+    items = [{ label: 'CONTINUAR', act: closePause }];
     if (G.mode === 'tutorial') items.push({ label: 'SALTAR LECCIÓN', act: () => { FT.tut.doneT = 79; closePause(); } });
     if (G.mode !== 'tutorial') items.push({ label: 'REINICIAR COMBATE', act: () => { closePause(); startFight(); } });
-    items.push(sound, { label: 'SALIR AL MENÚ', act: exitTo });
+    if (G.mode !== 'online' && !FT.replay) items.push({ label: 'CAMBIAR PIÑATA', act: () => { const m = G.mode; closePause(); FT = null; G.mode = m; enterSelect(); } });
+    items.push({ label: 'LISTA DE MOVIMIENTOS', sep: true, act: openMoves }, sound, { label: 'SALIR AL MENÚ', sep: true, act: exitTo });
   }
   FT.list = mkList($('#pause .items'), $('#pause .desc'), items, closePause, true);
   $$('#pause .it').forEach(e => { e.style.padding = '3px 0 2px 9px'; });   // letra y brillo: CSS (estilo PRESS ANY BUTTON)
@@ -1266,7 +1351,7 @@ function openRetry() {   // fin de la PRÁCTICA FIESTALITY: reintentar
   const exitTo = () => { closePause(); FT = null; mainMenu(); };
   FT.list = mkList($('#pause .items'), $('#pause .desc'), [
     { label: 'REINTENTAR', desc: 'Repite la FIESTALITY con los mismos luchadores.', act: () => { closePause(); startFight(); } },
-    { label: 'CAMBIAR PERSONAJES', act: () => { closePause(); FT = null; G.mode = 'fiesta'; enterSelect(); } },
+    { label: 'CAMBIAR PIÑATAS', act: () => { closePause(); FT = null; G.mode = 'fiesta'; enterSelect(); } },
     { label: 'SALIR AL MENÚ', act: exitTo }], () => { closePause(); startFight(); }, true);
 }
 function closePause() { $('#pause h2').textContent = tr('PAUSA'); if (!FT) return; FT.paused = false; FT.view = null; $('#pause').classList.remove('on'); duckMusic(1); lockT = 4; if (G.mode === 'training' && FT.stageAt && G.stage !== FT.stageAt) startFight(); }
@@ -1288,7 +1373,7 @@ function movesHTML() {
   const f = FT.sim.p1, auto = f.ctrl === 'AUTO', ch = f.ch, M = f.moves;
   const row = (a, t) => `<div><span>${a}</span><b>${cmdHTML(t)}</b></div>`;
   const B = { L: 'LP', M: 'MP', H: 'HP', LK: 'LK', MK: 'MK', HK: 'HK' };
-  let h = `<h4>${ch.name} · ${ch.arche.toUpperCase()} · ${f.ctrl}</h4>`;
+  let h = `<h4>${ch.name} · ${ch.arche.toUpperCase()}</h4>`;
   for (const k of ['L', 'M', 'H', 'LK', 'MK', 'HK']) h += row(M['s' + k].name, [B[k]]);
   for (const k of ['L', 'M', 'H', 'LK', 'MK', 'HK']) h += row(M['c' + k].name + (M['c' + k].kd ? ' (derriba)' : ''), ['2', '+', B[k]]);
   h += row('Golpes en el aire', ['8', '>', 'P', '/', 'K']) + row(M.grab.name.replace(/ \(.*\)/, ''), ['LP', '+', 'LK']) + row('Agarre hacia atrás', ['4', '+', 'LP', '+', 'LK']);
@@ -1308,7 +1393,7 @@ function movesHTML() {
     h += row(M[k].name + (M[k].cost ? ' (' + M[k].cost / 1000 + ' NIVELES)' : ''), auto ? ia : COMMANDS[k].in);
   }
   if (M.su2 && M.su2.type === 'clone' && M.su3 && M.su3.type === 'lotus') h += row('Remate KAGE BUNSHIN → CANDY LOTUS (con el clon, sin barra)', ['LP', '+', 'LK']);
-  h += row('SUGAR COUNTER (parry alto/medio, toca justo antes del golpe)', ['6']) + row('SUGAR GUARD (parry bajo, toca justo antes del golpe)', ['2']);
+  h += row('SUGAR PARRY (toca adelante justo antes del golpe; también en el aire)', ['6']);
   h += `<h4>SISTEMA</h4>` + row('Avance / retroceso rápido', ['6', '6', '/', '4', '4']) + row('Bloqueo alto / bajo', ['4', '/', '1']) + row('Especial EX (½ barra, más daño e invencible al inicio)', ['qcf', '+', 'P', 'P', '/', 'K', 'K']) + row('Agarre (hacia atrás: lanza atrás)', ['LP', '+', 'LK', '/', '4', '+', 'LP', '+', 'LK']) + row('Escapar de agarre', ['LP', '+', 'LK']) + (ch.airThrow ? row('Agarre aéreo (en el aire)', ['8', '>', 'LP', '+', 'LK']) : '') + row('Alpha Counter (al bloquear, 1 nivel)', auto ? ['SP'] : ['4', '1', '2', '+', 'P', '/', 'K']) + (ch.run ? row('Correr', ['6', '6', '>', '6']) : '') + row('Cross-up (saltar por encima)', ['9', '>', 'MK']) + (ch.wallCling ? row('Pegarse a la pared / salto de pared', ['7', '/', '9', '>', '8']) : '') + row('FIESTALITY (en DALE DALE DALE)', fiestaOf(f).cmd);
   return h;
 }
@@ -1351,7 +1436,7 @@ function showResults() {
 /* ---------- Dibujo del combate ---------- */
 function controlHint() {
   const k = SET.keys, l = (p, a) => keyLabel(k[p][a][0]);
-  const kb = p => `${l(p, 'up')}${l(p, 'left')}${l(p, 'down')}${l(p, 'right')} ${tr('mover')} · ${tr('puños')} ${l(p, 'L')} ${l(p, 'M')} ${l(p, 'H')} · ${tr('patadas')} ${l(p, 'LK')} ${l(p, 'MK')} ${l(p, 'HK')} · ${l(p, 'SP')} ${tr('ESP')} · ${l(p, 'SU')} ${tr('SÚPER')}`;
+  const kb = p => `${l(p, 'up')}${l(p, 'left')}${l(p, 'down')}${l(p, 'right')} ${tr('mover')} · ${tr('puños')} ${l(p, 'L')} ${l(p, 'M')} ${l(p, 'H')} · ${tr('patadas')} ${l(p, 'LK')} ${l(p, 'MK')} ${l(p, 'HK')}`;
   if (TOUCH.dev && !padHint) return '';   // teléfono sin mando: sin barra de ayuda (los botones ya están en pantalla)
   if (padHint === 'ps') return '🎮 □ LP · △ MP · R1 HP · ✕ LK · ○ MK · R2 HK · L2 ESPECIAL · L3/R3 SÚPER · LP+LK AGARRE · OPTIONS pausa';
   if (padHint === 'xbox') return '🎮 X LP · Y MP · RB HP · A LK · B MK · RT HK · LT ESPECIAL · LS/RS SÚPER · START pausa';
@@ -1367,55 +1452,69 @@ function hudPlate(text, cx, cy, size = 17) {
   ctx.lineWidth = 1.5; const e = ctx.createLinearGradient(x, 0, x + w, 0); e.addColorStop(0, '#ff3fc0'); e.addColorStop(.5, '#7a5cff'); e.addColorStop(1, '#3fe0ff'); ctx.strokeStyle = e; ctx.stroke();
   ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.strokeText(text, cx, cy + 1, w - 30); ctx.fillStyle = '#f2ecff'; ctx.fillText(text, cx, cy + 1, w - 30); ctx.restore();
 }
-/* Hora (en cuadros de la fase DALE) a la que cada ficha cae sobre su receptor, al compás de 32 cuadros (estilo Dance Dance Revolution) */
+/* Hora (en cuadros de la fase DALE) a la que cada ficha cae sobre su receptor, al compás de 32 cuadros (el aro del círculo estilo osu! lo toca en ese momento) */
 function fsArr(i) { return 44 + i * 32; }
-/* FIESTALITY: el comando abajo, ficha por ficha; cada una se enciende y brilla al completarla */
+/* FIESTALITY estilo osu!: cada ficha aparece en el centro de la pantalla como un círculo; un aro se cierra sobre él
+   y hay que meter la dirección o el botón cuando el aro lo toca. Abajo, una fila pequeña marca el avance. */
+function fsIcon(tok, w, r, dark) {   // flecha en la dirección real de la pantalla (según hacia dónde mira el ganador) o el botón
+  if ('2468'.includes(tok)) {
+    const ang = tok === '2' ? Math.PI / 2 : tok === '8' ? -Math.PI / 2 : (tok === '6') === (w.facing === 1) ? 0 : Math.PI;
+    ctx.save(); ctx.rotate(ang); const a = r * .62;
+    ctx.beginPath(); ctx.moveTo(a, 0); ctx.lineTo(a * .05, -a * .78); ctx.lineTo(a * .05, -a * .32); ctx.lineTo(-a * .8, -a * .32); ctx.lineTo(-a * .8, a * .32); ctx.lineTo(a * .05, a * .32); ctx.lineTo(a * .05, a * .78); ctx.closePath();
+    ctx.fillStyle = dark ? '#5a1a00' : '#fff'; ctx.fill(); ctx.lineWidth = Math.max(2, r * .06); ctx.strokeStyle = dark ? '#fff6c4' : '#1a0630'; ctx.stroke(); ctx.restore();
+  } else drawBtnIcon(tok, 0, 0, r * 1.5);
+}
 function drawFiestaCmd(s) {
   const w = s.winner; if (!w) return;
   let A = 1;
-  if (s.phase === 'pinality') { const d = FT.tick - FT.fsDone; if (d > 20) return; A = 1 - d / 20; }   // al completarlo se desvanece
+  if (s.phase === 'pinality') { const d = FT.tick - FT.fsDone; if (d > 24) return; A = 1 - d / 24; }   // al completarlo se desvanece
   else if (s.phase !== 'dale' || s.phaseT <= 20) return;
   else A = Math.min(1, (s.phaseT - 20) / 12);
-  const F = fiestaOf(w), cmd = F.cmd, n = cmd.length, done = s.phase === 'pinality' ? n : s.fsStep, SZ = 74, GAP = 18;
-  const tot = n * SZ + (n - 1) * GAP, x0 = 640 - tot / 2 + SZ / 2, y = 340, t = FT.tick;
+  const F = fiestaOf(w), cmd = F.cmd, n = cmd.length, done = s.phase === 'pinality' ? n : s.fsStep, t = FT.tick, CX = 640, CY = 372, R = 64;
   FT.fsJudge = FT.fsJudge || [];
   ctx.save(); ctx.globalAlpha = A;
-  // todo se oscurece alrededor de las fichas (centro de la pantalla); late un poco más al acertar una
   const hitF = FT.fsGlow.reduce((m, v) => v != null && t - v < 10 ? Math.max(m, 1 - (t - v) / 10) : m, 0);
-  const g = ctx.createRadialGradient(640, y, 120, 640, y, 760); g.addColorStop(0, 'rgba(6,0,16,0)'); g.addColorStop(.35, 'rgba(6,0,16,' + (.4 + .12 * hitF) + ')'); g.addColorStop(1, 'rgba(6,0,16,.72)');
+  const g = ctx.createRadialGradient(CX, CY, 110, CX, CY, 760); g.addColorStop(0, 'rgba(6,0,16,0)'); g.addColorStop(.35, 'rgba(6,0,16,' + (.42 + .12 * hitF) + ')'); g.addColorStop(1, 'rgba(6,0,16,.74)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 720);
-  strokeText('FIESTALITY · ' + tr(F.name), 640, y + 74, 24, '#ffe14d', '#1a0630', 6, 'center', 'Bangers');
-  // DDR: receptores fijos (late al compás) y las fichas suben desde abajo hasta caer en ellos a su hora
-  const beat = (s.phase === 'dale' ? s.phaseT : 0) % 32 / 32;
-  for (let i = 0; i < n; i++) {
-    const cx = x0 + i * (SZ + GAP), rr = SZ / 2 * (1 + .12 * Math.pow(1 - beat, 3));
-    ctx.save(); ctx.globalAlpha = A * (.35 + .35 * (1 - beat)); ctx.translate(cx, y); octPath(0, 0, rr, rr * .32); ctx.setLineDash([6, 5]); ctx.lineWidth = 3; ctx.strokeStyle = '#7ff0ff'; ctx.stroke(); ctx.restore();
-  }
-  for (let i = 0; i < n; i++) {
-    const tok = cmd[i], cx = x0 + i * (SZ + GAP), isDone = i < done, isNext = i === done;
-    const since = FT.fsGlow[i] != null ? t - FT.fsGlow[i] : 99, pop = isDone && since < 14 ? 1 + .35 * Math.sin(since / 14 * Math.PI) : 1;
-    const pulse = isNext ? 1 + .06 * Math.sin(t * .3) : 1, r = SZ / 2 * pop * pulse;
-    const dy = isDone || s.phase !== 'dale' ? 0 : Math.max(0, fsArr(i) - s.phaseT) * 4.2;   // fichas que aún no llegan: más abajo
-    const jd = FT.fsJudge[i]; if (jd && t - jd.t < 40) { ctx.globalAlpha = A * (1 - (t - jd.t) / 40); strokeText(jd.txt, cx, y - 58 - (t - jd.t) * .6, 22, jd.col, '#1a0630', 5, 'center', 'Bangers'); ctx.globalAlpha = A; }
-    ctx.save(); ctx.translate(cx, y + dy);
-    if (isDone) { ctx.shadowColor = '#ffd21a'; ctx.shadowBlur = 26 + (since < 14 ? 30 * (1 - since / 14) : 6 * Math.sin(t * .2 + i)); }
-    octPath(0, 0, r, r * .32);
-    ctx.fillStyle = isDone ? 'rgba(255,190,40,.95)' : isNext ? 'rgba(70,30,110,.95)' : 'rgba(30,14,50,.85)'; ctx.fill(); ctx.shadowBlur = 0;
-    ctx.lineWidth = isDone ? 5 : 3; ctx.strokeStyle = isDone ? '#fff6c4' : isNext ? '#ff3fa4' : '#5a3a7a'; ctx.stroke();
-    ctx.globalAlpha = A * (isDone || isNext ? 1 : .45);
-    if ('2468'.includes(tok)) {   // flecha en la dirección real de la pantalla según hacia dónde mira el ganador
-      const ang = tok === '2' ? Math.PI / 2 : tok === '8' ? -Math.PI / 2 : (tok === '6') === (w.facing === 1) ? 0 : Math.PI;
-      ctx.rotate(ang); const a = r * .62;
-      ctx.beginPath(); ctx.moveTo(a, 0); ctx.lineTo(a * .05, -a * .78); ctx.lineTo(a * .05, -a * .32); ctx.lineTo(-a * .8, -a * .32); ctx.lineTo(-a * .8, a * .32); ctx.lineTo(a * .05, a * .32); ctx.lineTo(a * .05, a * .78); ctx.closePath();
-      ctx.fillStyle = isDone ? '#5a1a00' : '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = isDone ? '#fff6c4' : '#1a0630'; ctx.stroke();
-    } else drawBtnIcon(tok, 0, 0, r * 1.5);
-    ctx.restore();
-    if (isDone && since < 22) {   // chispas al encender
-      ctx.globalAlpha = A * (1 - since / 22); ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 3;
-      for (let k = 0; k < 8; k++) { const an = k * Math.PI / 4 + i, r0 = SZ * .55 + since * 2.2, r1 = r0 + 12; ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * r0, y + Math.sin(an) * r0); ctx.lineTo(cx + Math.cos(an) * r1, y + Math.sin(an) * r1); ctx.stroke(); }
-      ctx.globalAlpha = A;
+  // círculos ya acertados: estallan hacia fuera y se desvanecen, con su calificación encima
+  for (let i = 0; i < done; i++) {
+    const since = FT.fsGlow[i] != null ? t - FT.fsGlow[i] : 99;
+    if (since < 20) {
+      const u = since / 20, rr = R * (1 + .7 * u);
+      ctx.save(); ctx.globalAlpha = A * (1 - u); ctx.translate(CX, CY); ctx.shadowColor = '#ffd21a'; ctx.shadowBlur = 30;
+      ctx.beginPath(); ctx.arc(0, 0, rr, 0, 7); ctx.fillStyle = 'rgba(255,190,40,.55)'; ctx.fill(); ctx.lineWidth = 7; ctx.strokeStyle = '#fff6c4'; ctx.stroke(); ctx.shadowBlur = 0;
+      fsIcon(cmd[i], w, rr, true); ctx.restore();
     }
+    const jd = FT.fsJudge[i]; if (jd && t - jd.t < 36) { ctx.globalAlpha = A * (1 - (t - jd.t) / 36); strokeText(jd.txt, CX, CY - R - 34 - (t - jd.t) * .7, 34, jd.col, '#1a0630', 6, 'center', 'Bangers'); ctx.globalAlpha = A; }
   }
+  if (done < n && s.phase === 'dale') {
+    const i = done, rem = fsArr(i) - s.phaseT, appear = Math.min(1, (64 - rem) / 10 + 1);   // el aro sale con 64 cuadros de antelación
+    // siguiente ficha: fantasma pequeño detrás
+    if (i + 1 < n) { ctx.save(); ctx.globalAlpha = A * .22; ctx.translate(CX, CY); ctx.beginPath(); ctx.arc(0, 0, R * .72, 0, 7); ctx.fillStyle = 'rgba(60,24,100,.9)'; ctx.fill(); fsIcon(cmd[i + 1], w, R * .72, false); ctx.restore(); }
+    // círculo de golpe
+    const pulse = 1 + .05 * Math.sin(t * .3);
+    ctx.save(); ctx.globalAlpha = A * Math.max(.25, appear); ctx.translate(CX, CY);
+    const cg = ctx.createRadialGradient(0, -R * .3, R * .1, 0, 0, R); cg.addColorStop(0, '#ff7fd0'); cg.addColorStop(1, '#a3127a');
+    ctx.beginPath(); ctx.arc(0, 0, R * pulse, 0, 7); ctx.fillStyle = cg; ctx.fill(); ctx.lineWidth = 8; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#1a0630'; ctx.beginPath(); ctx.arc(0, 0, R * pulse + 4, 0, 7); ctx.stroke();
+    fsIcon(cmd[i], w, R * pulse, false);
+    strokeText(String(i + 1), -R * .78, -R * .72, 26, '#ffe14d', '#1a0630', 5, 'center', 'Bangers');
+    // aro que se acerca: grande y tenue al principio, toca el círculo en el momento justo
+    const k = rem > 0 ? 1 + Math.min(2.2, rem / 64 * 2.2) : 1, late = rem < -4;
+    ctx.globalAlpha = A * Math.min(1, appear) * (late ? .5 + .5 * Math.sin(t * .6) : 1);
+    ctx.lineWidth = 5; ctx.strokeStyle = late ? '#ff5a5a' : '#7ff0ff'; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.arc(0, 0, R * k + 6, 0, 7); ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+  // avance: fila pequeña de fichas debajo
+  const SZ = 30, GAP = 10, tot = n * SZ + (n - 1) * GAP, x0 = CX - tot / 2 + SZ / 2, yb = CY + R + 70;
+  for (let i = 0; i < n; i++) {
+    const cx = x0 + i * (SZ + GAP), isDone = i < done, isNext = i === done;
+    ctx.save(); ctx.globalAlpha = A * (isDone || isNext ? 1 : .8); ctx.translate(cx, yb);
+    ctx.beginPath(); ctx.arc(0, 0, SZ / 2, 0, 7); ctx.fillStyle = isDone ? 'rgba(255,190,40,.95)' : isNext ? 'rgba(163,18,122,.95)' : 'rgba(30,14,50,.85)'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = isDone ? '#fff6c4' : isNext ? '#fff' : '#5a3a7a'; ctx.stroke(); fsIcon(cmd[i], w, SZ / 2, isDone); ctx.restore();
+  }
+  strokeText('FIESTALITY · ' + tr(F.name), CX, yb + 40, 24, '#ffe14d', '#1a0630', 6, 'center', 'Bangers');
   ctx.restore();
 }
 /* SUGAR COUNTER: letrero COUNTER gigante detrás de los luchadores (estilo Guilty Gear) */
@@ -1508,11 +1607,12 @@ function enterLang() {
   $$('#lang .flag').forEach((f, i) => { f.onpointerenter = () => { if (MOUSE_ON && LANG_I !== i) { LANG_I = i; SFX.move(); refreshLang(); } }; f.onpointerdown = e => { e.preventDefault(); ac(); LANG_I = i; refreshLang(); confirmLang(); }; });
 }
 function refreshLang() { $$('#lang .flag').forEach((f, i) => f.classList.toggle('sel', i === LANG_I)); setLang(LANGS[LANG_I].id); }
+/* Pantalla de idioma desactivada por ahora: se arranca con el idioma guardado (o español) y se cambia en OPCIONES → IDIOMA. Para volver a mostrarla: enterLang() en lugar de skipLang() al terminar de cargar */function skipLang() {  setLang(LANG); delete STAGE_CACHE.bash;  netBoot(() => { show('title'); audioLocked = false; setTrack('menu').catch(() => { audioLocked = true; $('#sndHint').classList.add('on'); }); });}
 function confirmLang() {
   SFX.confirm(); setLang(LANGS[LANG_I].id); delete STAGE_CACHE.bash;
   netBoot(() => {
     show('title'); audioLocked = false;
-    setTrack('crowd').catch(() => { audioLocked = true; $('#sndHint').classList.add('on'); });
+    setTrack('menu').catch(() => { audioLocked = true; $('#sndHint').classList.add('on'); });
   });
 }
 function langStep() {
@@ -1522,7 +1622,7 @@ function langStep() {
   else if (I.ok || I.start) confirmLang();
 }
 let logoT = 0;
-function logoStep() { logoT++; if ((logoT > 30 && (anyInputPressed)) || logoT > 150) { show('title'); setTrack('crowd').catch(() => { audioLocked = true; $('#sndHint').classList.add('on'); }); } }
+function logoStep() { if (logoT === 0) try { crowdLoad().catch(() => {}); } catch (e) {} logoT++; if ((logoT > 30 && (anyInputPressed)) || logoT > 150) { show('title'); setTrack('menu').catch(() => { audioLocked = true; $('#sndHint').classList.add('on'); }); } }
 /* Llamato parpadea en la pantalla de título (párpados dibujados sobre el video) */
 const EYES = [
   [[240, 320, 334], [246, 322, 349], [255, 326, 361], [265, 331, 368], [275, 335, 371], [285, 339, 371], [295, 343, 367], [305, 347, 363], [315, 351, 359]],
@@ -1541,23 +1641,32 @@ function drawLids(x) {
 }
 /* Llamato "vivo": el video se dibuja en franjas verticales que se estiran un poco desde abajo (respiración);
    el logo (lado derecho) no se mueve. Los párpados siguen el mismo movimiento. */
+let titleCover = null, titleTick = 0, titleBgT = -1;
 function drawTitle() {
   const v = $('#title .fgv'), c = $('#titlecv'), x = c.getContext('2d');
   if (!v || v.readyState < 2) return;
-  const W = c.width, H = c.height, vw = v.videoWidth || W, vh = v.videoHeight || H, kx = vw / W, ky = vh / H;
+  if ((++titleTick & 1) && !blinkT) return;   // a 30 cuadros por segundo (el video y la respiración no necesitan más)
+  const W = c.width, H = c.height, vw = v.videoWidth || W, vh = v.videoHeight || H, kx = vw / W;
   const br = Math.sin(performance.now() / 1000 * Math.PI * 2 / 3.6), amp = .008 * (br + 1);
   x.clearRect(0, 0, W, H);
-  const X0 = 500, X1 = 640, step = 4;
-  for (let px = 0; px < X1; px += step) {
-    const w = px < X0 ? 1 : 1 - (px - X0) / (X1 - X0), k = w * w * (3 - 2 * w), s = 1 + amp * k, dh = H * s;
-    x.drawImage(v, px * kx, 0, step * kx, vh, px, H - dh, step + .5, dh);
+  const X0 = 500, X1 = 640, step = 14, s0 = 1 + amp;
+  x.drawImage(v, 0, 0, X0 * kx, vh, 0, H - H * s0, X0, H * s0);   // Llamato entero estirado de una vez; solo la transición va en franjas
+  for (let px = X0; px < X1; px += step) {
+    const w = 1 - (px + step / 2 - X0) / (X1 - X0), k = w * w * (3 - 2 * w), s = 1 + amp * k, dh = H * s;
+    x.drawImage(v, px * kx, 0, step * kx, vh, px, H - dh, step + .6, dh);
   }
   x.drawImage(v, X1 * kx, 0, (W - X1) * kx, vh, X1, 0, W - X1, H);
-  // tapa el logo viejo del video (el nuevo logo animado va encima como imagen)
-  x.save(); try { x.filter = 'blur(16px)'; } catch (e) {}
-  const lg = x.createLinearGradient(575, 0, 955, 0); lg.addColorStop(0, '#15041f'); lg.addColorStop(.55, '#1d0533'); lg.addColorStop(1, '#3a0c58');
-  x.fillStyle = lg; x.beginPath(); x.ellipse(774, 352, 196, 136, 0, 0, 7); x.fill(); x.restore();
+  if (!titleCover) {   // tapa del logo viejo del video: el desenfoque se calcula una sola vez
+    titleCover = document.createElement('canvas'); titleCover.width = W; titleCover.height = H; const q = titleCover.getContext('2d');
+    try { q.filter = 'blur(16px)'; } catch (e) {}
+    const lg = q.createLinearGradient(575, 0, 955, 0); lg.addColorStop(0, '#15041f'); lg.addColorStop(.55, '#1d0533'); lg.addColorStop(1, '#3a0c58');
+    q.fillStyle = lg; q.beginPath(); q.ellipse(774, 352, 196, 136, 0, 0, 7); q.fill();
+  }
+  x.drawImage(titleCover, 0, 0);
   x.save(); x.translate(0, H); x.scale(1, 1 + amp); x.translate(0, -H); drawLids(x); x.restore();
+  if (titleTick - titleBgT >= 6) {   // fondo difuminado: el mismo video en 160×120, cinco veces por segundo
+    titleBgT = titleTick; const b = $('#titlebg'); if (b) { const g = b.getContext('2d'); try { g.filter = 'blur(5px) brightness(.55) saturate(1.3)'; } catch (e) {} g.drawImage(v, -12, -12, b.width + 24, b.height + 24); }
+  }
 }
 function blinkStep() {
   if (blinkT > 0) blinkT--;
@@ -1566,15 +1675,17 @@ function blinkStep() {
 let titleGo = 0;
 function titleStep() {
   blinkStep();
-  const msg = padBlocked ? '🎮 EL NAVEGADOR BLOQUEA LOS MANDOS EN ESTA VISTA · EL TECLADO SÍ FUNCIONA' : audioLocked ? '🔊 PRIMERA PULSACIÓN: ACTIVA EL SONIDO' : !padEverSeen ? '🎮 ¿MANDO PS5? PULSA UN BOTÓN DEL MANDO PARA ACTIVARLO' : '';
+  const msg = padBlocked ? '🎮 EL NAVEGADOR BLOQUEA LOS MANDOS EN ESTA VISTA · EL TECLADO SÍ FUNCIONA' : audioLocked ? '🔊 PRIMERA PULSACIÓN: ACTIVA EL SONIDO' : '';
   $('#sndHint').textContent = msg; $('#sndHint').classList.toggle('on', !!msg);
     if (titleGo) { if (--titleGo === 0) { flash(); $('#press').classList.remove('fast'); mainMenu(); } return; }
   if (lockT || !anyInputPressed) return;
-  if (audioLocked) { audioLocked = false; $('#sndHint').classList.remove('on'); setTrack('crowd').catch(() => {}); lockT = 15; return; }
+  if (audioLocked) { audioLocked = false; $('#sndHint').classList.remove('on'); setTrack('menu').catch(() => {}); lockT = 15; return; }
   SFX.start(); $('#press').classList.add('fast'); titleGo = 40;
 }
 function panelStep() {
+  if (!(NETBOX && $('#netbox')) && typeof rankStep === 'function' && rankStep()) return;
   if (lockT || !PANEL) return;
+  if (NETBOX && $('#netbox')) { const I = menuInput(-1); if (I.back && NETBOX.close) NETBOX.close(); else if (I.ok && NETBOX.retry) NETBOX.retry(); return; }   // ventana de conexión encima: el menú de atrás no se mueve
   if ($('#panel .scroll').classList.contains('on') && !PADTEST) { credY -= .8; const inn = $('#panel .scroll .in'); inn.style.top = (460 + credY) + 'px'; if (460 + credY < -inn.offsetHeight) credY = 0; }
   if (PADTEST) padTestUpdate();
   listUpdate(PANEL, menuInput(-1));
@@ -1597,6 +1708,7 @@ function step() {
     case 'title': titleStep(); break;
     case 'panel': panelStep(); break;
     case 'select': selectStep(); break;
+    case 'sides': sidesStep(); break;
     case 'ctrl': ctrlStep(); break;
     case 'arts': artsStep(); break;
     case 'stages': stagesStep(); break;
@@ -1667,7 +1779,9 @@ function updateHints() {   // (se repasa siempre: el cambio de idioma vuelve a e
     if (h._mode !== mode) { h._mode = mode; h.innerHTML = want; }
   });
 }
-setInterval(updateHints, 300); updateHints();
+function updateBtnBar() { const b = $('#btnBar'); if (!b) return; const m = TOUCH.dev && !padHint ? 'none' : (LAST_DEV || 'xbox'); if (b._m === m) return; b._m = m; b.className = m === 'none' ? '' : m; b.style.display = m === 'none' ? 'none' : ''; }   // Xbox por defecto · teclado → F / ESC · PS5 → ✕ / ○
+setInterval(updateHints, 300); updateHints(); setInterval(updateBtnBar, 100); updateBtnBar();
+{ const b = $('#btnBar'); if (b) { b.querySelector('.bk').addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); e.stopPropagation(); ac(); mouseBack(); }); b.querySelector('.ok').addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); e.stopPropagation(); ac(); kjust.KeyF = true; }); } }   // barra de botones: clic en ATRÁS / ACEPTAR
 /* ---------- App (Android / PC): botón atrás y pausa al salir ---------- */
 window.androidBack = () => {
   if (scene === 'title' || scene === 'logo' || scene === 'loading') return 'exit';

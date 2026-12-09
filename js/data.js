@@ -80,7 +80,7 @@ const SPECIALS = {
     s3: { name: 'SUPERMAN PUNCH', type: 'jumpslam', st: 9, ac: 30, rc: 18, dmg: 120, hs: 24, bs: 14, vy: [-9, -10, -11], vx: [8, 9, 10], rx: [0, 130], ry: [.4, .9], lvl: 'high' },
     su: { name: 'WALL CRUSHER', type: 'cmdgrab', ram: true, st: 4, ac: 4, rc: 36, dmg: 400, range: [1800, 1800, 1800], lvl: 'grab', isSuper: true, inv: [1, 6] },   // alcance de toda la pantalla
   },
-  pig: {   // Chancho: grappler (Zangief / Hugo). → ↓ ← + P = PIÑATA DRIVER
+  pig: {   // Jabaru: grappler (Zangief / Hugo). → ↓ ← + P = PIÑATA DRIVER
     s0: { name: 'PIÑATA DRIVER', type: 'cmdgrab', cg: true, st: 6, ac: 3, rc: 34, dmg: [200, 230, 260], range: [150, 160, 172], lvl: 'grab' },
     s1: { name: 'BELT TACKLE', type: 'rush', st: 10, ac: 18, rc: 24, dmg: 110, hs: 22, bs: 12, vx: [10, 12, 14], rx: [0, 140], ry: [.2, .95], kd: true, lvl: 'mid' },
     s2: { name: 'HOG SPLASH', type: 'jumpslam', st: 8, ac: 30, rc: 20, dmg: 130, hs: 24, bs: 14, vy: [-11, -12, -13], vx: [6, 7, 8], rx: [-40, 150], ry: [0, .8], lvl: 'high' },
@@ -170,8 +170,8 @@ const CHARS = {
     ending: 'Karameru deja el Golden Candy en el altar de su aldea y desaparece en una nube de azúcar glas. Solo queda una nota: "Gracias por la fiesta."',
   },
   pig: {
-    id: 'pig', name: 'CHANCHO', arche: 'Grappler', archeGdd: 'Grappler', diff: 'Alta', body: 'p_body', big: 'p_big', icon: 'p_iconM', cut: 'p_cut',
-    bodyFace: -1, bigFace: -1, iconFace: -1, h: 470, speed: 3.0, back: 2.5, jumpV: -19, jumpX: 4, dash: 7, atk: 1.2, def: .85,
+    id: 'pig', name: 'JABARU', arche: 'Grappler', archeGdd: 'Grappler', diff: 'Alta', body: 'p_body', big: 'p_big', icon: 'p_iconM', cut: 'p_cut',
+    bodyFace: -1, bigFace: 1, iconFace: -1, h: 470, speed: 3.0, back: 2.5, jumpV: -19, jumpX: 4, dash: 7, atk: 1.2, def: .85,
     col: '#ff3a5a', col2: '#3fa8ff', candy: 'gum', playable: true, spd: true,
     normals: { sL: { name: 'Manotazo' }, sM: { st: 7, name: 'Chop al pecho' }, sH: { st: 12, rx: [20, 190], name: 'Martillo doble' },
       sLK: { name: 'Pisotón', ry: [.0, .25], lvl: 'low' }, sMK: { name: 'Rodillazo' }, sHK: { name: 'Big boot', rx: [20, 190] },
@@ -181,8 +181,8 @@ const CHARS = {
     rating: { mov: 1, alc: 3, pres: 3, dano: 5, def: 5 },
     desc: 'Luchador gigante: lento y difícil de mover, pero cada agarre quita media vida. Su arma es el PIÑATA DRIVER (→ ↓ ← + puño).',
     quote: '¡Aquí no hay cuerdas que te salven, cerdito!',
-    intro: 'Chancho, el campeón del cuadrilátero de las fiestas patronales, defiende su cinturón contra cualquiera que se atreva a subir.',
-    ending: 'Chancho suma el Golden Candy a su cinturón de campeón y da una vuelta al ring. Al final de la noche, lo rompe sobre su rodilla y reparte dulces a todo el público.',
+    intro: 'Jabaru, el campeón del cuadrilátero de las fiestas patronales, defiende su cinturón contra cualquiera que se atreva a subir.',
+    ending: 'Jabaru suma el Golden Candy a su cinturón de campeón y da una vuelta al ring. Al final de la noche, lo rompe sobre su rodilla y reparte dulces a todo el público.',
   },
   skull: {
     id: 'skull', name: 'LAKA LAKA', arche: 'Zoner', archeGdd: 'Zoner', diff: 'Media-alta', body: 's_body', big: 's_big2', icon: 's_iconF', cut: 's_cut', pixH: 470, gun: true, ammo: 12, bdash: { st: 22, v: 28.6, fr: .9, inv: 6 },
@@ -204,7 +204,7 @@ const CHARS = {
     desc: 'Próximamente.', quote: '', intro: '', ending: '',
   },
 };
-const GRID = [null, null, null, 'kara', 'llama', 'kat', 'pig', 'yogetta', 'gator', 'skull', null, 'powl'];   // 4 filas
+const GRID = [null, null, null, 'kara', 'llama', 'kat', 'pig', 'yogetta', 'gator', 'skull', null, null];   // TRANKILL (powl) quitado por ahora: volver a poner 'powl' al final   // 4 filas
 
 /* ---------- Combos propios de cada luchador (cadenas de botones) ----------
    from: golpe desde el que se encadena · btn: botón (sin abajo) · base: normal del que hereda datos
@@ -301,14 +301,14 @@ function buildMoves(ch, sa = 0) {
 const SUPER_ARTS = {
   llama: [
     { name: 'GIGA CANDY', stocks: 1, desc: 'SÚPER 1 · Un caramelo gigante que sale disparado: más rápido con puño fuerte que con ligero (↓↘→↓↘→ + puño). Invencible al inicio. 1 nivel.', move: Object.assign({}, SPECIALS.llama.su) },
-    { name: 'PIÑATA TORNADO', stocks: 1, desc: 'SÚPER 1 hacia atrás · Tatsumaki Senpukyaku: tornado de patadas que avanza girando (↓↙←↓↙← + puño; en AUTO: SÚPER + atrás). 1 nivel.', move: { type: 'spin', kick: true, st: 5, ac: 40, rc: 22, dmg: 270, hits: 8, hs: 16, bs: 6, vx: [7, 7, 7], rx: [-30, 140], ry: [.15, .9], lvl: 'mid', isSuper: true, inv: [1, 45] } },   // invencible mientras gira (st + ac); su recuperación sí se castiga
+    { name: 'PIÑATA TORNADO', stocks: 1, desc: 'SÚPER 1 hacia atrás · Tatsumaki Senpukyaku: tornado de patadas que avanza girando (↓↙←↓↙← + puño). 1 nivel.', move: { type: 'spin', kick: true, st: 5, ac: 40, rc: 22, dmg: 270, hits: 8, hs: 16, bs: 6, vx: [7, 7, 7], rx: [-30, 140], ry: [.15, .9], lvl: 'mid', isSuper: true, inv: [1, 45] } },   // invencible mientras gira (st + ac); su recuperación sí se castiga
     { name: 'SUGAR IMPACT', stocks: 2, desc: 'NIVEL 2 · Tres golpes en secuencia: cada impacto deja al rival paralizado con la cámara encima, y el tercero lo lanza contra la pared (WALL SPLAT). ↓↘→↓↘→ + patada. 2 niveles.', move: { type: 'trio', cost: 2000, st: 8, ac: 90, rc: 26, dmg: 330, hs: 16, bs: 6, lvl: 'mid', isSuper: true, inv: [1, 12] } },
     { name: 'RAGING DRAGON', stocks: 2, desc: 'SÚPER MÁXIMO (solo con menos de 15 % de vida) · Raging Demon: → ← ↓ → + cualquier golpe. Gasta 2 barras y quita media vida. Es un AGARRE: no se bloquea ni se desvía con SUGAR COUNTER. Remate de 32 golpes con cámara encima. 2 niveles.', move: { type: 'demon', cost: 2000, st: 8, ac: 150, rc: 30, dmg: 500, hs: 16, bs: 6, lvl: 'grab', isSuper: true, inv: [1, 16] } },
   ],
   yogetta: [
     { name: 'SUGAR STORM', stocks: 1, desc: 'Embestida de 6 golpes que cruza la pantalla. Invencible al inicio. 1 nivel.', move: SPECIALS.yogetta.su },
     { name: 'LOLLIPOP CYCLONE', stocks: 2, desc: 'Remolino ascendente que sirve de antiaéreo. 2 niveles.', move: { type: 'rising', st: 4, ac: 28, rc: 26, dmg: 230, hits: 5, hs: 24, bs: 6, inv: [1, 12], vy: [-16, -16, -16], vx: 3, rx: [0, 110], ry: [.1, 1.1], kd: true, lvl: 'mid', isSuper: true } },
-    { name: 'CONFETTI RAIN', stocks: 3, desc: 'Lluvia de caramelos frente a ella para presionar. 3 niveles.', move: { type: 'barrage', st: 7, rc: 26, dmg: 150, hits: 5, hs: 14, bs: 6, speed: [11, 11, 11], proj: 'shot', lvl: 'mid', isSuper: true, inv: [1, 8] } },
+    { name: 'CONFETTI RAIN', stocks: 3, desc: 'Lluvia de caramelos frente a ella para presionar. 3 niveles.', move: { type: 'barrage', st: 7, rc: 26, dmg: 150, hits: 5, hs: 14, bs: 6, speed: [9, 11, 14], proj: 'shot', lvl: 'mid', isSuper: true, inv: [1, 8] } },
   ],
   gator: [
     { name: 'WALL CRUSHER', stocks: 1, desc: 'Embiste con la cabeza desde donde esté, se lleva al rival en la frente hasta la esquina y lo estampa contra la pared varias veces. No se puede bloquear. 1 nivel.', move: Object.assign({}, SPECIALS.gator.su) },
@@ -322,8 +322,8 @@ const SUPER_ARTS = {
     { name: 'BELLY FLOP', stocks: 3, desc: 'Salta muy alto y cae con todo su peso sobre el rival. 3 niveles.', move: { type: 'jumpslam', st: 6, ac: 34, rc: 22, dmg: 200, hs: 26, bs: 14, vy: [-16, -16, -16], vx: [9, 9, 9], rx: [-60, 170], ry: [0, .9], lvl: 'high', isSuper: true, inv: [1, 12] } },
   ],
   kara: [
-    { name: 'GIANT SHURIKEN', stocks: 1, desc: 'Lanza un shuriken de caramelo gigante que golpea varias veces al atravesar al rival. También en el aire (baja en diagonal). 1 nivel.', move: { airOk: true, type: 'proj', st: 10, rc: 28, dmg: 250, hits: 5, hs: 18, bs: 8, speed: [6, 6, 6], proj: 'shuriken', w: 190, h: 190, lvl: 'mid', isSuper: true, inv: [1, 10] } },
-    { name: 'KAGE BUNSHIN', stocks: 2, desc: 'Invoca un clon marioneta detrás del rival durante 6 segundos: repite cada golpe que haga Karameru y se coloca tan lejos o tan cerca como él. El clon es una pared: no puede retroceder ni saltar hacia atrás. 2 niveles.', move: { cost: 2000, type: 'clone', st: 8, ac: 2, rc: 24, dmg: 320, hits: 20, dur: 360, hs: 16, bs: 8, lvl: 'mid', isSuper: true, inv: [1, 10] } },
+    { name: 'GIANT SHURIKEN', stocks: 1, desc: 'Lanza un shuriken de caramelo gigante que golpea varias veces al atravesar al rival. También en el aire (baja en diagonal). 1 nivel.', move: { airOk: true, type: 'proj', st: 10, rc: 28, dmg: 250, hits: 5, hs: 18, bs: 8, speed: [4.5, 6, 8], proj: 'shuriken', w: 190, h: 190, lvl: 'mid', isSuper: true, inv: [1, 10] } },
+    { name: 'KAGE BUNSHIN', stocks: 2, desc: 'Invoca un clon marioneta detrás del rival durante 6 segundos: repite cada golpe que haga Karameru y se queda siempre pegado a la espalda del rival. El clon es una pared: no puede retroceder ni saltar hacia atrás. 2 niveles.', move: { cost: 2000, type: 'clone', st: 8, ac: 2, rc: 24, dmg: 320, hits: 20, dur: 360, hs: 16, bs: 8, lvl: 'mid', isSuper: true, inv: [1, 10] } },
     { name: 'CANDY LOTUS', stocks: 3, desc: 'Corre hacia el rival, lo sube por los aires y lo estampa girando contra el suelo. Con el clon activo lo agarran los dos y quita 40 % más. 3 niveles.', move: { cost: 3000, type: 'lotus', st: 6, ac: 22, rc: 30, dmg: 340, lvl: 'mid', isSuper: true, inv: [1, 10] } },
   ],
   kat: [
@@ -358,6 +358,7 @@ const ASSIST = { none: 1, special: .8, auto: .85 };
 const STAGE_GEO = {
   carnival: { w: 3584, wl: 122, wr: 3460, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: 1.15, zk: 1950, zoff: 1350 },
   training: { w: 3584, wl: 122, wr: 3460, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: 1.15, zk: 1950, zoff: 1350 },
+  llamadojo: { w: 3100, wl: 110, wr: 2990, maxGap: 1500, bgL: 0, bgR: 3100, zmin: .72, zmax: 1.15, zk: 1950, zoff: 1350 },   // arte 2000x667 a escala 1.55 (luchadores a la medida del dojo); zoom mínimo .72 para no ver más allá del techo y el piso
   hall: { w: 3584, wl: 122, wr: 3460, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: 1.15, zk: 1950, zoff: 1350 },
   factory: { w: 3584, wl: 122, wr: 3491, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: 1.15, zk: 1950, zoff: 1350 },
 };
@@ -365,6 +366,7 @@ const STAGES = [
   { id: 'carnival', name: 'MOONLIT CARNIVAL', desc: 'Feria nocturna con noria, carrusel y montaña rusa bajo las estrellas.', music: 'carnival' },
   { id: 'training', name: 'TRAINING STAGE', desc: 'Sala de pruebas con cuadrícula, al estilo clásico.', music: 'plaza' },
   { id: 'factory', name: 'CANDY FACTORY', desc: 'Cintas transportadoras, tuberías y máquinas de dulces.', music: 'factory' },
+  { id: 'llamadojo', name: 'LLAMA DOJO', desc: 'El dojo de Llamato: tatami, katanas, papel picado y piñatas.', music: 'llamadojo' },
   { id: 'hall', name: 'CANDY HALL', desc: 'Salón de fiesta con pastel gigante, globos y guirnaldas de luces.', music: 'fight' },
 ];
 
@@ -378,7 +380,7 @@ const LESSONS = [
   { id: 'block', title: 'BLOQUEAR', text: 'El rival atacará. Mantén ATRÁS para bloquear 3 golpes.', goal: 'Bloqueos' },
   { id: 'blocklow', title: 'BLOQUEO BAJO', text: 'Ahora barre. Mantén ABAJO + ATRÁS para bloquear 2 barridas.', goal: 'Bloqueos bajos' },
   { id: 'grab', title: 'AGARRE', text: 'Acércate y pulsa PUÑO LIGERO + PATADA LIGERA (LP + LK) a la vez.', goal: 'Agarre' },
-  { id: 'special', title: 'ESPECIAL', text: 'AUTO: pulsa SP. NORMAL: ↓ ↘ → + puño. Haz un especial.', goal: 'Especial' },
-  { id: 'combo', title: 'COMBO', text: 'AUTO: pulsa LP cinco veces (combo automático). NORMAL: ligero → medio → fuerte. Logra 3 golpes seguidos.', goal: 'Combo de 3' },
-  { id: 'super', title: 'SÚPER', text: 'Tu barra de caramelo está llena. AUTO: botón SU. NORMAL: ↓↘→↓↘→ + puño.', goal: 'Súper' },
+  { id: 'special', title: 'ESPECIAL', text: '↓ ↘ → + puño. Haz un especial.', goal: 'Especial' },
+  { id: 'combo', title: 'COMBO', text: 'Ligero → medio → fuerte. Logra 3 golpes seguidos.', goal: 'Combo de 3' },
+  { id: 'super', title: 'SÚPER', text: 'Tu barra de caramelo está llena: ↓↘→↓↘→ + puño.', goal: 'Súper' },
 ];

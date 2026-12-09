@@ -408,6 +408,7 @@ function stageData(id) {
       { img: 'fs_cloud', f: .15, sy: -160 }, { img: 'fs_city', f: .45, sy: 60 }, { img: 'fs_main', f: 1, sy: -160, sx: -204 },
     ] };
   else if (id === 'carnival' || id === 'hall') d = { world: true, S: 1.65, sky: [[0, '#120a2a'], [1, '#2a1640']], layers: [{ img: id === 'carnival' ? 'st_carnival' : 'st_hall', f: 1, sy: -160, sx: -204 }] };
+  else if (id === 'llamadojo') d = { world: true, S: 1.55, gy: 610, sky: [[0, '#1a0c08'], [1, '#2a160c']], layers: [{ img: 'st_llamadojo', f: 1, sy: 0, sx: 0 }] };   // LLAMA DOJO (arte del autor)
   else if (id === 'dojo') d = buildDojo();
   else d = { image: IMG.stage_canyon };
   STAGE_CACHE[id] = d; return d;
@@ -798,10 +799,18 @@ function animStep(f, A, a) {
 }
 function drawAnimFrame(f, B, i, alpha = 1, ox = 0, oy = 0, white = false) {
   const m = B.m, fr = B.fr[i]; if (!fr) return;
-  let im = white ? animWhite(fr) : f.alt ? animAlt(fr) : fr; if (!white && !SHADOW_PASS && SPRL[f.id]) im = animLit(im);
+  let im = white === 'blue' ? blueOf(animWhite(fr)) : white ? animWhite(fr) : f.alt ? animAlt(fr) : fr; if (!white && !SHADOW_PASS && SPRL[f.id]) im = animLit(im);
   const k = f.h / m.figH, fs = m.fh / im.height;
   ctx.save(); ctx.imageSmoothingEnabled = AA(); ctx.globalAlpha = alpha; ctx.translate(f.x, f.y);
   ctx.scale(f.facing * m.face * k * fs * (f.ch.stretchW || 1), k * fs); ctx.drawImage(im, (ox - m.ax) / fs, (oy - m.ay) / fs); ctx.restore();
+}
+/* silueta azul (para el destello del parry): la blanca teñida, guardada para no rehacerla */
+const PRING_LEN = 30, PGLOW_LEN = 24, BLUE_SIL = new WeakMap();
+function blueOf(w) {
+  if (!w || !w.width) return w; let b = BLUE_SIL.get(w); if (b) return b;
+  b = mkCanvas(w.width, w.height); const x = b.getContext('2d'); x.drawImage(w, 0, 0); x.globalCompositeOperation = 'source-atop';
+  const g = x.createLinearGradient(0, 0, 0, w.height); g.addColorStop(0, '#9fe8ff'); g.addColorStop(1, '#2f7bff'); x.fillStyle = g; x.fillRect(0, 0, w.width, w.height);
+  BLUE_SIL.set(w, b); return b;
 }
 function drawAnimPick(f, R, alpha = 1, white = false) {
   drawAnimFrame(f, R.B, R.i, alpha, 0, 0, white);
@@ -1287,17 +1296,25 @@ function drawFighter0(f, sim) {
     drawBody(f, f.x, f.y, P, img, 1);
   }
   if (f.flash > 0) { const fa = (SET.reduceFlash ? .35 : .85) * f.flash / 6; if (AN) drawAnimPick(f, AN, fa, true); else drawBody(f, f.x, f.y, P, S.white, fa); }
+  { const jd = typeof PFX !== 'undefined' && PFX[f.side] ? PFX[f.side].jd : -99, tk = typeof FT !== 'undefined' && FT ? FT.tick : 0, t = tk - jd;
+    if (t >= 0 && t < PGLOW_LEN && !SHADOW_PASS) {   // PARRY: destello azul transparente que se apaga solo
+      const ga = (t < 3 ? (t + 1) / 3 : 1 - (t - 3) / (PGLOW_LEN - 3)) * (SET.reduceFlash ? .3 : .55);
+      ctx.save(); ctx.shadowColor = 'rgba(80,190,255,.9)'; ctx.shadowBlur = 18;
+      if (AN) drawAnimPick(f, AN, ga, 'blue'); else drawBody(f, f.x, f.y, P, blueOf(S.white), ga);
+      ctx.restore();
+    } }
   drawWhirl(f, true);    // remolino de katana: mitad delantera
   drawRageAura(f, sim, true);    // modo rage: brasas delante
   if (f.state === 'dazed') for (let i = 0; i < 4; i++) { const a = f.t * .09 + i * Math.PI / 2, sp = HIT_CANDY[(i * 11 + 3) % (HIT_CANDY.length || 1)]; if (sp) { ctx.save(); ctx.translate(f.x + Math.cos(a) * 60, f.y - f.h - 10 + Math.sin(a) * 14); ctx.rotate(a); ctx.drawImage(sp, -sp.width * .4, -sp.height * .4, sp.width * .8, sp.height * .8); ctx.restore(); } }
   // (estela de golpe y halo de bloqueo dibujados por código eliminados: solo quedan los efectos de tus hojas)
-  if (f.state === 'dizzy') {   // estrellas y caramelos girando sobre la cabeza
-    const hy = f.y - f.h * 1.04;
-    for (let k = 0; k < 5; k++) {
-      const an = f.t * .12 + k * 1.2566, x = f.x + Math.cos(an) * 46, y = hy + Math.sin(an) * 12, front = Math.sin(an) > 0;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(f.t * .2 + k); ctx.globalAlpha = front ? 1 : .55;
-      ctx.fillStyle = ['#ffe14d', '#ff5fc8', '#7ff0ff', '#ffe14d', '#9dff5a'][k]; ctx.strokeStyle = '#1a0630'; ctx.lineWidth = 3;
-      ctx.beginPath(); for (let q = 0; q < 10; q++) { const r = q % 2 ? 6 : 14, a2 = q * Math.PI / 5; ctx.lineTo(Math.cos(a2) * r, Math.sin(a2) * r); } ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+  if (f.state === 'dizzy') {   // MAREO: caramelitos girando sobre la cabeza
+    const hy = f.y - f.h * 1.04, n = HIT_CANDY.length;
+    for (let k = 0; k < 6; k++) {
+      const an = f.t * .12 + k * 1.0472, x = f.x + Math.cos(an) * 52, y = hy + Math.sin(an) * 13, front = Math.sin(an) > 0, sp = n ? HIT_CANDY[(k * 5 + 2) % n] : null;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(f.t * .1 + k) * .5); ctx.globalAlpha = front ? 1 : .55; const sc = front ? 1 : .8;
+      if (sp) { const w = 30 * sc, h = w * sp.height / sp.width; ctx.drawImage(sp, -w / 2, -h / 2, w, h); }
+      else { ctx.fillStyle = ['#ff5fc8', '#ffe14d', '#7ff0ff', '#9dff5a', '#ff8a3d', '#c77dff'][k]; ctx.beginPath(); ctx.arc(0, 0, 9 * sc, 0, 7); ctx.fill(); }
+      ctx.restore();
     }
   }
 }
@@ -1476,7 +1493,7 @@ function updFX() {
     else if (p.k === 'dust') { p.x += p.vx; p.y += p.vy; p.r += .6; }
     else if (p.k === 'burst') p.y -= .6;
     else if (p.k === 'claw') { p.x += p.vx; p.vx *= .9; }
-    else if (p.k === 'shield' || p.k === 'hitfx' || p.k === 'sbfade' || p.k === 'chomp' || p.k === 'puff') p.age++;
+    else if (p.k === 'shield' || p.k === 'hitfx' || p.k === 'sbfade' || p.k === 'chomp' || p.k === 'puff' || p.k === 'pring') p.age++;
     else if (p.k === 'doll') {   // cae desde media pantalla dejando un rastro de vapor
       p.age++; if (p.stay && p.life < 30) p.life = 30;
       if (p.y == null) { p.y = GROUND - 330; p.vy = 0; p.landed = false; }
@@ -1543,6 +1560,19 @@ function drawFX() {
         const [a, b] = R.x[Math.min(R.x.length - 1, Math.floor(p.age / 3))], w = (b - a) * p.sc, h = (R.y[1] - R.y[0]) * p.sc;
         ctx.save(); ctx.translate(p.x, p.y); if (p.flip) ctx.scale(-1, 1); ctx.drawImage(im, a, R.y[0], b - a, R.y[1] - R.y[0], -w / 2, -h, w, h); ctx.restore();
       }
+    }
+    else if (p.k === 'pring') {   // PARRY: primero el anillo chico (se cierra con fuerza) y luego el grande (se abre y se desvanece)
+      const t = p.age, A = IMG.fx_parry1, B = IMG.fx_parry2, ease = u => 1 - (1 - u) * (1 - u);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      if (A && A.width && t < 12) {   // anillo chico: el aro ocupa ~68 % de la imagen
+        const u = t / 12, sc = 1.25 - .25 * ease(Math.min(1, u * 2)), w = p.r * 2 / .68 * sc;
+        ctx.globalAlpha = t < 2 ? .6 : 1 - Math.max(0, u - .6) / .4; ctx.drawImage(A, p.x - w / 2, p.y - w / 2, w, w);
+      }
+      if (B && B.width && t >= 8) {   // anillo grande: el aro ocupa ~92 % de la imagen
+        const u = Math.min(1, (t - 8) / (PRING_LEN - 8)), w = p.r * 2 / .92 * (1.05 + .35 * ease(u));
+        ctx.globalAlpha = (t < 11 ? (t - 7) / 4 : 1) * (1 - u * u); ctx.drawImage(B, p.x - w / 2, p.y - w / 2, w, w);
+      }
+      ctx.restore();
     }
     else if (p.k === 'shield') {   // escudo de bloqueo (8 cuadros); la referencia es el jugador 2 mirando a la izquierda, se invierte para el que mira a la derecha
       const im = p.big ? IMG.fx_block2 : IMG.fx_block, nf = p.big ? 9 : 8; if (im && im.width) {   // golpes grandes (fuertes, especiales, súper): escudo más grande
@@ -1616,7 +1646,7 @@ function strokeText(t, x, y, size, fill, stroke, sw, align = 'center', font) {
 }
 function octPath(cx, cy, r, c) { ctx.beginPath(); ctx.moveTo(cx - r + c, cy - r); ctx.lineTo(cx + r - c, cy - r); ctx.lineTo(cx + r, cy - r + c); ctx.lineTo(cx + r, cy + r - c); ctx.lineTo(cx + r - c, cy + r); ctx.lineTo(cx - r + c, cy + r); ctx.lineTo(cx - r, cy + r - c); ctx.lineTo(cx - r, cy - r + c); ctx.closePath(); }
 /* Cara en la barra de vida: se usa el retrato grande, centrado en la cabeza y a una escala que la deja entera */
-const PORT_FOCUS = { llama: [.54, .3, .7], yogetta: [.46, .34, .68], gator: [.48, .22, .6], kara: [.42, .36, .58], kat: [.5, .4, .62], skull: [.6, .4, .45], pig: [.4, .2, .42] };
+const PORT_FOCUS = { llama: [.54, .3, .7], yogetta: [.46, .34, .68], gator: [.48, .22, .6], kara: [.42, .36, .58], kat: [.5, .4, .62], skull: [.6, .4, .45], pig: [.6, .3, .72] };
 function drawPortrait(f, cx, cy, mirror) {
   const big = IMG[f.ch.big], useBig = big && big.width, img = useBig ? big : IMG[f.ch.icon]; if (!img || !img.width) return;
   const [x, y] = hp_(cx, cy), r = 104 * HS;
@@ -1681,7 +1711,7 @@ const VB_E = 146, vbSX = x => x <= 700 ? x : x >= 1800 ? x + VB_E : 700 + (x - 7
 const VB = { K: .29, x: -27, y: -36,   // pegada a la esquina
   win: [[230,158],[604,158],[628,191],[528,523],[172,523],[133,485]],   // ventana del retrato (hasta la mitad de las líneas del marco)
   bar: [[614,292],[1893 + VB_E,292],[1953 + VB_E,345],[1866 + VB_E,399],[583,399]], x0: 583, x1: 1953 + VB_E, by: 292, bh: 108,   // la vida llega hasta la punta
-  wins: [[vbSX(1675),470],[vbSX(1786),470]] };
+  wins: [[vbSX(1830),470],[vbSX(1700),470]] };   // el 1er dulce de victoria va junto al reloj
 let vbTpl = null;
 const vbPath = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
 function vbTemplate() {   // el marco con la vida vaciada (la vida se rellena encima según la salud)
@@ -1698,11 +1728,142 @@ function vbTemplate() {   // el marco con la vida vaciada (la vida se rellena en
 const HUD_PORT = { yogetta: { img: 'y_big_png' } };
 const HUD_ZOOM = { gator: [1, 34], kara: [1, 0], llama: [1, 0], kat: [1, 0], yogetta: [1, 0], pig: [1, 0], skull: [1, 0] };   // [zoom, cuánto más arriba]
 let vbOff = null;
+/* Efectos del retrato que dependen de eventos (solo dibujo): cuadro en que se activó el súper y el último Just Defense */
+const PFX = { 1: { sup: -99, jd: -99 }, 2: { sup: -99, jd: -99 } }, HURT_LEN = 26;
+const VB_CRACKS = [[[300,160],[330,230],[300,280],[345,350],[320,410],[360,520]], [[330,230],[400,260],[450,240]], [[345,350],[260,380],[200,370]], [[540,200],[500,300],[530,380],[470,460]]];
+const vbLine = (g, pts, dx = 0, dy = 0) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x + dx, y + dy) : g.moveTo(x + dx, y + dy)); };
+function vbPerim(t) {   // punto del contorno de la ventana del retrato, t de 0 a 1
+  const W = VB.win, L = []; let tot = 0;
+  for (let i = 0; i < W.length; i++) { const a = W[i], b = W[(i + 1) % W.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]); L.push(d); tot += d; }
+  let s = ((t % 1) + 1) % 1 * tot;
+  for (let i = 0; i < W.length; i++) { if (s <= L[i]) { const a = W[i], b = W[(i + 1) % W.length], k = s / L[i]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; } s -= L[i]; }
+  return W[0];
+}
+function star4(g, x, y, r, rot = 0) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = rot + i * Math.PI / 4, q = i & 1 ? r * .32 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); }
+function star5(g, x, y, r, rot = 0) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = rot - Math.PI / 2 + i * Math.PI / 5, q = i & 1 ? r * .45 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); }
+/* FIESTALITY: el retrato del que pierde estalla en pedazos de papel y confeti (solo dibujo; posiciones calculadas a partir del tiempo) */
+const BOOM_LEN = 80, BOOM_COLS = ['#ff4fa3', '#ffd23a', '#4fd2ff', '#8cff5a', '#b46bff', '#ffffff'];
+function vbBoom(side, tick) {
+  const P = PFX[side]; if (!P || P.boomT == null || !P.boomCv) return;
+  const t = tick - P.boomT; if (t < 0 || t > BOOM_LEN) return;
+  const OX = 100, OY = 140, cv = P.boomCv, cols = 7, rows = 5, pw = 560 / cols, ph = 400 / rows, cx = 280, cy = 210;
+  const rnd = k => { const x = Math.sin(k * 127.1 + side * 311.7) * 43758.5453; return x - Math.floor(x); };   // al azar pero fijo para cada pedazo
+  ctx.save();
+  if (t < 10) {   // destello
+    ctx.globalAlpha = 1 - t / 10; ctx.fillStyle = '#fff6d6'; ctx.beginPath(); ctx.arc(OX + cx, OY + cy, 120 + t * 30, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  const fade = t > BOOM_LEN - 20 ? (BOOM_LEN - t) / 20 : 1;
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+    const k = i * rows + j, sx = i * pw, sy = j * ph, px = sx + pw / 2, py = sy + ph / 2;
+    const a = Math.atan2(py - cy, px - cx) + (rnd(k) - .5) * .9, v = 14 + rnd(k + 50) * 20;
+    const x = OX + px + Math.cos(a) * v * t, y = OY + py + Math.sin(a) * v * t - 10 * t + .9 * t * t, rot = (rnd(k + 90) - .5) * .5 * t;
+    ctx.save(); ctx.globalAlpha = fade; ctx.translate(x, y); ctx.rotate(rot); ctx.scale(1, .5 + .5 * Math.abs(Math.cos(rot * 1.3)));   // el papel gira al volar
+    ctx.drawImage(cv, sx, sy, pw, ph, -pw / 2, -ph / 2, pw, ph); ctx.restore();
+  }
+  for (let k = 0; k < 40; k++) {   // confeti
+    const a = rnd(k + 200) * Math.PI * 2, v = 12 + rnd(k + 300) * 26, x = OX + cx + Math.cos(a) * v * t, y = OY + cy + Math.sin(a) * v * t - 8 * t + .8 * t * t, rot = rnd(k + 400) * 6 + t * .3;
+    ctx.save(); ctx.globalAlpha = fade; ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = BOOM_COLS[k % BOOM_COLS.length]; ctx.fillRect(-14, -8, 28, 16); ctx.restore();
+  }
+  ctx.restore();
+}
+function vbFrameFx(f, side, tick) {   // en coordenadas del dibujo de la barra, encima del marco
+  const ko = f.state === 'ko' || f.gone || f.hp <= 0, dz = f.state === 'dizzy', sv = Math.min(1, (f.stunV || 0) / STUN_MAX);
+  ctx.save();
+  if (!ko && f.hp <= 200) {   // VIDA CRÍTICA: marco rojo con latido (pum-pum)
+    const ph = (tick % 50) / 50, beat = Math.max(Math.exp(-Math.pow((ph - .08) / .05, 2)), .75 * Math.exp(-Math.pow((ph - .26) / .05, 2)));
+    vbPath(ctx, VB.win); ctx.lineJoin = 'round'; ctx.shadowColor = '#ff1a2a'; ctx.shadowBlur = 20 + 50 * beat;
+    ctx.strokeStyle = 'rgba(255,' + (30 + 60 * beat | 0) + ',50,' + (.55 + .45 * beat) + ')'; ctx.lineWidth = 16 + 14 * beat; ctx.stroke(); ctx.shadowBlur = 0;
+  }
+  if (!ko && !dz && sv >= .6) {   // CERCA DEL MAREO: destellos amarillos alrededor del marco
+    for (let i = 0; i < 7; i++) {
+      const life = (tick + i * 9) % 26, a = Math.sin(Math.PI * life / 26); if (a <= .05) continue;
+      const [x, y] = vbPerim(i / 7 + Math.floor((tick + i * 9) / 26) * .37);
+      ctx.fillStyle = 'rgba(255,230,80,' + a + ')'; ctx.shadowColor = '#ffe14d'; ctx.shadowBlur = 18; star4(ctx, x, y, 14 + 22 * a, life * .08); ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+  }
+  if (dz) {   // MAREADO: caramelitos girando sobre la cabeza
+    const n = HIT_CANDY.length;
+    for (let i = 0; i < 6; i++) {
+      const a = tick * .09 + i * Math.PI * 2 / 6, x = 380 + Math.cos(a) * 170, y = 205 + Math.sin(a) * 42, s = .7 + .3 * Math.sin(a), sp = n ? HIT_CANDY[(i * 5 + 2) % n] : null;
+      ctx.globalAlpha = .55 + .45 * s;
+      if (sp) { const w = 74 * s, h = w * sp.height / sp.width; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(tick * .1 + i) * .5); ctx.drawImage(sp, -w / 2, -h / 2, w, h); ctx.restore(); }
+      else { ctx.fillStyle = ['#ff5fc8', '#ffe14d', '#7ff0ff'][i % 3]; ctx.beginPath(); ctx.arc(x, y, 22 * s, 0, 7); ctx.fill(); }
+    }
+    ctx.globalAlpha = 1;
+  }
+  const dj = tick - (PFX[side] || {}).jd;   // JUST DEFENSE: el marco brilla celeste
+  if (!ko && dj >= 0 && dj < 16) { vbPath(ctx, VB.win); ctx.shadowColor = '#6ee1ff'; ctx.shadowBlur = 40; ctx.strokeStyle = 'rgba(160,240,255,' + (1 - dj / 16) + ')'; ctx.lineWidth = 18; ctx.stroke(); ctx.shadowBlur = 0; }
+  const ds = tick - (PFX[side] || {}).sup;
+  if (!ko && ds >= 0 && ds < 10) { vbPath(ctx, VB.win); ctx.strokeStyle = 'rgba(255,255,255,' + (1 - ds / 10) + ')'; ctx.lineWidth = 24; ctx.stroke(); }
+  ctx.restore();
+}
+/* VICTORIAS: un caramelo por ronda ganada, distinto según cómo se ganó (solo dibujo; se apunta al ver subir f.wins) */
+function winKinds(f, side) {
+  const P = PFX[side]; if (!P) return []; P.wk = P.wk || [];
+  if (f.wins < P.wk.length) P.wk.length = f.wins;   // partida nueva
+  while (P.wk.length < f.wins) {
+    const s = typeof FT !== 'undefined' && FT && FT.sim, o = PFX[side === 1 ? 2 : 1] || {};
+    P.wk.push(f.hp >= 1000 ? 'perfect' : s && s.timeUp ? 'time' : o.last === 'chip' ? 'chip' : o.last === 'super' ? 'super' : 'normal');
+  }
+  return P.wk;
+}
+const WIN_CANDY = { normal: ['#ff7ad0', '#ff3fa8', '#b0126e'], perfect: ['#fff2a0', '#ffd21a', '#c98a00'], time: ['#9fe8ff', '#3fb8ff', '#1260b0'], chip: ['#c8ff9a', '#7ad84a', '#2f8a1a'], super: ['#e6b0ff', '#b04bff', '#5a0f9e'] };
+const WIN_ORDER = ['normal', 'perfect', 'time', 'chip', 'super'];
+let winBoxes = null;
+function winSheet() {   // hoja hud_wins (5 dulces en fila, fondo transparente): se buscan las columnas vacías
+  if (winBoxes) return winBoxes; const im = IMG.hud_wins; if (!im || !im.width) return null;
+  const cv = mkCanvas(im.width, im.height), g = cv.getContext('2d'); g.drawImage(im, 0, 0);
+  const d = g.getImageData(0, 0, im.width, im.height).data, W = im.width, H = im.height, col = new Uint8Array(W);
+  for (let x = 0; x < W; x++) for (let y = 0; y < H; y += 2) if (d[(y * W + x) * 4 + 3] > 40) { col[x] = 1; break; }
+  const runs = []; let a = -1; for (let x = 0; x <= W; x++) { if (x < W && col[x]) { if (a < 0) a = x; } else if (a >= 0) { if (x - a > 40) runs.push([a, x]); a = -1; } }
+  winBoxes = runs.slice(0, 5).map(([x0, x1]) => { let y0 = H, y1 = 0; for (let y = 0; y < H; y++) for (let x = x0; x < x1; x += 2) if (d[(y * W + x) * 4 + 3] > 40) { if (y < y0) y0 = y; if (y > y1) y1 = y; break; } return [x0, y0, x1 - x0, y1 - y0 + 1]; });
+  return winBoxes;
+}
+function drawWinCandy(x, y, kind, tick, mir) {
+  const B = winSheet(), b = B && B[WIN_ORDER.indexOf(kind)];
+  if (b) {   // el dulce del usuario: cabe en unos 120 de alto (coordenadas del dibujo de la barra)
+    const s = 120 / Math.max(b[2], b[3]); ctx.save(); ctx.translate(x, y); if (mir) ctx.scale(-1, 1);   // nunca en espejo
+    if (kind === 'perfect' || kind === 'super') { ctx.shadowColor = kind === 'perfect' ? '#ffe680' : '#c04bff'; ctx.shadowBlur = 16 + 8 * Math.sin(tick * .15); }
+    ctx.drawImage(IMG.hud_wins, b[0], b[1], b[2], b[3], -b[2] * s / 2, -b[3] * s / 2, b[2] * s, b[3] * s); ctx.restore(); return;
+  }
+  drawWinCandyVec(x, y, kind, tick, mir);
+}
+function drawWinCandyVec(x, y, kind, tick, mir) {   // respaldo mientras carga la hoja
+  const [hi, mid, lo] = WIN_CANDY[kind] || WIN_CANDY.normal, R = 24;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-.35);
+  if (kind === 'perfect' || kind === 'super') { ctx.shadowColor = kind === 'perfect' ? '#ffe680' : '#c04bff'; ctx.shadowBlur = 22 + 10 * Math.sin(tick * .15); }
+  ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = '#1a0630';
+  for (const s of [-1, 1]) {   // envoltura: dos moños
+    ctx.beginPath(); ctx.moveTo(s * (R - 4), -7); ctx.lineTo(s * (R + 20), -20); ctx.lineTo(s * (R + 14), 0); ctx.lineTo(s * (R + 20), 20); ctx.lineTo(s * (R - 4), 7); ctx.closePath();
+    ctx.fillStyle = mid; ctx.fill(); ctx.stroke();
+  }
+  ctx.save();
+  if (kind === 'chip') { ctx.beginPath(); ctx.rect(-80, -80, 160, 160); ctx.arc(R * .72, -R * .72, R * .5, 0, Math.PI * 2); ctx.clip('evenodd'); }   // le falta un mordisco
+  ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2);
+  const g = ctx.createRadialGradient(-8, -9, 2, 0, 0, R); g.addColorStop(0, hi); g.addColorStop(.55, mid); g.addColorStop(1, lo);
+  ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
+  if (kind === 'chip') { ctx.save(); ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.clip(); ctx.beginPath(); ctx.arc(R * .72, -R * .72, R * .5, 0, Math.PI * 2); ctx.lineWidth = 12; ctx.stroke(); ctx.restore(); }
+  ctx.beginPath(); ctx.arc(0, 0, R - 3, 0, Math.PI * 2); ctx.clip(); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 5;   // rayas del caramelo
+  for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * 12 - 14, -R); ctx.lineTo(k * 12 + 14, R); ctx.stroke(); } ctx.restore();
+  ctx.rotate(.35); if (mir) ctx.scale(-1, 1);   // el icono siempre derecho y sin espejo
+  ctx.lineWidth = 4; ctx.strokeStyle = '#1a0630'; ctx.fillStyle = '#ffffff';
+  if (kind === 'perfect') { star5(ctx, 0, 1, 14, tick * .04); ctx.fill(); ctx.stroke(); }
+  else if (kind === 'time') { ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -8); ctx.moveTo(0, 0); ctx.lineTo(6, 3); ctx.stroke(); }
+  else if (kind === 'super') { ctx.beginPath(); ctx.moveTo(3, -15); ctx.lineTo(-8, 2); ctx.lineTo(0, 2); ctx.lineTo(-4, 15); ctx.lineTo(9, -3); ctx.lineTo(1, -3); ctx.closePath(); ctx.fillStyle = '#fff36a'; ctx.fill(); ctx.stroke(); }
+  else if (kind === 'chip') { ctx.fillStyle = '#ffffff'; ctx.fillRect(-11, -3, 6, 6); ctx.fillRect(-2, 5, 5, 5); ctx.fillRect(4, -10, 4, 4); }   // migajas
+  ctx.restore();
+}
 function vbPortrait(f, side) {   // en coordenadas del dibujo; se dibuja ANTES que el marco
   const OX = 100, OY = 140, OW = 560, OH = 400, cx = 380, cy = 345;
   if (!vbOff) vbOff = mkCanvas(OW, OH);
   const g = vbOff.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.filter = 'none'; g.clearRect(0, 0, OW, OH);
   g.save(); g.translate(-OX, -OY); vbPath(g, VB.win); g.clip();
+  const tkH = typeof FT !== 'undefined' && FT ? FT.tick : 0, hurtT = tkH - ((PFX[side] || {}).hurt ?? -999), hurtImg = IMG['hurt_' + f.id + side];
+  if (hurtT >= 0 && hurtT < HURT_LEN && hurtImg && hurtImg.width && f.hp > 0) {   // CARA DE DAÑO (arte del usuario, ya recortada a la ventana, 560×400 × 2,65)
+    g.restore(); g.save(); if (side === 2) { g.translate(OW, 0); g.scale(-1, 1); }   // la barra de J2 se dibuja en espejo: se compensa
+    g.drawImage(hurtImg, 0, 0, OW, OH); g.restore(); g.save();
+  } else {
   const ch = f.ch, F = SEL_FRAME[f.id], face = side === 1 ? 1 : -1, own = F && face === 1 && F.imgR && IMG[F.imgR] && IMG[F.imgR].width;
   const key = own ? F.imgR : (HUD_PORT[f.id] && HUD_PORT[f.id].img) || (F && F.img) || ch.big, img = IMG[key];
   if (img && img.width) {
@@ -1716,16 +1877,35 @@ function vbPortrait(f, side) {   // en coordenadas del dibujo; se dibuja ANTES q
     } else { const s = 400 / Math.max(img.width, img.height); g.drawImage(img, -img.width * s / 2, -img.height * s / 2, img.width * s, img.height * s); }
     g.filter = 'none';
   }
-  g.restore();
-  const sv = Math.min(1, (f.stunV || 0) / STUN_MAX), top0 = 158 - OY, bot = 523 - OY;   // MAREO: negativo que sube por la cara
-  if (sv > 0) {
-    const tk = typeof FT !== 'undefined' && FT ? FT.tick : 0, dz = f.state === 'dizzy', h = (bot - top0) * (dz ? 1 : sv), top = bot - h;
-    g.save(); g.beginPath(); g.rect(0, top, OW, h); g.clip(); g.filter = dz && (tk >> 2) & 1 ? 'invert(1) hue-rotate(90deg)' : 'invert(1)'; g.drawImage(vbOff, 0, 0); g.restore(); g.filter = 'none';
-    if (!dz) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = sv > .75 ? '#ff4a3a' : '#ffe14d'; g.fillRect(0, top - 4, OW, 9); }
   }
-  if (f.gone || f.state === 'dazed' || f.state === 'ko') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,40,80,.35)'; g.fillRect(0, 0, OW, OH); }
-  g.globalCompositeOperation = 'source-over';
-  ctx.drawImage(vbOff, OX, OY);
+  g.restore();
+  const tk = typeof FT !== 'undefined' && FT ? FT.tick : 0, P = PFX[side] || {}, ko = f.state === 'ko' || f.gone || f.hp <= 0;
+  const sv = Math.min(1, (f.stunV || 0) / STUN_MAX), top0 = 158 - OY, bot = 523 - OY, dz = f.state === 'dizzy';
+  if (ko) {   // K.O.: escala de grises con grietas de papel
+    g.save(); g.filter = 'grayscale(1) contrast(1.1) brightness(.85)'; g.globalCompositeOperation = 'copy'; g.drawImage(vbOff, 0, 0); g.restore(); g.filter = 'none';
+    g.globalCompositeOperation = 'source-atop'; g.lineJoin = 'miter';
+    for (const crack of VB_CRACKS) { g.strokeStyle = 'rgba(20,10,20,.9)'; g.lineWidth = 15; vbLine(g, crack, -OX, -OY); g.stroke(); g.strokeStyle = 'rgba(255,250,235,.85)'; g.lineWidth = 6; vbLine(g, crack, -OX + 5, -OY + 4); g.stroke(); }
+  } else if (dz || sv > 0) {   // MAREO: negativo que sube por la cara (lleno y parpadeando al marearse)
+    const h = (bot - top0) * (dz ? 1 : sv), top = bot - h;
+    g.save(); g.beginPath(); g.rect(0, top, OW, h); g.clip(); g.filter = dz && (tk >> 2) & 1 ? 'invert(1) hue-rotate(90deg)' : 'invert(1)'; g.globalCompositeOperation = 'copy'; g.drawImage(vbOff, 0, 0); g.restore(); g.filter = 'none';
+    if (!dz) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = sv > .75 ? '#ff4a3a' : '#ffe14d'; g.fillRect(0, top - 4, OW, 9); g.globalCompositeOperation = 'source-over'; }
+  }
+  if (!ko) {
+    const ds = tk - (P.sup ?? -99);   // ACTIVACIÓN DEL SÚPER: negativo 3 cuadros y destello blanco
+    if (ds >= 0 && ds < 3) { g.save(); g.filter = 'invert(1)'; g.globalCompositeOperation = 'copy'; g.drawImage(vbOff, 0, 0); g.restore(); g.filter = 'none'; }
+    else if (ds >= 3 && ds < 14) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,255,255,' + (1 - (ds - 3) / 11) + ')'; g.fillRect(0, 0, OW, OH); }
+    const dj = tk - (P.jd ?? -99);   // JUST DEFENSE: destello azul celeste
+    if (dj >= 0 && dj < 16) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(110,225,255,' + (.75 * (1 - dj / 16)) + ')'; g.fillRect(0, 0, OW, OH); }
+  }
+  if (!ko && f.state === 'dazed') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,40,80,.35)'; g.fillRect(0, 0, OW, OH); }
+  g.globalCompositeOperation = 'source-over'; g.filter = 'none';
+  const sh = hurtT >= 0 && hurtT < HURT_LEN ? ((PFX[side] || {}).hurtAmp || 10) * (1 - hurtT / HURT_LEN) : 0;   // el retrato tiembla con el golpe
+  const PB = PFX[side] || {};
+  if (PB.boomT != null && tkH >= PB.boomT) {   // FIESTALITY: el retrato revienta (se guarda una copia y se dibuja en pedazos encima del marco)
+    if (!PB.boomCv) { PB.boomCv = mkCanvas(OW, OH); PB.boomCv.getContext('2d').drawImage(vbOff, 0, 0); }
+    return;
+  }
+  ctx.drawImage(vbOff, OX + (sh ? (Math.random() * 2 - 1) * sh : 0), OY + (sh ? (Math.random() * 2 - 1) * sh * .6 : 0));
 }
 function drawVidaBar(f, side, tick) {
   const tpl = vbTemplate(); if (!tpl) return;
@@ -1736,6 +1916,9 @@ function drawVidaBar(f, side, tick) {
   ctx.translate(VB.x, VB.y); ctx.scale(K, K); ctx.imageSmoothingQuality = 'high';
   vbPortrait(f, side);
   ctx.drawImage(tpl, 0, 0);
+  vbFrameFx(f, side, tick);
+  if (!f.gone && f.hp > 0 && PFX[side]) { PFX[side].boomT = null; PFX[side].boomCv = null; }   // ronda nueva: el retrato vuelve
+  vbBoom(side, (typeof FT !== 'undefined' && FT) ? FT.tick : tick);
   ctx.save(); vbPath(ctx, VB.bar); ctx.clip();
   const w = len * Math.max(0, f.hp) / 1000, dw = len * Math.max(0, f.dhp) / 1000;
   const bg = ctx.createLinearGradient(0, VB.by, 0, VB.by + VB.bh); bg.addColorStop(0, '#4a2a30'); bg.addColorStop(1, '#24141a');
@@ -1748,13 +1931,14 @@ function drawVidaBar(f, side, tick) {
     else ctx.drawImage(VB.life, VB.x0, VB.by, w, VB.bh, VB.x0, VB.by, w, VB.bh);   // la vida verde del propio dibujo
   }
   ctx.restore();
-  VB.wins.forEach(([x, y], i) => { if (f.wins > i) { ctx.beginPath(); ctx.moveTo(x, y - 30); ctx.lineTo(x + 30, y); ctx.lineTo(x, y + 30); ctx.lineTo(x - 30, y); ctx.closePath(); ctx.fillStyle = '#ff3fc0'; ctx.shadowColor = '#ffd21a'; ctx.shadowBlur = 14; ctx.fill(); ctx.shadowBlur = 0; } });
+  const wk = winKinds(f, side);
+  VB.wins.forEach(([x, y], i) => { if (f.wins > i) drawWinCandy(x, y, wk[i] || 'normal', tick, side === 2); });
   ctx.restore();
   // nombre debajo de la barra y tipo de control (sin espejo)
   const mx = x => side === 1 ? x : 1280 - x, name = tr(f.ch.name);
   strokeText(name, mx(VB.x + 600 * K), VB.y + 470 * K, 21, '#fff2c0', '#1a0630', 5, side === 1 ? 'left' : 'right', 'Bangers');
-  const tag = f.cpu ? 'CPU' : f.ctrl;
-  strokeText(side === 1 ? 'J1 · ' + tag : tag + ' · J2', mx(VB.x + 960 * K), VB.y + 466 * K, 15, f.cpu ? '#e0e0e0' : f.ctrl === 'AUTO' ? '#8fe3ff' : '#ffb0e0', '#1a0630', 4, side === 1 ? 'left' : 'right', 'Bangers');
+  const tag = f.cpu ? 'CPU' : '';
+  strokeText(side === 1 ? (tag ? 'J1 · ' + tag : 'J1') : (tag ? tag + ' · J2' : 'J2'), mx(VB.x + 960 * K), VB.y + 466 * K, 15, f.cpu ? '#e0e0e0' : f.ctrl === 'AUTO' ? '#8fe3ff' : '#ffb0e0', '#1a0630', 4, side === 1 ? 'left' : 'right', 'Bangers');
 }
 const HUD_SCALE = .74;
 let hudTopCv = null, sbCv = null;
@@ -1771,7 +1955,8 @@ function drawHUDTop(sim, tick) {
     }
     drawBars(sim, tick);
     const [tx, ty] = hp_(1062, 162);
-    strokeText(sim.training ? '∞' : String(sim.timer).padStart(2, '0'), tx, ty + 4, 56, sim.timer <= 10 && !sim.training && (tick >> 4) & 1 ? '#ff6b6b' : '#fbe8c6', '#1a0630', 8);
+    if (sim.training) strokeText('∞', tx, ty + 4, 56, '#fbe8c6', '#1a0630', 8);
+    else drawClockNum(sim, tx, ty + 4);
     // iconos de victoria: ahora ENCIMA de la barra de vida (se borran los huecos que traía dibujados el marco debajo)
     [[808, p1], [880, p1], [1312, p2], [1240, p2]].forEach(([dx]) => { const [x, y] = hp_(dx, 269); ctx.clearRect(x - 34, y - 30, 68, 60); });
     [[808, 269, p1, 0], [880, 269, p1, 1], [1312, 269, p2, 0], [1240, 269, p2, 1]].forEach(([dx, dy, f, i]) => {
@@ -1787,7 +1972,44 @@ function drawHUDTop(sim, tick) {
   const tw = (T1 - E1) * S, tx = 640 - tw / 2, ew = (M1 === 0 ? 0 : (E1 - M1)) * S, aw = (A1 - A0) * S;
   const put = (sx0, sx1, dx, dw) => ctx.drawImage(hudTopCv, sx0, 0, sx1 - sx0, Hh, dx, y0, dw, Hh * S);
   drawVidaBar(p1, 1, tick); drawVidaBar(p2, 2, tick);
-  put(E1, T1, tx, tw);                                  // reloj
+  if (!sim.training && sim.timer <= 0) clockBoom(E1, T1, tx, tw, Hh, y0, S);   // 00: el marco estalla en papelitos
+  else { CLOCK_BOOM = null; put(E1, T1, tx, tw); }       // reloj
+}
+/* RELOJ: 99–31 blanco · 30–11 amarillo con brillo · 10–06 naranja que late cada segundo · 05–01 rojo que crece 12 % cada segundo */
+function drawClockNum(sim, x, y) {
+  const t = sim.timer, ph = sim.phase === 'fight' ? (sim.phaseT % 60) / 60 : 1, kick = Math.max(0, 1 - ph / .35);   // justo al cambiar de segundo
+  let col = '#ffffff', glow = 0, sc = 1;
+  if (t <= 5) { col = '#ff3434'; sc = 1 + .12 * kick; glow = 10 + 14 * kick; }
+  else if (t <= 10) { col = '#ff9a1f'; sc = 1 + .05 * kick; glow = 6 + 16 * kick; }
+  else if (t <= 30) { col = '#ffe14d'; glow = 8; }
+  ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
+  ctx.font = "56px 'Bangers', 'DotGothic16', sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const s = String(Math.max(0, t)).padStart(2, '0');
+  ctx.lineWidth = 12; ctx.strokeStyle = INK; ctx.strokeText(s, 0, 0);
+  if (glow) { ctx.shadowColor = col; ctx.shadowBlur = glow; }
+  ctx.fillStyle = col; ctx.fillText(s, 0, 0); ctx.shadowBlur = 0; ctx.restore();
+}
+let CLOCK_BOOM = null;
+function clockBoom(E1, T1, tx, tw, Hh, y0, S) {
+  if (!CLOCK_BOOM) {   // se trocea el reloj (ya con "00") en pedacitos de papel que salen volando
+    const w = T1 - E1, src = mkCanvas(w, Hh); src.getContext('2d').drawImage(hudTopCv, E1, 0, w, Hh, 0, 0, w, Hh);
+    const P = [], cols = 7, rows = 5, cw = w / cols, chh = Hh / rows, cols2 = ['#ff4fa3', '#ffd23a', '#4fd2ff', '#8cff5a', '#b46bff', '#ffffff'];
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const sx = i * cw, sy = j * chh, cx = sx + cw / 2 - w / 2, cy = sy + chh / 2 - Hh * .45, a = Math.atan2(cy, cx) + (Math.random() - .5) * .8, v = 4 + Math.random() * 7;
+      P.push({ img: true, sx, sy, w: cw, h: chh, x: tx + (sx + cw / 2) * S, y: y0 + (sy + chh / 2) * S, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, r: 0, vr: (Math.random() - .5) * .5 });
+    }
+    for (let k = 0; k < 26; k++) { const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 8; P.push({ col: cols2[k % cols2.length], w: 6 + Math.random() * 8, h: 4 + Math.random() * 5, x: tx + tw / 2, y: y0 + Hh * S * .45, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 5, r: Math.random() * 6, vr: (Math.random() - .5) * .6 }); }
+    CLOCK_BOOM = { src, P, t: 0 };
+  }
+  const B = CLOCK_BOOM; B.t++;
+  for (const p of B.P) {
+    if (B.t > 1) { p.vy += .35; p.vx *= .985; p.x += p.vx; p.y += p.vy; p.r += p.vr; }
+    if (p.y > 760) continue;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.scale(1, .55 + .45 * Math.abs(Math.cos(p.r * 1.7)));   // el papel se voltea al caer
+    if (p.img) ctx.drawImage(B.src, p.sx, p.sy, p.w, p.h, -p.w * S / 2, -p.h * S / 2, p.w * S, p.h * S);
+    else { ctx.fillStyle = p.col; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); }
+    ctx.restore();
+  }
 }
 /* Barra de súper (tu diseño del caramelo): el número = niveles guardados; la barra = el nivel que se está llenando. */
 const SB = { w: 1286, h: 252, cx: 177, cy: 138, x0: 341, x1: 1224, y0: 118, y1: 192, scale: .34 };

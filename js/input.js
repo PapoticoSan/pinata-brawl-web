@@ -5,10 +5,17 @@
    de la entrada de cada paso en un número (para repeticiones y rollback).
    ===================================================================== */
 const keys = {}, kjust = {};
+/* ALT + ENTER: pantalla completa sí / no. Va antes que lo demás para que ese Enter no elija nada en el menú */
+addEventListener('keydown', e => {
+  if (!e.altKey || (e.code !== 'Enter' && e.code !== 'NumpadEnter')) return;
+  e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;
+  try { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+}, true);
 let remapCapture = null;           // función que recibe la siguiente tecla (pantalla de reasignar)
 addEventListener('keydown', e => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab', 'Backspace'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
+  LAST_DEV = 'kb';   // barra de botones: teclado (F aceptar · ESC atrás)
   ac();
   if (remapCapture) { const f = remapCapture; remapCapture = null; f(e.code); return; }
   kjust[e.code] = true; keys[e.code] = true;
@@ -26,7 +33,11 @@ const mouseWake = e => {
 addEventListener('pointerover', mouseWake, true); addEventListener('pointermove', mouseWake, true);
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-addEventListener('pointerdown', () => { try { window.focus(); } catch (e) {} ac(); anyInputPressed = true; pointerJust = true; });
+/* Clic derecho = ATRÁS en cualquier pantalla (en combate abre la pausa). Va antes que los demás clics: no elige opciones ni avanza textos */
+function mouseBack() { if (typeof scene === 'undefined' || ['title', 'logo', 'loading', 'lang'].includes(scene)) return; if (scene === 'fight' && FT && !FT.view) TOUCH.startJust = true; else TOUCH.backJust = true; }
+addEventListener('pointerdown', e => { if (e.button === 2 && e.pointerType !== 'touch') { e.preventDefault(); e.stopImmediatePropagation(); } }, true);   // el clic derecho no elige opciones
+addEventListener('contextmenu', e => { if (e.target && e.target.closest && e.target.closest('input,textarea')) return; e.preventDefault(); try { ac(); } catch (_) {} mouseBack(); });   // clic derecho = atrás
+addEventListener('pointerdown', e => { try { window.focus(); } catch (_) {} ac(); if (e.button > 0) return; anyInputPressed = true; pointerJust = true; });
 let anyInputPressed = false, pointerJust = false;
 
 /* ---------- Mandos ----------
@@ -36,8 +47,9 @@ const ACTS = ['up', 'down', 'left', 'right', 'L', 'M', 'H', 'LK', 'MK', 'HK', 'S
 let pads = [{}, {}], padsPrev = [{}, {}];
 const PADINFO = [{ ps: false, id: '' }, { ps: false, id: '' }];
 let padHint = null, padBlocked = false, padEverSeen = false, padNote = null;
+let LAST_DEV = 'xbox';   // barra de botones de los menús: 'xbox' por defecto · 'kb' al usar el teclado · 'ps' / 'xbox' al usar un mando
 const PADCACHE = {};   // algunos navegadores solo entregan el mando por el evento
-addEventListener('gamepadconnected', e => { PADCACHE[e.gamepad.index] = e.gamepad; padEverSeen = true; padNote = '🎮 MANDO CONECTADO: ' + (isPS(e.gamepad.id) ? 'PLAYSTATION' : e.gamepad.id.slice(0, 28)); });
+addEventListener('gamepadconnected', e => { PADCACHE[e.gamepad.index] = e.gamepad; padEverSeen = true; LAST_DEV = isPS(e.gamepad.id) ? 'ps' : 'xbox'; padNote = '🎮 MANDO CONECTADO: ' + (isPS(e.gamepad.id) ? 'PLAYSTATION' : e.gamepad.id.slice(0, 28)); });
 addEventListener('gamepaddisconnected', e => { delete PADCACHE[e.gamepad.index]; padNote = '🎮 MANDO DESCONECTADO'; });
 const isPS = id => /054c|dualsense|dualshock|wireless controller|playstation|ps5|ps4/i.test(id || '');
 function hatDir(v) {
@@ -65,6 +77,7 @@ function pollPads() {
     const b = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)); const ax = g.axes || [];
     padEverSeen = true;
     const ps = isPS(g.id); PADINFO[idx] = { ps, id: g.id }; padHint = padHint || (ps ? 'ps' : 'xbox');
+    if (g.buttons.some(x => x && (x.pressed || x.value > .5)) || ax.some(v => Math.abs(v) > .6)) LAST_DEV = ps ? 'ps' : 'xbox';
     let cross, circle, square, tri, l1, r1, l2, r2, share, options, du, dd, dl, dr;
     if (g.mapping === 'standard' || !ps) {
       cross = b(0); circle = b(1); square = b(2); tri = b(3); l1 = b(4); r1 = b(5); l2 = b(6); r2 = b(7); share = b(8); options = b(9);
@@ -141,14 +154,18 @@ function setupTouch() {
   $('#tback').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ac(); TOUCH.backJust = true; });
 }
 
+/* Elección de lado (VERSUS LOCAL): DEVMAP[lado] = { keys: 'p1'|'p2' } o { pad: 0|1 } · null = reparto normal */
+let DEVMAP = null;
 function rawFightInput(pi, alsoOther) {
-  const sets = [SET.keys[pi === 0 ? 'p1' : 'p2']];
-  if (alsoOther) sets.push(SET.keys.p2);
+  const dv = DEVMAP && DEVMAP[pi];
+  const sets = DEVMAP ? (dv && dv.keys ? [SET.keys[dv.keys]] : []) : [SET.keys[pi === 0 ? 'p1' : 'p2']];
+  if (alsoOther && (!DEVMAP || (dv && dv.keys))) sets.push(SET.keys.p2);
+  const pad = DEVMAP ? (dv && dv.pad != null ? dv.pad : -1) : pi;
   const held = a => {
     for (const s of sets) for (const k of (s[a] || [])) if (keys[k] || kjust[k]) return true;
-    if (pads[pi][a]) return true;
+    if (pad >= 0 && pads[pad][a]) return true;
     if (pi === 0 && TOUCH.held[a]) return true;
-    if (alsoOther && pads[1][a]) return true;
+    if (!DEVMAP && alsoOther && pads[1][a]) return true;
     return false;
   };
   let bits = 0;
@@ -174,16 +191,19 @@ function encodeIntent(o) {   // para la CPU: objeto -> número
 /* ---------- Entrada de menús (cualquier dispositivo del jugador) ---------- */
 function menuInput(pi) {
   // pi: 0, 1 o -1 (cualquiera)
-  const kset = pi === 1 ? [SET.keys.p2] : pi === 0 ? [SET.keys.p1] : [SET.keys.p1, SET.keys.p2];
+  const dv = DEVMAP && pi >= 0 ? DEVMAP[pi] : null;
+  const who = dv ? (dv.keys === 'p2' ? 1 : dv.keys ? 0 : -2) : pi;   // juego de teclas que le toca (-2: ninguno, juega con mando)
+  const kset = who === -2 ? [] : who === 1 ? [SET.keys.p2] : who === 0 ? [SET.keys.p1] : [SET.keys.p1, SET.keys.p2];
   const kj = a => kset.some(s => (s[a] || []).some(k => kjust[k]));
-  const pj = k => (pi === -1 ? [0, 1] : [pi]).some(i => padDown(i, k));
-  const extraOk = pi !== 1 ? (kjust.Enter || kjust.Space || kjust.NumpadEnter) : (kjust.Enter || kjust.NumpadEnter);
+  const pj = k => (dv ? (dv.pad != null ? [dv.pad] : []) : pi === -1 ? [0, 1] : [pi]).some(i => padDown(i, k));
+  const main = who === 0 || who === -1;   // Enter / ESC / clic derecho
+  const extraOk = main ? (kjust.Enter || kjust.Space || kjust.NumpadEnter || kjust.KeyF) : who === 1 && (kjust.Enter || kjust.NumpadEnter);
   return {
     up: kj('up') || pj('up'), down: kj('down') || pj('down'), left: kj('left') || pj('left'), right: kj('right') || pj('right'),
     ok: kj('LK') || !!extraOk || pj('ok'),   // en menús: patada débil acepta
-    back: kj('MK') || (pi !== 1 && (kjust.Backspace || kjust.Escape || TOUCH.backJust)) || pj('back'),
-    start: (pi !== 1 && (kjust.Escape || TOUCH.startJust)) || pj('start'),
-    tabL: (pi !== 1 && !!kjust.KeyQ) || pj('tabL'), tabR: (pi !== 1 && !!kjust.KeyE) || pj('tabR'),   // pestañas: Q / E · L1 / R1
+    back: kj('MK') || (main && (kjust.Backspace || kjust.Escape || TOUCH.backJust)) || pj('back'),
+    start: (main && (kjust.Escape || TOUCH.startJust)) || pj('start'),
+    tabL: (main && !!kjust.KeyQ) || pj('tabL'), tabR: (main && !!kjust.KeyE) || pj('tabR'),   // pestañas: Q / E · L1 / R1
   };
 }
 function endInputFrame() { for (const k in kjust) delete kjust[k]; anyInputPressed = false; pointerJust = false; TOUCH.backJust = TOUCH.startJust = false; }

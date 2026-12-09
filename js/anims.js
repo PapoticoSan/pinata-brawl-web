@@ -35,7 +35,7 @@ const ANIMS = /*ANIMS-BEGIN*/{
     "draw1": { "L": {"img": "k_draw1L", "n": 1, "fw": 276, "fh": 306, "cols": 1, "ax": 138, "ay": 306, "figH": 306, "face": -1}, "R": {"img": "k_draw1R", "n": 1, "fw": 276, "fh": 306, "cols": 1, "ax": 138, "ay": 306, "figH": 306, "face": 1} },
     "draw2": { "L": {"img": "k_draw2L", "n": 1, "fw": 276, "fh": 306, "cols": 1, "ax": 138, "ay": 306, "figH": 306, "face": -1}, "R": {"img": "k_draw2R", "n": 1, "fw": 276, "fh": 306, "cols": 1, "ax": 138, "ay": 306, "figH": 306, "face": 1} },
     "blink": { "L": {"img": "k_sblinkL", "n": 1, "fw": 276, "fh": 306, "cols": 1, "ax": 138, "ay": 306, "figH": 306, "face": -1, "len": 10}, "R": {"img": "k_sblinkR", "n": 1, "fw": 276, "fh": 306, "cols": 1, "ax": 138, "ay": 306, "figH": 306, "face": 1, "len": 10} },
-    "sH": {"img": "k_sH_sabre", "n": 8, "fw": 640, "fh": 640, "cols": 8, "ax": 115, "ay": 555, "figH": 468, "face": 1, "hit": [0, 4, 6]}
+    "sH": { "L": {"img": "k_sHpL", "n": 1, "fw": 535, "fh": 574, "cols": 1, "ax": 274, "ay": 569, "figH": 560, "face": -1, "hit": [0, 1, 1]}, "R": {"img": "k_sHpR", "n": 1, "fw": 535, "fh": 574, "cols": 1, "ax": 261, "ay": 569, "figH": 560, "face": 1, "hit": [0, 1, 1]} }
   },
   "pig": {
     "s0": {"img": "p_cg", "n": 15, "fw": 835, "fh": 670, "cols": 5, "ax": 490, "ay": 670, "figH": 620, "face": -1, "cg": [[0, 3], [5, 4], [10, 5], [16, 6], [24, 7], [32, 8], [40, 9], [48, 10], [56, 11], [60, 12], [70, 13], [78, 14]]},

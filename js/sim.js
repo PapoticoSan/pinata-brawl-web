@@ -48,7 +48,7 @@ class Fighter {
   constructor(id, side, opt) {
     this.id = id; this.ch = CHARS[id]; this.side = side; this.sa = opt.sa || 0; this.moves = buildMoves(this.ch, this.sa);
     this.meterMax = 3000;   // 3 niveles de barra; cada súper gasta 1
-    this.ctrl = opt.ctrl || 'AUTO'; this.cpu = !!opt.cpu; this.level = opt.level || 2; this.alt = opt.color != null ? opt.color === 1 : !!opt.alt; this.hue = [0, 0, 95, 255][opt.color || 0] || 0;
+    this.ctrl = 'NORMAL'; this.cpu = !!opt.cpu; this.level = opt.level || 2; this.alt = opt.color != null ? opt.color === 1 : !!opt.alt; this.hue = [0, 0, 95, 255][opt.color || 0] || 0;
     this.h = this.ch.h; this.hw = HALF_W[id] || 60; this.gap = Math.max(0, (VIS_W[id] || this.hw) * .97 - this.hw);
     this.wins = 0; this.stats = { dmg: 0, maxCombo: 0, supers: 0, counters: 0, punishes: 0, throws: 0, specials: 0, blocks: 0 };
     this.reset(midX() + (side === 1 ? -320 : 320));
@@ -58,7 +58,7 @@ class Fighter {
       x, y: GROUND, vx: 0, vy: 0, facing: this.side === 1 ? 1 : -1, hp: 1000, meter: this.meter || 0, ammo: this.ch && this.ch.ammo ? this.ch.ammo : 0, phantom: 0, headless: false, stalk: false, aim: false,
       state: 'idle', t: 0, st: 0, move: null, mf: 0, hitsDone: 0, lastHitF: -99, didContact: false, contactType: '',
       stun: 0, crouch: false, inv: 0, throwInv: 0, airUsed: false, comboHits: 0, comboDmg: 0, juggle: 0,
-      buf: [], lastDir: 5, tapF: { 4: -99, 6: -99 }, dashDir: 0, assist: 'none', strength: 1, autoStep: 0, parryF: -99, parryLvl: '', parryStun: 0, ctrF: -99, airLink: false, heldT: 0,
+      buf: [], lastDir: 5, tapF: { 4: -99, 6: -99 }, dashDir: 0, assist: 'none', strength: 1, autoStep: 0, parryF: -99, parryLvl: '', parryStun: 0, pspd: 1, ctrF: -99, airLink: false, heldT: 0,
       grabPartner: null, grabT: 0, grabBack: false, superScale: 1, kdFlag: false, projCount: 0, sbar: SB_MAX, sbT: 0, sbWait: 0, sbBroken: false, sbFlash: 0,
       hardKd: false, wake: null, rollV: 0, splat: false, splatT: 0, splatDir: 0, splatDmg: 0, cineOn: false, cineT: 0, cineEndK: 0, cineGap: 0,
       gone: false, cdCounter: 0, autoRun: 0, hopT: 0, landRc: 0, holdBack: false, xJump: false, lastInput: 0, blockedHits: 0, frameAdv: null, grey: 0, greyT: 0,
@@ -142,11 +142,11 @@ class Sim {
       if (this.frame - f.tapF[dir] <= 12 && f.lastDir === 5) f.dashDir = dir === 6 ? 1 : -1;
       f.tapF[dir] = this.frame;
     }
-    // SUGAR COUNTER (toque →) / SUGAR GUARD (toque ↓): abre una ventana de parry de PARRY_WIN pasos.
+    // SUGAR COUNTER (toque → o ←: parry justo al recibir el golpe) / SUGAR GUARD (toque ↓): abre una ventana de parry de PARRY_WIN pasos.
     // Repetir el toque no la renueva hasta PARRY_LOCK pasos después (evita machacar), salvo tras un parry logrado.
-    if ((dir === 6 && f.lastDir !== 6 && f.lastDir !== 9 && f.lastDir !== 3) || (dir === 2 && f.lastDir !== 1 && f.lastDir !== 2 && f.lastDir !== 3)) {
-      if (this.frame - f.parryF > PARRY_LOCK) { f.parryF = this.frame; f.parryLvl = dir === 2 ? 'low' : 'high'; }
-    }
+    // SUGAR PARRY: tocar → (adelante) justo antes del golpe abre una ventana de PARRY_WIN pasos, en el suelo o en el aire.
+    // Repetir el toque no la renueva hasta PARRY_LOCK pasos después (evita machacar).
+    if (dir === 6 && f.lastDir !== 6 && f.lastDir !== 9 && f.lastDir !== 3 && this.frame - f.parryF > PARRY_LOCK) f.parryF = this.frame;
     f.lastDir = dir; f.I = I; f.dir = dir;
   }
   // ¿se hizo la secuencia de direcciones (en orden) dentro de la ventana?
@@ -173,13 +173,13 @@ class Sim {
           : ((d === 6 || d === 9 || d === 3) ? 'su2' : (d === 2 || d === 1) ? 'su3' : 'su');
         if (au && f.cpu && can(au.up)) k = au.up;   // la CPU de Llamato, en INSULIN con 3 barras, siempre suelta el RAGING DRAGON
         if (au && !can(k)) k = au.fwd;   // sin barra para el súper pedido: el de 1 nivel
-        return { k, s: 2, assist: 'special' };
+        return { k, s: 2, ps: 1, assist: 'special' };
       }
       const pP = I.pL || I.pM || I.pH, pK = I.pLK || I.pMK || I.pHK;
       // RAGING DRAGON (nivel 4): → ← ↓ → + cualquier golpe
-      if (pStr >= 0 && can('su4') && this.motion(f, [[[6, 9, 3], [4, 7, 1], [2, 1, 3], [6, 3, 9]]], 36)) return { k: 'su4', s: 2, assist: 'none' };
-      if (pStr >= 0 && this.motion(f, [[[2], [3, 6], [2], [3, 6]]], 34) && this.motion(f, [[[2], [6]], [[2], [3]]], 12)) { const k = pK && !pP ? 'su3' : 'su'; if (can(k)) return { k, s: 2, assist: 'none' }; }
-      if (pStr >= 0 && this.motion(f, [[[2], [1, 4], [2], [1, 4]]], 34) && this.motion(f, [[[2], [4]], [[2], [1]]], 12)) return { k: 'su2', s: 2, assist: 'none' };
+      if (pStr >= 0 && can('su4') && this.motion(f, [[[6, 9, 3], [4, 7, 1], [2, 1, 3], [6, 3, 9]]], 36)) return { k: 'su4', s: 2, ps: pStr, assist: 'none' };
+      if (pStr >= 0 && this.motion(f, [[[2], [3, 6], [2], [3, 6]]], 34) && this.motion(f, [[[2], [6]], [[2], [3]]], 12)) { const k = pK && !pP ? 'su3' : 'su'; if (can(k)) return { k, s: 2, ps: pStr, assist: 'none' }; }
+      if (pStr >= 0 && this.motion(f, [[[2], [1, 4], [2], [1, 4]]], 34) && this.motion(f, [[[2], [4]], [[2], [1]]], 12)) return { k: 'su2', s: 2, ps: pStr, assist: 'none' };
     }
     // → ↓ ← + puño (Chancho): PIÑATA DRIVER
     if (f.moves.s0 && (I.pL || I.pM || I.pH) && this.spd(f)) return { k: 's0', s: pStr, ex: false, assist: 'none' };
@@ -263,7 +263,7 @@ class Sim {
     f.ex = !!(opt.ex && mv.special);
     f.airMove = !f.grounded && !!mv.airOk;   // súper lanzado en el aire (shuriken gigante de Karameru)
     f.move = mv; f.moveId = id; f.state = 'attack'; f.mf = 0; f.hitsDone = 0; f.lastHitF = -99; f.didContact = false; f.contactType = '';
-    f.strength = opt.s != null ? opt.s : 1; f.assist = opt.assist || 'none'; f.grabbedOk = false;
+    f.strength = opt.s != null ? opt.s : 1; f.pspd = opt.ps != null ? opt.ps : f.strength; f.assist = opt.assist || 'none'; f.grabbedOk = false;
     if (!mv.air) { f.vx = 0; }
     if (!mv.special && !mv.isSuper) this.ev('swing', { f: f.side, str: mv.str || 'M' });
     if (mv.air) f.airUsed = true;
@@ -406,7 +406,11 @@ class Sim {
           f.state = 'jump'; f.vy = f.ch.jumpV * JUMP_K; f.y -= 1;
           const fwd = I && (f.facing === 1 ? I.right : I.left), back = I && (f.facing === 1 ? I.left : I.right);
           f.vx = (fwd ? 1 : back ? -1 : 0) * f.facing * f.ch.jumpX; f.airUsed = false; f.xJump = false; this.ev('jump', { f: f.side });
-          if (fwd) this.crossJump(f, o);
+          if (fwd) {   // todo salto hacia delante recorre lo mismo que un cross-up (de pegado al rival a caer justo detrás); de cerca se ajusta para cruzar
+            const T = 2 * Math.abs(f.vy) / GRAV, min = (f.hw + o.hw) * .95 + (f.gap || 0) + (o.gap || 0);
+            f.vx = f.facing * (min * (1 + CROSS_LAND) + CROSS_EXTRA * .5) / T;
+            this.crossJump(f, o);
+          }
         }
         return;
       case 'dash': case 'bdash':
@@ -478,6 +482,7 @@ class Sim {
     if (f.phantom > 0 && !m.isSuper && f.mf > m.st + (m.ac || 1) + 1 && f.mf % 2 === 0 && m.type !== 'reload' && m.type !== 'hopshot' && m.type !== 'hopgren' && m.type !== 'install') f.mf++;   // recuperación más rápida
     const s = f.strength, k = f.mf;
     const pick = v => Array.isArray(v) ? v[Math.min(2, s)] : v;
+    const pickS = v => Array.isArray(v) ? v[Math.min(2, f.pspd != null ? f.pspd : s)] : v;   // velocidad del proyectil: según el botón (LP/MP/HP), también en los súper
     const inAct = k > m.st && k <= m.st + (m.ac || 1);
     // invulnerabilidad
     if (m.inv && k >= m.inv[0] && k <= m.inv[1]) f.inv = Math.max(f.inv, 1);
@@ -589,11 +594,11 @@ class Sim {
         } else { f.vx *= .8; this.phys(f); }
     }
     // creación de entidades
-    if (m.burst && m.type === 'proj' && k > m.st && (k - m.st) % 6 === 0 && (k - m.st) / 6 < m.burst) this.spawn(f, { kind: m.proj, w: m.w || 52, h: m.h || 40, hits: m.hits || 0, hitsMax: m.hits || 0, hitCd: 0, isSuper: !!m.isSuper, life: m.life || (m.hits ? 260 : 200), vx: pick(m.speed), vy: m.vy != null ? pick(m.vy) : f.airMove ? pick(m.speed) * (m.proj === 'shuriken' ? .85 : .55) : 0, bounces: m.bounces || 0, ricochet: !!m.ricochet, dmg: m.hits ? m.dmg / m.hits : m.dmg, hs: m.hs, bs: m.bs, lvl: m.lvl, kd: m.kd, assist: f.assist, name: m.name, yOff: m.yOff, row: m.burst ? Math.round((k - m.st) / 6) : undefined });   // ráfaga: los shurikens 2 y 3
+    if (m.burst && m.type === 'proj' && k > m.st && (k - m.st) % 6 === 0 && (k - m.st) / 6 < m.burst) this.spawn(f, { kind: m.proj, w: m.w || 52, h: m.h || 40, hits: m.hits || 0, hitsMax: m.hits || 0, hitCd: 0, isSuper: !!m.isSuper, life: m.life || (m.hits ? 260 : 200), vx: pickS(m.speed), vy: m.vy != null ? pick(m.vy) : f.airMove ? pick(m.speed) * (m.proj === 'shuriken' ? .85 : .55) : 0, bounces: m.bounces || 0, ricochet: !!m.ricochet, dmg: m.hits ? m.dmg / m.hits : m.dmg, hs: m.hs, bs: m.bs, lvl: m.lvl, kd: m.kd, assist: f.assist, name: m.name, yOff: m.yOff, row: m.burst ? Math.round((k - m.st) / 6) : undefined });   // ráfaga: los shurikens 2 y 3
     if (k === m.st) {
       if (m.type === 'proj' && m.proj === 'bullet' && f.ch.ammo && !m.noAmmo && !m.free) f.ammo = Math.max(0, f.ammo - 1);
-      if (m.type === 'proj') this.spawn(f, { kind: m.proj, w: m.w || 52, h: m.h || 40, hits: m.hits || 0, hitsMax: m.hits || 0, hitCd: 0, isSuper: !!m.isSuper, life: m.life || (m.hits ? 260 : 200), vx: pick(m.speed), vy: m.vy != null ? pick(m.vy) : f.airMove ? pick(m.speed) * (m.proj === 'shuriken' ? .85 : .55) : 0, bounces: m.bounces || 0, ricochet: !!m.ricochet, dmg: m.hits ? m.dmg / m.hits : m.dmg, hs: m.hs, bs: m.bs, lvl: m.lvl, kd: m.kd, assist: f.assist, name: m.name, yOff: m.yOff, row: m.burst ? Math.round((k - m.st) / 6) : undefined });
-      if (m.type === 'aashot') this.spawn(f, { kind: 'shot', vx: pick(m.speed) * .72, vy: -pick(m.speed) * .72, dmg: m.dmg, hs: m.hs, bs: m.bs, lvl: m.lvl, kd: m.kd, assist: f.assist, name: m.name, yOff: .8 });
+      if (m.type === 'proj') this.spawn(f, { kind: m.proj, w: m.w || 52, h: m.h || 40, hits: m.hits || 0, hitsMax: m.hits || 0, hitCd: 0, isSuper: !!m.isSuper, life: m.life || (m.hits ? 260 : 200), vx: pickS(m.speed), vy: m.vy != null ? pick(m.vy) : f.airMove ? pick(m.speed) * (m.proj === 'shuriken' ? .85 : .55) : 0, bounces: m.bounces || 0, ricochet: !!m.ricochet, dmg: m.hits ? m.dmg / m.hits : m.dmg, hs: m.hs, bs: m.bs, lvl: m.lvl, kd: m.kd, assist: f.assist, name: m.name, yOff: m.yOff, row: m.burst ? Math.round((k - m.st) / 6) : undefined });
+      if (m.type === 'aashot') this.spawn(f, { kind: 'shot', vx: pickS(m.speed) * .72, vy: -pickS(m.speed) * .72, dmg: m.dmg, hs: m.hs, bs: m.bs, lvl: m.lvl, kd: m.kd, assist: f.assist, name: m.name, yOff: .8 });
       if (m.type === 'clone') {   // clon de sí mismo que cruza la pantalla dando espadazos
         for (const e of this.ents) if (e.owner === f.side && e.kind === 'puppet') e.dead = true;
         const back = o.x >= f.x ? 1 : -1;   // aparece detrás del rival
@@ -602,7 +607,7 @@ class Sim {
           dmg: m.dmg / m.hits, hits: m.hits, hitCd: 0, hs: 16, bs: 10, lvl: 'mid', assist: f.assist, name: m.name, isSuper: true, facing: -back, char: f.id, back, hold });
         this.ev('proj', { f: f.side, kind: 'clone' });
       }
-      if (m.type === 'wave') this.spawn(f, { kind: 'wave', vx: pick(m.speed), vy: 0, dmg: m.dmg, hs: m.hs, bs: m.bs, lvl: 'low', life: pick(m.life), assist: f.assist, name: m.name, yOff: .05 });
+      if (m.type === 'wave') this.spawn(f, { kind: 'wave', vx: pickS(m.speed), vy: 0, dmg: m.dmg, hs: m.hs, bs: m.bs, lvl: 'low', life: pick(m.life), assist: f.assist, name: m.name, yOff: .05 });
       if (m.type === 'trap') {
         for (const e of this.ents) if (e.owner === f.side && e.kind === 'trap') e.dead = true;
         this.ents.push({ id: ++this.entId, owner: f.side, kind: 'trap', x: clamp(f.x + f.facing * pick(m.dist), WL, WR), y: GROUND - 8, vx: 0, vy: 0, w: 60, h: 24, dmg: m.dmg, hs: m.hs, bs: m.bs, lvl: 'low', kd: true, life: 150, armT: 24, assist: f.assist, name: m.name });
@@ -610,14 +615,14 @@ class Sim {
       }
     }
     if (m.type === 'hopgren' && k === m.st + 3) {   // granada lanzada en pleno salto hacia atrás; la fuerte cae siempre donde está el rival
-      let vx = pick(m.speed);
+      let vx = pickS(m.speed);
       const sx = f.x + f.facing * (f.hw + 30 + (f.gap || 0) * .6), sy = f.y - f.h * m.yOff, dy = GROUND - 16 - sy;
       if (!vx) { const t = (-m.vy + Math.sqrt(m.vy * m.vy + 1.2 * dy)) / .6; vx = clamp((o.x - sx) * f.facing / t, 1, 40); }
       this.spawn(f, { kind: 'grenade', w: m.w, h: m.h, vx, vy: m.vy, dmg: m.dmg, hs: m.hs, bs: m.bs, lvl: m.lvl, kd: m.kd, assist: f.assist, name: m.name, yOff: m.yOff, bounces: 0, life: 400 });
     }
     if (m.type === 'hopshot' && k >= m.st + 3 && (k - m.st - 3) % 6 === 0 && (k - m.st - 3) / 6 < (m.shots || 2) && f.ammo > 0) {   // solo las balas que le quedan
       f.ammo = Math.max(0, f.ammo - 1);
-      this.spawn(f, { kind: 'bullet', w: m.w, h: m.h, vx: pick(m.speed), vy: 0, dmg: m.dmg, hs: m.hs, bs: m.bs, lvl: m.lvl, assist: f.assist, name: m.name, yOff: m.yOff, life: 200 });
+      this.spawn(f, { kind: 'bullet', w: m.w, h: m.h, vx: pickS(m.speed), vy: 0, dmg: m.dmg, hs: m.hs, bs: m.bs, lvl: m.lvl, assist: f.assist, name: m.name, yOff: m.yOff, life: 200 });
     }
     if (m.type === 'barrage' && k >= m.st && (k - m.st) % 5 === 0 && (k - m.st) / 5 < m.hits) {
       if (f.ch.ammo && m.proj === 'bullet' && !m.free) { if (f.ammo <= 0) { this.ev('empty', { f: f.side }); } else { f.ammo--; this.spawnBar(f, m, k); } }
@@ -936,13 +941,17 @@ class Sim {
   /* ---------- Entidades: proyectiles, ondas y trampas ---------- */
   spawn(f, o) {
     const e = Object.assign({ id: ++this.entId, owner: f.side, x: f.x + f.facing * (f.hw + 30 + (f.gap || 0) * .6), y: f.y - f.h * (o.yOff || .62), w: 52, h: 40, life: 200, t: 0, dead: false }, o);
-    e.vx = o.vx * f.facing; if (f.ex && !e.isSuper) { e.ex = true; e.vx *= 1.3; e.w *= 1.3; e.h *= 1.3; } if (f.phantom > 0) e.prio = true; this.ents.push(e);
+    e.vx = o.vx * f.facing; if (f.ex && !e.isSuper) { e.ex = true; e.vx *= 1.3; e.w *= 1.3; e.h *= 1.3; } if (f.phantom > 0) e.prio = true;
+    // PRIORIDAD (durabilidad, en enteros): normal 6 · EX 12 · súper 18 (+6 si pega varias veces) · balas del fantasma 18.
+    // Una ráfaga (3 shurikens) reparte su 6 entre todos. El más fuerte gana y pierde lo que tenía el otro; si empatan, chocan los dos.
+    if (e.pw == null) { const mv = f.move; e.pw = e.prio ? 18 : e.isSuper ? 18 + (e.hitsMax > 1 ? 6 : 0) : e.ex ? 12 : (mv && mv.burst > 1 && !o.ghost ? Math.max(1, Math.round(6 / mv.burst)) : 6); }
+    this.ents.push(e);
     if (f.phantom > 0 && !o.ghost && (e.kind === 'bullet' || e.kind === 'grenade')) {   // el fantasma (detrás de él) repite el disparo
       const g = Object.assign({}, e, { id: ++this.entId, ghost: true, x: e.x - f.facing * 90, y: e.y - 10 }); this.ents.push(g);
       this.ev('proj', { f: f.side, kind: g.kind, x: g.x, y: g.y, dir: f.facing, ghost: true });
     } this.ev('proj', { f: f.side, kind: e.kind, x: e.x, y: e.y, dir: f.facing, name: e.name });
   }
-  spawnBar(f, m, k) { const pick = v => Array.isArray(v) ? v[Math.min(2, f.strength || 0)] : v; this.spawn(f, { kind: m.proj || 'shot', w: m.w || 52, h: m.h || 40, vx: pick(m.speed), vy: 0, dmg: m.dmg / m.hits, hs: m.hs, bs: m.bs, lvl: 'mid', assist: f.assist, name: m.name, isSuper: true, yOff: m.yOff != null ? m.yOff + ((k - m.st) / 5 % 2) * .04 : .55 + ((k - m.st) / 5 % 2) * .1 }); }
+  spawnBar(f, m, k) { const pick = v => Array.isArray(v) ? v[Math.min(2, f.pspd != null ? f.pspd : (f.strength || 0))] : v; this.spawn(f, { kind: m.proj || 'shot', w: m.w || 52, h: m.h || 40, vx: pickS(m.speed), vy: 0, dmg: m.dmg / m.hits, hs: m.hs, bs: m.bs, lvl: 'mid', assist: f.assist, name: m.name, isSuper: true, yOff: m.yOff != null ? m.yOff + ((k - m.st) / 5 % 2) * .04 : .55 + ((k - m.st) / 5 % 2) * .1 }); }
   detonate(e) { const air = !e.armed && e.y < GROUND - 90; e.kind = 'blast'; e.armed = false; e.vx = e.vy = 0; e.y = air ? e.y : GROUND - 75; e.w = 190; e.h = 150; e.life = 7; e.kd = true; e.lvl = 'mid'; this.ev('blast', { f: e.owner, x: e.x, y: air ? e.y + 15 : GROUND - 60 }); }
   updEnts() {
     for (const e of this.ents) {
@@ -956,8 +965,8 @@ class Sim {
           e.x = o.x + own.facing * (own.grabT > 30 ? 18 : 60); e.y = own.y; e.facing = -own.facing; e.swing = 0; continue;
         }
         if (e.spent && !(own.move && own.move.type === 'lotus')) { e.dead = true; continue; }   // remate fallado o bloqueado
-        const back = o.x >= own.x ? 1 : -1;   // en espejo: el clon queda tan lejos o tan cerca del rival como Karameru
-        const tx = e.fs ? o.x + back * 115 : Math.max(Math.min(o.x + back * Math.max(115, Math.abs(o.x - own.x)), Math.max(WR, o.x + 115)), Math.min(WL, o.x - 115));   // siempre detrás del rival, aunque quede fuera de la pantalla en la esquina
+        const back = o.x >= own.x ? 1 : -1;
+        const tx = o.x + back * 115;   // siempre pegado a la espalda del rival, esté Karameru cerca o lejos (aunque quede fuera de la pantalla en la esquina)
         // PARED INVISIBLE: el clon solo avanza hacia el rival (nunca retrocede), así el rival no puede alejarse caminando ni saltando hacia atrás.
         // Si el rival cruza al otro lado de Karameru, el clon se reacomoda detrás de él.
         if (e.back !== back) { e.back = back; e.x = tx; }
@@ -1017,8 +1026,10 @@ class Sim {
       if (a.dead || b.dead || a.owner === b.owner || a.kind === 'trap' || b.kind === 'trap' || a.kind === 'puppet' || b.kind === 'puppet' || a.id >= b.id) continue;
       if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2) {
         if (a.kind === 'grenade' || b.kind === 'grenade') { const g = a.kind === 'grenade' ? a : b, o2 = g === a ? b : a; if (o2.kind !== 'blast') { o2.dead = true; this.detonate(g); } continue; }   // un proyectil rival también la hace explotar
-        if (a.prio && !b.prio) { b.dead = true; continue; } if (b.prio && !a.prio) { a.dead = true; continue; }   // balas del fantasma: prioridad de súper
-        a.dead = b.dead = true; this.ev('clash', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }); }
+        const pa = a.pw || 6, pb = b.pw || 6, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+        if (pa === pb) { a.dead = b.dead = true; this.ev('clash', { x: cx, y: cy }); }
+        else { const w = pa > pb ? a : b, l = w === a ? b : a; l.dead = true; w.pw -= l.pw || 6; this.ev('clash', { x: cx, y: cy, eat: true, owner: w.owner }); }
+      }
     }
   }
 
@@ -1122,13 +1133,14 @@ class Sim {
     const jumpX = !h.fromProj && !a.grounded && a.moveId && a.moveId[0] === 'j' && a.facing !== (d.x >= a.x ? 1 : -1);   // saltó por encima y pega por detrás
     if (jumpX || ((sx !== a.x || (!h.fromProj && !a.grounded)) && (sx - d.x) * d.facing < 0)) this.ev('crossup', { f: a.side, x: d.x, y: d.y - d.h * .7 });
     // SUGAR COUNTER (→: altos y medios) / SUGAR GUARD (↓: bajos): desvía el golpe sin daño; el atacante queda congelado y se le puede castigar
-    if (!h.throwHit && h.lvl !== 'grab' && d.grounded && ['idle', 'walk', 'crouch'].includes(d.state) && this.frame - d.parryF <= PARRY_WIN &&
-        (d.parryLvl === 'low' ? h.lvl === 'low' : h.lvl !== 'low')) {
-      d.parryF = -99; d.facing = sx >= d.x ? 1 : -1; d.crouch = d.parryLvl === 'low'; d.ctrF = this.frame;
-      if (!h.fromProj) { a.parryStun = PARRY_FREEZE; a.vx = 0; }
+    // SUGAR PARRY (toque → justo antes del golpe, en el suelo o en el aire): para altos, medios y bajos sin daño; los agarres le ganan.
+    // Solo quita la desventaja del bloqueo: quien hace el parry no queda en guardia (puede actuar enseguida) y el atacante sigue con su recuperación normal.
+    if (!h.throwHit && h.lvl !== 'grab' && this.frame - d.parryF <= PARRY_WIN &&
+        ((d.grounded && ['idle', 'walk', 'crouch'].includes(d.state)) || (!d.grounded && d.state === 'jump'))) {
+      d.parryF = -99; d.ctrF = this.frame; if (d.grounded) d.facing = sx >= d.x ? 1 : -1;
       d.meter = Math.min(d.meterMax, d.meter + 60 * METER_K);
       this.hitstop = Math.max(this.hitstop, 12);
-      this.ev('parry', { f: d.side, x: h.x, y: h.y, low: d.parryLvl === 'low' });
+      this.ev('parry', { f: d.side, x: h.x, y: h.y, low: d.grounded && d.crouch, air: !d.grounded });
       return;
     }
     if (d.state === 'shield' && !h.throwHit) {   // SUGAR BLOCK: para todo, por delante o por detrás
@@ -1682,7 +1694,15 @@ function cpuRecipe(f, ai) {
   return f.meter >= 3000 ? t[3] : f.meter >= 1000 ? t[1] : t[0];
 }
 function cpuTok(I, tok) { if (tok[0] === 'd') { I.down = true; tok = tok.slice(1); } I['p' + tok] = true; }
+/* Arranque del round: después del «BRAWL!» la CPU no ataca al instante; cada una espera un rato distinto (solo camina) */
+const CPU_WAIT_MIN = 36, CPU_WAIT_VAR = 36;   // pasos de combate (60 = 1 s)
 function cpuIntent(sim, f, o) {
+  const v = cpuRaw(sim, f, o), ai = f.ai;
+  if (!ai || sim.training || (sim.phase !== 'intro' && sim.phase !== 'fight')) return v;
+  if (ai.waitR !== sim.round) { ai.waitR = sim.round; ai.wait = CPU_WAIT_MIN + (Math.random() * CPU_WAIT_VAR | 0); }
+  return sim.phase === 'intro' || sim.phaseT < ai.wait ? v & 12 : v;   // 12 = solo izquierda / derecha
+}
+function cpuRaw(sim, f, o) {
   const m = o.move;
   if (o.state === 'attack' && m && m.type === 'counter' && o.mf <= m.st + m.ac) {   // la CPU no puede saber que el rival está haciendo un counter
     o.state = 'idle'; o.move = null;
@@ -1738,8 +1758,8 @@ function cpuThink(sim, f, o) {
       else { ai.maxGo = true; ai.press = 'L'; ai.hold = {}; ai.mash = (f.ctrl !== 'AUTO' && CPU_CHAIN[f.id] || CPU_CHAIN.def).length + (f.ctrl === 'AUTO' ? 2 : 0); ai.confirm = 1; ai.t = 45; }
     }
   }
-  // SUGAR COUNTER / SUGAR GUARD de la CPU (nivel 5+): toca → (o ↓ contra bajos) justo antes del golpe
-  if (ai.pTap) { const lo = ai.pTap === 'low'; ai.pTap = null; return encodeIntent(lo ? { down: true } : { [tw]: true }); }
+  // SUGAR PARRY de la CPU (nivel 5+): toca → justo antes del golpe
+  if (ai.pTap) { ai.pTap = null; return encodeIntent({ [tw]: true }); }
   if (ai.pCool > 0) ai.pCool--;
   else if (lvl >= 5 && !ai.maxRun && f.grounded && ['idle', 'walk', 'crouch'].includes(f.state)) {
     const m = o.move, soon = o.state === 'attack' && m && !m.isSuper && m.rx && m.lvl !== 'grab' && m.type !== 'grab' && m.type !== 'cmdgrab' && o.mf === Math.max(1, (m.st || 1) - 2) && dist < m.rx[1] + 40;

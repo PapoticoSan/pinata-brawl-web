@@ -19,7 +19,7 @@ function netClose() {
 }
 function netExit(msg, quiet) {
   netClose(); if (FT) { $$('#fight .ovl').forEach(o => o.classList.remove('on')); FT = null; }
-  if (!msg || quiet) { mainMenu(2); if (msg) netToast(msg); return; }
+  if (!msg || quiet) { versusHub(1); if (msg) netToast(msg); return; }
   // pop-up de desconexión: se queda hasta aceptarlo
   const ok = () => { netBox(null); netMenu(); };
   openPanel('ONLINE', [{ label: 'ACEPTAR', act: ok }], ok, {});
@@ -140,8 +140,9 @@ function netJoin(code) {   // invitado: busca la sala por su código
     NET.wait = setTimeout(() => netFail('NO SE PUDO CONECTAR'), 15000);
   }, netFail);
 }
+let NETBOX = null;   // ventana abierta que se maneja también con teclado / mando (opt.keys)
 function netBox(opt) {
-  let box = $('#netbox');
+  let box = $('#netbox'); NETBOX = opt && opt.keys ? opt : null;
   if (!opt) { if (box) box.remove(); return; }
   if (!box) {
     box = document.createElement('div'); box.id = 'netbox';
@@ -166,7 +167,19 @@ function netBox(opt) {
     setTimeout(() => inp.focus(), 50);
   }
   if (opt.loading) box.appendChild(candyLoader(1.3));
+  if (opt.retry) button(opt.retryText || 'REINTENTAR', opt.retry);
   if (!opt.noCancel) button(opt.closeText || 'CANCELAR', opt.close || (() => { netClose(); netRoomMenu(); }));
+}
+/* Al entrar a ONLINE: primero se comprueba la conexión con el servidor (pantalla de carga).
+   Si responde, se sigue; si no, aparece el error con REINTENTAR / VOLVER. */
+function netServerCheck(next) {
+  let ws = null, over = false; const t0 = performance.now(), wait = f => setTimeout(f, Math.max(0, 900 - (performance.now() - t0)));
+  const stop = () => { over = true; clearTimeout(limit); if (ws) { ws.onopen = ws.onerror = ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; } };
+  const fail = () => { if (over) return; stop(); wait(() => { SFX.deny(); netBox({ keys: true, title: 'SIN CONEXIÓN', text: 'No se pudo conectar con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.', retry: () => { SFX.confirm(); netServerCheck(next); }, closeText: 'VOLVER', close: () => { SFX.back(); netBox(null); } }); }); };
+  const ok = () => { if (over) return; stop(); wait(() => { netBox(null); next(); }); };
+  netBox({ keys: true, title: 'CONECTANDO AL SERVIDOR…', loading: true, closeText: 'CANCELAR', close: () => { SFX.back(); stop(); netBox(null); } });
+  const limit = setTimeout(fail, 6000);
+  try { ws = new WebSocket(NET_SIGNAL, 'mqtt'); ws.onopen = ok; ws.onerror = fail; ws.onclose = fail; } catch (e) { fail(); }
 }
 function netMenu() {
   if (!SESSION) return accountMenu();
@@ -176,15 +189,15 @@ function netMenu() {
     { label: 'CASUAL MATCHES', desc: 'Próximamente.', dis: true },
     { label: 'PRIVATE ROOM', desc: 'Juega con quien tú invites, con un código de 5 dígitos.', act: () => netRoomMenu() },
     { label: 'CUENTA', value: sessionName, desc: 'Cambiar de cuenta.', act: () => { setSession(null); accountMenu(); } },
-    { label: 'VOLVER', act: () => mainMenu(2) },
-  ], () => mainMenu(2), { logo: true, top: '270px' });
+    { label: 'VOLVER', act: () => versusHub(1) },
+  ], () => versusHub(1), { logo: true, sub: 2 });
 }
 function netRoomMenu() {
   openPanel('PRIVATE ROOM', [
     { label: 'CREAR SALA', desc: 'Obtén un código de 5 dígitos para tu rival.', act: () => netCreate() },
     { label: 'UNIRSE', desc: 'Escribe el código de 5 dígitos que te dieron.', act: () => { netClose(); netBox({ title: 'UNIRSE', ask: true, ok: netJoin }); } },
     { label: 'VOLVER', act: () => netMenu() },
-  ], () => netMenu(), { logo: true, top: '270px' });
+  ], () => netMenu(), { logo: true, sub: 2 });
 }
 /* Dulces mientras se espera al rival (sala, revancha o conexión lenta) */
 setInterval(() => {
@@ -206,13 +219,35 @@ function setSession(s) {
   try { if (s && !s.guest) localStorage.setItem('pb_session', JSON.stringify(s)); else localStorage.removeItem('pb_session'); } catch (e) {}
 }
 const sessionName = () => !SESSION ? '' : SESSION.guest ? 'INVITADO' : SESSION.via + ' · ' + SESSION.name;
-function steamLogin() {
-  const state = netRand(); sessionStorage.setItem('pb_steam', state);
-  const back = location.origin + location.pathname + '?steam=' + state, ns = 'http://specs.openid.net/auth/2.0';
-  location.href = 'https://steamcommunity.com/openid/login?' + new URLSearchParams({
-    'openid.ns': ns, 'openid.mode': 'checkid_setup', 'openid.return_to': back, 'openid.realm': location.origin,
-    'openid.identity': ns + '/identifier_select', 'openid.claimed_id': ns + '/identifier_select' });
+/* STEAM: se abre en una ventana aparte encima del juego (la pantalla se oscurece y la música sigue).
+   La web de Steam vuelve a steam_return.html, que le pasa la respuesta al juego y se cierra sola.
+   Si el navegador bloquea la ventana, se usa el camino de antes (ir a Steam y volver). */
+let STEAM_WIN = null, STEAM_STATE = null;
+const steamUrl = back => { const ns = 'http://specs.openid.net/auth/2.0'; return 'https://steamcommunity.com/openid/login?' + new URLSearchParams({
+  'openid.ns': ns, 'openid.mode': 'checkid_setup', 'openid.return_to': back, 'openid.realm': location.origin,
+  'openid.identity': ns + '/identifier_select', 'openid.claimed_id': ns + '/identifier_select' }); };
+function steamCheck(qs, state) {   // valida la respuesta de Steam; devuelve true si quedó la sesión iniciada
+  const q = new URLSearchParams(qs), m = /^https:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/.exec(q.get('openid.claimed_id') || '');
+  if (!state || q.get('steam') !== state || !m || q.get('openid.mode') !== 'id_res') return false;
+  setSession({ via: 'STEAM', name: '…' + m[1].slice(-6), id: m[1] }); return true;
 }
+function steamLogin() {
+  const state = netRand(); STEAM_STATE = state;
+  const W = 820, H = 720, x = Math.max(0, (screen.width - W) / 2 | 0), y = Math.max(0, (screen.height - H) / 2 | 0);
+  STEAM_WIN = window.open(steamUrl(new URL('steam_return.html', location.href).href + '?steam=' + state), 'pb_steam', 'popup=yes,width=' + W + ',height=' + H + ',left=' + x + ',top=' + y);
+  if (!STEAM_WIN) {   // ventana bloqueada: camino de antes
+    sessionStorage.setItem('pb_steam', state);
+    location.href = steamUrl(location.origin + location.pathname + '?steam=' + state); return;
+  }
+  const cancel = () => { try { STEAM_WIN && STEAM_WIN.close(); } catch (e) {} STEAM_WIN = null; STEAM_STATE = null; netBox(null); };
+  netBox({ keys: true, title: 'INICIAR CON STEAM', text: 'Completa el inicio de sesión en la ventana de Steam.', loading: true, closeText: 'CANCELAR', close: cancel });
+  const t = setInterval(() => { if (!STEAM_WIN || STEAM_WIN.closed) { clearInterval(t); if (STEAM_WIN) { STEAM_WIN = null; netBox(null); } } }, 400);   // si cierran la ventana sin entrar
+}
+addEventListener('message', e => {
+  if (!STEAM_WIN || e.source !== STEAM_WIN || !e.data || e.data.t !== 'pb_steam') return;
+  const ok = steamCheck(e.data.q, STEAM_STATE); STEAM_WIN = null; STEAM_STATE = null; netBox(null);
+  if (ok) { SFX.confirm(); netMenu(); } else netToast('NO SE PUDO INICIAR SESIÓN CON STEAM');
+});
 const STEAM_BACK = (() => {   // regreso desde la web de Steam
   const q = new URLSearchParams(location.search), state = q.get('steam');
   if (!state) return false;
@@ -245,8 +280,8 @@ function accountMenu() {
     { label: 'INICIAR CON GOOGLE', desc: GOOGLE_CLIENT_ID ? 'Entra con tu cuenta de Google.' : 'Aún falta registrar el juego en Google.', act: googleLogin },
     { label: 'INICIAR CON STEAM', desc: 'Abre la página oficial de Steam y vuelve al juego.', act: steamLogin },
     { label: 'CONTINUAR COMO INVITADO', act: () => { setSession({ guest: true }); netMenu(); } },
-    { label: 'VOLVER', act: () => mainMenu(2) },
-  ], () => mainMenu(2), { logo: true, top: '250px' });
+    { label: 'VOLVER', act: () => versusHub(1) },
+  ], () => versusHub(1), { logo: true, sub: 2 });
 }
 /* ---------- Sala (máximo 2 personas): pantalla VS → LISTO → elegir personaje → combate ---------- */
 const NET_FT = [2, 3, 5, 10];
