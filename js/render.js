@@ -77,6 +77,7 @@ const PIX_H = 168;
 const GFX_MODES = [['hd', 'ALTA DEFINICIÓN']];   // el filtro de 32 bits se eliminó: solo alta definición
 function pixelate(img, ph = PIX_H) {
   const mode = 'hd'; ph = img.height;   // sin reducir: resolución completa del dibujo
+  { const c = mkCanvas(img.width, img.height); c.getContext('2d').drawImage(img, 0, 0); return c; }   // HD LOCK: el dibujo original sin tocar (sin reducir, sin umbral de alfa, sin contorno ni rellenos)
   const k = ph / img.height, sw = Math.max(1, Math.round(img.width * k)), sh = ph;
   const small = mkCanvas(sw, sh), s = small.getContext('2d'); s.imageSmoothingQuality = 'high'; s.drawImage(img, 0, 0, sw, sh);
   try {
