@@ -950,8 +950,13 @@ function fsActFX(s, e) {
     case 'blink':   // desaparece en humo
       sugar(e.x, e.y, 30); for (let k = 0; k < 10; k++) FX.push({ k: 'steam', x: e.x + (Math.random() - .5) * 90, y: e.y + (Math.random() - .5) * 140, vx: (Math.random() - .5) * 2, vy: -.6 - Math.random(), r: 18 + Math.random() * 18, life: 36, max: 36 });
       SFX.dash(); tone(1600, .2, 'sine', .08, -1200); break;
-    case 'slash':   // zarpazos
-      SFX.whoosh(); playHit('H', 0, e.n + 1); clawFX(w, e.x, e.y - 20 + e.n * 12, true); sparks(e.x, e.y, col, 10); fighterOf(s, e.l).flash = 4; shake(5); break;
+    case 'slash': {   // garrazos de lado a lado: cada pasada deja un tajo cruzado en la dirección en que va
+      const L = fighterOf(s, e.l), keep = w.facing; w.facing = e.side || w.facing;
+      SFX.whoosh(); playHit('H', e.n & 1, e.n + 1); clawFX(w, e.x, e.y, true); if (e.big) { w.facing = -w.facing; clawFX(w, e.x, e.y - 30, true); clawFX(w, e.x, e.y + 30, true); }
+      w.facing = keep; sparks(e.x, e.y, col, e.big ? 26 : 12); candyBurst(e.x, e.y, e.big ? 14 : 5, e.side || 1, e.big ? 1.6 : 1, L.id);
+      FX.push({ k: 'hitfx', x: e.x, y: e.y, dir: e.side || 1, age: 0, life: 20, sc: e.big ? 1.4 : .9 }); L.flash = 4; shake(e.big ? 14 : 6); rumbleSide(e.l, .6, .7, 120);
+      if (e.big && !SET.reduceFlash) whiteout = 4; break;
+    }
     case 'stomp':   // pisotón sísmico
       SFX.land(); tone(60 - e.n * 10, .5, 'sine', .3, -20); noise(.3, .25, 180); shake(14 + e.n * 6); dust(e.x); dust(e.x + 120); dust(e.x - 120);
       RINGS.push({ x: e.x, y: e.y - 10, r: 30, a: 1 }); rumbleSide(e.f, .8, .6, 200); rumbleSide(e.l, .8, .6, 200); break;
@@ -984,6 +989,8 @@ function handleEvents(s) {
         if (e.name === 'LAST BULLET') { playSample('sfx_reload1', 1); setTimeout(() => playSample('sfx_cock', 1), 420); }   // recarga y amartilla durante la animación
         rumbleSide(e.f, .5, 1, 400); paper(f.x, f.y - f.h * .6, 30, f.facing); break; }
       case 'special': SFX.whoosh(); break;
+      case 'insulinBlow': RINGS.push({ x: e.x, y: e.y, r: 10, a: 1 }); RINGS.push({ x: e.x, y: e.y, r: 60, a: .8 }); sparks(e.x, e.y, '#ff3fa4', 24); shake(9); SFX.whoosh(); if (SFX.boom) SFX.boom(); break;   // onda del MODO INSULIN
+      case 'sCancel': notice('SPECIAL CANCEL!', e.f, '#7ff0ff'); sparks(e.x, e.y, '#7ff0ff', 12); RINGS.push({ x: e.x, y: e.y, r: 10, a: .8 }); break;
       case 'crossup': notice('CROSS-UP!', e.f, '#8fe3ff'); break;
       case 'rage':   // MODO INSULIN (35 % de vida): primer plano en cámara lenta sobre el luchador
         notice('¡INSULIN!', e.f, '#ff3fa4'); confetti(e.x, e.y, 30); RINGS.push({ x: e.x, y: e.y, r: 10, a: 1 }); rumbleSide(e.f, .6, .8, 250);
@@ -1069,7 +1076,7 @@ function handleEvents(s) {
           if (Math.random() < .6) burstSprite(rx, ry, true);
         }
         if (e.counter || e.punish) {
-          if (e.proj ? e.isSuper : e.str === 'H' || e.special || e.isSuper) {   // COUNTER fuerte (puño/patada fuerte, habilidad o súper): letrero gigante atrás + close up
+          if (e.punish && !e.proj && e.str === 'H' && !e.special && !e.isSuper && !e.throwHit) {   // cámara lenta + letrero gigante: SOLO castigo (punish) con puño fuerte o patada fuerte; habilidades, súpers y golpes débiles/medios llevan el letrero pequeño
             counterBg(e.dir || 1); playSample('sfx_counter.ogg', 1, SFX.counter); FT.ctrSign = null; FT.focus = { x: e.x, y: e.y, t: 66 }; shake(10);
           } else { counterSign(e.a); SFX.counter(); }   // COUNTER pequeño (golpe débil/medio o proyectil pequeño): letrero a un lado, sin close up
         }
@@ -1484,45 +1491,15 @@ function drawFiestaCmd(s) {
   FT.fsJudge = FT.fsJudge || [];
   ctx.save(); ctx.globalAlpha = A;
   const hitF = FT.fsGlow.reduce((m, v) => v != null && t - v < 10 ? Math.max(m, 1 - (t - v) / 10) : m, 0);
-  const g = ctx.createRadialGradient(CX, CY, 110, CX, CY, 760); g.addColorStop(0, 'rgba(6,0,16,0)'); g.addColorStop(.35, 'rgba(6,0,16,' + (.42 + .12 * hitF) + ')'); g.addColorStop(1, 'rgba(6,0,16,.74)');
+  const g = ctx.createRadialGradient(CX, CY, 110, CX, CY, 760); g.addColorStop(0, 'rgba(6,0,16,0)'); g.addColorStop(.35, 'rgba(6,0,16,' + (.25 + .08 * hitF) + ')'); g.addColorStop(1, 'rgba(6,0,16,.6)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 720);
-  // círculos ya acertados: estallan hacia fuera y se desvanecen, con su calificación encima
-  for (let i = 0; i < done; i++) {
-    const since = FT.fsGlow[i] != null ? t - FT.fsGlow[i] : 99;
-    if (since < 20) {
-      const u = since / 20, rr = R * (1 + .7 * u);
-      ctx.save(); ctx.globalAlpha = A * (1 - u); ctx.translate(CX, CY); ctx.shadowColor = '#ffd21a'; ctx.shadowBlur = 30;
-      ctx.beginPath(); ctx.arc(0, 0, rr, 0, 7); ctx.fillStyle = 'rgba(255,190,40,.55)'; ctx.fill(); ctx.lineWidth = 7; ctx.strokeStyle = '#fff6c4'; ctx.stroke(); ctx.shadowBlur = 0;
-      fsIcon(cmd[i], w, rr, true); ctx.restore();
-    }
-    const jd = FT.fsJudge[i]; if (jd && t - jd.t < 36) { ctx.globalAlpha = A * (1 - (t - jd.t) / 36); strokeText(jd.txt, CX, CY - R - 34 - (t - jd.t) * .7, 34, jd.col, '#1a0630', 6, 'center', 'Bangers'); ctx.globalAlpha = A; }
-  }
-  if (done < n && s.phase === 'dale') {
-    const i = done, rem = fsArr(i) - s.phaseT, appear = Math.min(1, (64 - rem) / 10 + 1);   // el aro sale con 64 cuadros de antelación
-    // siguiente ficha: fantasma pequeño detrás
-    if (i + 1 < n) { ctx.save(); ctx.globalAlpha = A * .22; ctx.translate(CX, CY); ctx.beginPath(); ctx.arc(0, 0, R * .72, 0, 7); ctx.fillStyle = 'rgba(60,24,100,.9)'; ctx.fill(); fsIcon(cmd[i + 1], w, R * .72, false); ctx.restore(); }
-    // círculo de golpe
-    const pulse = 1 + .05 * Math.sin(t * .3);
-    ctx.save(); ctx.globalAlpha = A * Math.max(.25, appear); ctx.translate(CX, CY);
-    const cg = ctx.createRadialGradient(0, -R * .3, R * .1, 0, 0, R); cg.addColorStop(0, '#ff7fd0'); cg.addColorStop(1, '#a3127a');
-    ctx.beginPath(); ctx.arc(0, 0, R * pulse, 0, 7); ctx.fillStyle = cg; ctx.fill(); ctx.lineWidth = 8; ctx.strokeStyle = '#fff'; ctx.stroke();
-    ctx.lineWidth = 2; ctx.strokeStyle = '#1a0630'; ctx.beginPath(); ctx.arc(0, 0, R * pulse + 4, 0, 7); ctx.stroke();
-    fsIcon(cmd[i], w, R * pulse, false);
-    strokeText(String(i + 1), -R * .78, -R * .72, 26, '#ffe14d', '#1a0630', 5, 'center', 'Bangers');
-    // aro que se acerca: grande y tenue al principio, toca el círculo en el momento justo
-    const k = rem > 0 ? 1 + Math.min(2.2, rem / 64 * 2.2) : 1, late = rem < -4;
-    ctx.globalAlpha = A * Math.min(1, appear) * (late ? .5 + .5 * Math.sin(t * .6) : 1);
-    ctx.lineWidth = 5; ctx.strokeStyle = late ? '#ff5a5a' : '#7ff0ff'; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 14;
-    ctx.beginPath(); ctx.arc(0, 0, R * k + 6, 0, 7); ctx.stroke(); ctx.shadowBlur = 0;
-    ctx.restore();
-  }
-  // avance: fila pequeña de fichas debajo
-  const SZ = 30, GAP = 10, tot = n * SZ + (n - 1) * GAP, x0 = CX - tot / 2 + SZ / 2, yb = CY + R + 70;
+  // comando en una fila simple (sin círculos ni aros estilo osu!): la ficha que toca brilla, las hechas quedan doradas
+  const SZ = 58, GAP = 16, tot = n * SZ + (n - 1) * GAP, x0 = CX - tot / 2 + SZ / 2, yb = CY + 150;
   for (let i = 0; i < n; i++) {
-    const cx = x0 + i * (SZ + GAP), isDone = i < done, isNext = i === done;
-    ctx.save(); ctx.globalAlpha = A * (isDone || isNext ? 1 : .8); ctx.translate(cx, yb);
+    const cx = x0 + i * (SZ + GAP), isDone = i < done, isNext = i === done && s.phase === 'dale', since = FT.fsGlow[i] != null ? t - FT.fsGlow[i] : 99, pop = since < 8 ? 1 + .25 * (1 - since / 8) : 1;
+    ctx.save(); ctx.globalAlpha = A * (isDone || isNext ? 1 : .7); ctx.translate(cx, yb); ctx.scale(pop, pop);
     ctx.beginPath(); ctx.arc(0, 0, SZ / 2, 0, 7); ctx.fillStyle = isDone ? 'rgba(255,190,40,.95)' : isNext ? 'rgba(163,18,122,.95)' : 'rgba(30,14,50,.85)'; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = isDone ? '#fff6c4' : isNext ? '#fff' : '#5a3a7a'; ctx.stroke(); fsIcon(cmd[i], w, SZ / 2, isDone); ctx.restore();
+    ctx.lineWidth = 3; ctx.strokeStyle = isDone ? '#fff6c4' : isNext ? '#fff' : '#5a3a7a'; ctx.stroke(); fsIcon(cmd[i], w, SZ / 2, isDone); ctx.restore();
   }
   strokeText('FIESTALITY · ' + tr(F.name), CX, yb + 40, 24, '#ffe14d', '#1a0630', 6, 'center', 'Bangers');
   ctx.restore();

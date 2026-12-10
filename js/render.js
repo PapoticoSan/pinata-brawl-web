@@ -73,11 +73,18 @@ function buildSkullPlaceholder() {
 /* Filtro "32 bits": el sprite se reduce a resolución de arcade de los 90 (pixeles grandes),
    se limita la paleta a 15 bits de color (5 por canal) y el borde queda duro, sin suavizado. */
 const PIX_H = 168;
+const SPR_MAX_H = 640;   // alto máximo de un sprite en memoria (en pantalla mide ~540 como mucho): se dibuja casi 1:1 con suavizado barato
 /* Calidad de los sprites (Opciones > Gráficos): 32 bits HD (más filas de píxel), 32 bits retro, o alta definición sin pixelar */
 const GFX_MODES = [['hd', 'ALTA DEFINICIÓN']];   // el filtro de 32 bits se eliminó: solo alta definición
 function pixelate(img, ph = PIX_H) {
   const mode = 'hd'; ph = img.height;   // sin reducir: resolución completa del dibujo
-  { const c = mkCanvas(img.width, img.height); c.getContext('2d').drawImage(img, 0, 0); return c; }   // HD LOCK: el dibujo original sin tocar (sin reducir, sin umbral de alfa, sin contorno ni rellenos)
+  {   // HD LOCK: el dibujo original sin tocar (sin umbral de alfa, sin contorno ni rellenos). En memoria se limita a SPR_MAX_H de alto,
+    // casi el doble de lo que mide en pantalla (lienzo 1280x720): no se nota y evita que cada cuadro mueva imágenes enormes (60 FPS)
+    let src = img, w = img.width, h = img.height;
+    while (h > SPR_MAX_H * 1.5) { const nw = Math.round(w / 2), nh = Math.round(h / 2), t = mkCanvas(nw, nh), g = t.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, nw, nh); src = t; w = nw; h = nh; }
+    const k = Math.min(1, SPR_MAX_H / h), c = mkCanvas(Math.round(w * k), Math.round(h * k)), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height);
+    return c;   // quien la usa escala por proporción (S.w/S.h y fh/alto), así que el tamaño menor no cambia la figura
+  }
   const k = ph / img.height, sw = Math.max(1, Math.round(img.width * k)), sh = ph;
   const small = mkCanvas(sw, sh), s = small.getContext('2d'); s.imageSmoothingQuality = 'high'; s.drawImage(img, 0, 0, sw, sh);
   try {
@@ -482,6 +489,7 @@ function pose(f) {
     case 'dazed': rot = Math.sin(t * .08) * .16; dx = Math.sin(t * .08) * 8; sy = 1 + .02 * Math.sin(t * .16); break;
     case 'win':
       if (f.fsSpin) { sx = Math.cos(f.fsSpin * .85); rot = .12 * Math.sin(f.fsSpin * .3); def = DEF.tuck(.78); break; }   // FIESTALITY de Llamato: tatsumaki girando sobre su eje
+      if (f.fsDash) { rot = .2; def = DEF.stretch(1.06); break; }   // FIESTALITY de Minty: cruza inclinada hacia delante
       if (f.fsLeap) { rot = f.fsLeap < 0 ? -.08 : .14; def = f.fsLeap < 0 ? DEF.stretch(1.08) : DEF.tuck(.7); break; }   // FIESTALITY de Chancho: salto gigante
       dy = -Math.abs(Math.sin(t * .12)) * 30; sy = 1 + .03 * Math.sin(t * .24); break;
     case 'held': dx = (t & 2) ? 3 : -3; rot = -.05 + .03 * Math.sin(t * .6); break;   // sujetado por el clon: forcejea
@@ -547,8 +555,16 @@ function cgPose(T) {
   return [1, 2, 3, 4].map(i => a[i] + (b[i] - a[i]) * e);
 }
 const BODY_S = new WeakMap();
+/* Copia chica en memoria de CPU para las siluetas (sombra y pies): leerlas con getImageData no obliga a bajar la imagen grande de la tarjeta gráfica */
+const CPU_PROXY = new WeakMap();
+function cpuProxy(img) {
+  if (!img || !img.width) return img; let p = CPU_PROXY.get(img); if (p) return p;
+  const k = Math.min(1, 240 / img.height); p = document.createElement('canvas'); p.width = Math.max(1, Math.round(img.width * k)); p.height = Math.max(1, Math.round(img.height * k));
+  const g = p.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, p.width, p.height); CPU_PROXY.set(img, p); return p;
+}
 function drawBody(f, x, y, P, img, alpha) {
   const S = BODY_S.get(f) || SPR[f.id]; if (!S) return;
+  if (SHADOW_PASS) img = cpuProxy(img);
   const w = f.h * S.w / S.h * (f.ch.stretchW || 1), flip = f.facing * (S.face || f.ch.bodyFace);
   ctx.save(); ctx.imageSmoothingEnabled = AA(); ctx.globalAlpha = alpha; ctx.translate(x + P.dx * f.facing, y + P.dy); ctx.rotate(P.rot * f.facing); ctx.scale(flip * P.sx, P.sy);
   if (!P.def) ctx.drawImage(img, -w / 2, -f.h, w, f.h);
@@ -889,7 +905,7 @@ const SB_HOLD = [4, 5, 6, 7, 8, 7, 6, 5];
 function drawSbFrame(col, fi, x, y, face, h, alpha = 1) {
   const im = sbSheet(col); if (!im) return;
   const cw = im.width / 8, chh = im.height / 2, k = h * 1.08 / 300;
-  ctx.save(); ctx.globalAlpha = alpha * .62; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.translate(x, y);   // en HD (sin pixelar) y transparente
+  ctx.save(); ctx.globalAlpha = alpha * .62; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; ctx.translate(x, y);   // en HD (sin pixelar) y transparente
   ctx.scale(face * k, k);
   ctx.drawImage(im, (fi % 8) * cw, Math.floor(fi / 8) * chh, cw, chh, -286, -185, cw, chh); ctx.restore();
 }
@@ -1076,8 +1092,38 @@ function drawShadow(f, sim, w) {
 /* Pies reales del cuadro que se está dibujando (de la silueta de la sombra): tramos de suela y su altura.
    Se lee una franja chica cerca del piso cada 3 dibujos (o al cambiar de estado); solo visual. */
 const FEET_SCAN = new WeakMap();
+/* Pies sin leer la pantalla: con el modelo único (drawBody) se calculan del borde inferior de la imagen, ya medido una vez.
+   Leer píxeles del lienzo (getImageData) en cada cuadro frena el dibujo (espera a la tarjeta gráfica) y tiraba los FPS. */
+function spriteBottom(img) {
+  const p = cpuProxy(img); if (p.bot) return p;
+  const W = p.width, H = p.height, d = p.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data, bot = new Int16Array(W).fill(-1);
+  for (let x = 0; x < W; x++) for (let y = H - 1; y >= 0; y--) if (d[(y * W + x) * 4 + 3] > 70) { bot[x] = y; break; }
+  p.bot = bot; return p;
+}
+function feetFromBody(f, c) {
+  const S = BODY_S.get(f) || SPR[f.id]; if (!S || !S.norm) return false;
+  if (SPR[f.id] && SPR[f.id].A) return false;   // personajes con animación por cuadros: método de siempre
+  const P = pose(f), p = spriteBottom(S.norm), W = p.width, H = p.height, bot = p.bot;
+  const w = f.h * S.w / S.h * (f.ch.stretchW || 1), flip = f.facing * (S.face || f.ch.bodyFace), d = P.def ? P.def(.995) : { dx: 0, sy: 1 }, kx = d.sx || 1;
+  const fw = (f.ch.bodyFace || 1), lc = (S.legC || .5) * w, x0 = -w / 2 + (P.def ? lc * (1 - kx) + d.dx * fw : 0), cw = w * kx / W;
+  const lim = f.h * .085, minW = f.h * .06, jump = Math.max(3, f.h * .02), rowH = f.h * P.sy / H, segs = [];
+  let s0 = -1, lo = 0;
+  const hAt = x => bot[x] < 0 ? Infinity : (H - 1 - bot[x]) * rowH;   // altura de la suela sobre el borde de abajo
+  for (let x = 0; x <= W; x++) {
+    const h = x < W ? hAt(x) : Infinity, ok = h <= lim;
+    if (ok && s0 >= 0 && Math.abs(h - hAt(x - 1)) > jump) { if ((x - s0) * cw >= minW) segs.push([s0, x, lo]); s0 = -1; }
+    if (ok && s0 < 0) { s0 = x; lo = h; } else if (ok) lo = Math.min(lo, h);
+    if (!ok && s0 >= 0) { if ((x - s0) * cw >= minW) segs.push([s0, x, lo]); s0 = -1; }
+  }
+  const sx = flip * P.sx, off = P.dx * f.facing;
+  c.segs = segs.map(([a, b, l]) => { const xa = off + sx * (x0 + a * cw), xb = off + sx * (x0 + b * cw); return [Math.min(xa, xb), Math.max(xa, xb), -(l) + P.dy]; });
+  const hi = c.segs.length ? -Math.min(...c.segs.map(q => q[2])) : 0, lowest = c.segs.length ? -Math.max(...c.segs.map(q => q[2])) : 0;
+  c.lift = c.lift + (clamp(hi - lowest, 0, f.h * .07) - c.lift) * .6;
+  return true;
+}
 function scanFeet(f, sim, T, G0, air) {
   let c = FEET_SCAN.get(f);
+  if (!(SPR[f.id] && SPR[f.id].A)) { if (!c) FEET_SCAN.set(f, c = { st: f.state, fc: f.facing, n: 0, segs: [], lift: 0 }); try { if (feetFromBody(f, c)) return c; } catch (e) {} }
   if (c && c.st === f.state && c.fc === f.facing && ++c.n % 3) return c;
   c = { st: f.state, fc: f.facing, n: 0, segs: [], lift: c ? c.lift : 0 };
   FEET_SCAN.set(f, c);
@@ -1907,15 +1953,31 @@ function vbPortrait(f, side) {   // en coordenadas del dibujo; se dibuja ANTES q
   }
   ctx.drawImage(vbOff, OX + (sh ? (Math.random() * 2 - 1) * sh : 0), OY + (sh ? (Math.random() * 2 - 1) * sh * .6 : 0));
 }
+/* Copia reducida (una sola vez, alta calidad) de un arte fijo, para dibujarlo 1:1 cada cuadro con suavizado barato.
+   El suavizado 'high' de cada cuadro rehace los mipmaps de los lienzos y tiraba los FPS a ~30. */
+const SCALED_ART = new WeakMap();
+function scaledArt(img, k) {
+  if (!img || !img.width || k >= 1) return null; let m = SCALED_ART.get(img); if (!m) SCALED_ART.set(img, m = {});
+  const key = k.toFixed(4); if (m[key]) return m[key];
+  let src = img, w = img.width, h = img.height; const tw = Math.max(1, Math.round(img.width * k)), th = Math.max(1, Math.round(img.height * k));
+  while (w / 2 > tw) { const t = mkCanvas(Math.round(w / 2), Math.round(h / 2)), g = t.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, t.width, t.height); src = t; w = t.width; h = t.height; }
+  const c = mkCanvas(tw, th), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, tw, th); c.k = tw / img.width; return (m[key] = c);
+}
+function drawArt(img, k, ...a) {   // como ctx.drawImage(img, ...) pero desde la copia reducida a la escala k
+  const s = scaledArt(img, k); if (!s) return ctx.drawImage(img, ...a);
+  if (a.length === 2) return ctx.drawImage(s, a[0], a[1], img.width, img.height);
+  if (a.length === 8) { const q = s.k; return ctx.drawImage(s, a[0] * q, a[1] * q, a[2] * q, a[3] * q, a[4], a[5], a[6], a[7]); }
+  return ctx.drawImage(img, ...a);
+}
 function drawVidaBar(f, side, tick) {
   const tpl = vbTemplate(); if (!tpl) return;
   const K = VB.K, len = VB.x1 - VB.x0;
   f.dhp = f.dhp == null ? 1000 : f.dhp;
   if (f.dhp < f.hp) f.dhp = f.hp; else if (f.dhp > f.hp && !['hit', 'air_hit', 'thrown'].includes(f.state)) f.dhp = Math.max(f.hp, f.dhp - 8);
   ctx.save(); if (side === 2) { ctx.translate(1280, 0); ctx.scale(-1, 1); }
-  ctx.translate(VB.x, VB.y); ctx.scale(K, K); ctx.imageSmoothingQuality = 'high';
+  ctx.translate(VB.x, VB.y); ctx.scale(K, K); ctx.imageSmoothingQuality = 'low';
   vbPortrait(f, side);
-  ctx.drawImage(tpl, 0, 0);
+  drawArt(tpl, K, 0, 0);
   vbFrameFx(f, side, tick);
   if (!f.gone && f.hp > 0 && PFX[side]) { PFX[side].boomT = null; PFX[side].boomCv = null; }   // ronda nueva: el retrato vuelve
   vbBoom(side, (typeof FT !== 'undefined' && FT) ? FT.tick : tick);
@@ -1928,7 +1990,7 @@ function drawVidaBar(f, side, tick) {
   if (f.grey > 0) { const gb = ctx.createLinearGradient(0, VB.by, 0, VB.by + VB.bh); gb.addColorStop(0, '#7fd4ff'); gb.addColorStop(1, '#1f6fe0'); ctx.fillStyle = gb; ctx.fillRect(VB.x0, VB.by, gw, VB.bh); }
   if (w > 0) {
     if (f.hp < 300) { const gr = ctx.createLinearGradient(0, VB.by, 0, VB.by + VB.bh); gr.addColorStop(0, '#ffd25a'); gr.addColorStop(1, '#ff8a00'); ctx.fillStyle = (tick >> 3) & 1 ? '#ffe066' : gr; ctx.fillRect(VB.x0, VB.by, w, VB.bh); }
-    else ctx.drawImage(VB.life, VB.x0, VB.by, w, VB.bh, VB.x0, VB.by, w, VB.bh);   // la vida verde del propio dibujo
+    else drawArt(VB.life, K, VB.x0, VB.by, w, VB.bh, VB.x0, VB.by, w, VB.bh);   // la vida verde del propio dibujo
   }
   ctx.restore();
   const wk = winKinds(f, side);
@@ -1944,11 +2006,16 @@ const HUD_SCALE = .74;
 let hudTopCv = null, sbCv = null;
 /* Parte superior: se dibuja entera en un lienzo aparte y se reparte en 3 trozos:
    vida J1 pegada a la esquina izquierda, reloj al centro y vida J2 pegada a la derecha. */
+let hudTopSig = '';
 function drawHUDTop(sim, tick) {
   const { p1, p2 } = sim;
   if (!hudTopCv) hudTopCv = mkCanvas(1280, 200);
-  const keep = ctx; ctx = hudTopCv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, 1280, 200);
-  try {
+  // el marco de arriba (retratos, vidas, reloj) solo se vuelve a dibujar cuando cambia algo que muestra: dibujarlo entero en cada cuadro costaba ~25 FPS
+  const fs_ = f => [Math.round(f.hp), Math.round(f.dhp || 0), Math.round((f.stunV || 0) * 4), f.gone ? 1 : 0, f.alt ? 1 : 0, f.hue || 0, f.wins, f.state === 'dizzy' ? 1 : 0].join(',');
+  const sig = fs_(p1) + '|' + fs_(p2) + '|' + sim.timer + '|' + (sim.timer <= 10 && !sim.training ? sim.phaseT : 0) + '|' + !!sim.training;
+  const regen = sig !== hudTopSig; hudTopSig = sig;
+  const keep = ctx; if (regen) { ctx = hudTopCv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, 1280, 200); }
+  if (regen) try {
     if (IMG.hud_bar && IMG.hud_bar.width) {
       drawPortrait(p1, 148, 148, (p1.ch.bigFace || 1) !== 1); drawPortrait(p2, 1980, 148, (p2.ch.bigFace || 1) !== -1);
       ctx.drawImage(IMG.hud_bar, HX, HY, IMG.hud_bar.width * HS, IMG.hud_bar.height * HS);
@@ -2058,12 +2125,12 @@ function drawSuperBar(f, side, tick) {
   const m = Math.max(0, Math.min(3000, f.meter)), stocks = Math.min(3, Math.floor(m / 1000 + 1e-6)), full = stocks >= 3;
   const R = SE.in, seg = [[R.x0, 284], [290, 502], [508, R.x1]], S = SE.S;
   ctx.save(); if (side === 2) { ctx.translate(1280, 0); ctx.scale(-1, 1); }
-  ctx.translate(SE.x - SE.L * S, SE.y - SE.B * S); ctx.scale(S, S); ctx.imageSmoothingQuality = 'high';
-  if (full) ctx.drawImage(A.frames[(tick >> 2) % A.frames.length], 0, 0);   // 3 barras: secuencia de electricidad
+  ctx.translate(SE.x - SE.L * S, SE.y - SE.B * S); ctx.scale(S, S); ctx.imageSmoothingQuality = 'low';
+  if (full) drawArt(A.frames[(tick >> 2) % A.frames.length], S, 0, 0);   // 3 barras: secuencia de electricidad
   else {
-    ctx.drawImage(A.empty, 0, 0);
+    drawArt(A.empty, S, 0, 0);
     let xe = R.x0; if (m > 0) { const k = Math.min(2, Math.floor(m / 1000)), p = (m - k * 1000) / 1000; xe = seg[k][0] + (seg[k][1] - seg[k][0]) * p; if (p <= 0 && k > 0) xe = seg[k - 1][1]; }
-    if (xe > R.x0) { ctx.save(); ctx.beginPath(); ctx.rect(R.x0, R.y0 - 2, xe - R.x0, R.y1 - R.y0 + 4); ctx.clip(); ctx.drawImage(A.full, 0, 0); ctx.restore(); }
+    if (xe > R.x0) { ctx.save(); ctx.beginPath(); ctx.rect(R.x0, R.y0 - 2, xe - R.x0, R.y1 - R.y0 + 4); ctx.clip(); drawArt(A.full, S, 0, 0); ctx.restore(); }
   }
   if (full) {   // al 100 % el morado llega hasta la punta
     const gr = ctx.createLinearGradient(0, R.y0, 0, R.y1); gr.addColorStop(0, '#b43cff'); gr.addColorStop(1, '#8400ee');

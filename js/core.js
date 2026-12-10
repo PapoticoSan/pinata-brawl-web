@@ -50,7 +50,7 @@ const DEFAULT_SETTINGS = {
   keys: JSON.parse(JSON.stringify(DEFAULT_KEYS)),
 };
 let SET = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
-const AA = () => { try { ctx.imageSmoothingQuality = 'high'; } catch (e) {} return !!SET.aa; };   // anti-aliasing de los sprites (apagado = píxel nítido)
+const AA = () => { try { if (SHADOW_PASS) return false; ctx.imageSmoothingQuality = 'low'; } catch (e) {} return !!SET.aa; };   // 'low' = bilineal (barato); los sprites ya vienen reducidos con alta calidad a casi su tamaño en pantalla   // siluetas de sombra/pies (lienzo de CPU): sin suavizado, mucho más barato   // anti-aliasing de los sprites (apagado = píxel nítido)
 /* Niveles de la CPU: 1 a 8 (8 = PRO). Nombre que se muestra en menús. */
 const CPU_MAX = 8, CPU_LV = ['', 'FÁCIL', 'NORMAL', 'DIFÍCIL', 'EXPERTO', 'MAESTRO', 'CAMPEÓN', 'LEYENDA', 'PRO'];
 const cpuLvName = n => 'LVL ' + n + ' · ' + (typeof tr === 'function' ? tr(CPU_LV[n] || '') : CPU_LV[n]);
@@ -99,10 +99,19 @@ function loadImages() {
 function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 
 /* ---------- Sonido sintetizado (efectos) ---------- */
-let AC = null, SFX_GAIN = null;
+let AC = null, SFX_GAIN = null, SYN = null;   // SYN: bus de los sonidos sintetizados (pasa por compresor + un poco de reverb, como un juego de peleas moderno)
 function ac() {
   if (!AC) {
-    try { AC = new (window.AudioContext || window.webkitAudioContext)(); SFX_GAIN = AC.createGain(); SFX_GAIN.gain.value = SET.sfxVol; SFX_GAIN.connect(AC.destination); } catch (e) {}
+    try {
+      AC = new (window.AudioContext || window.webkitAudioContext)(); SFX_GAIN = AC.createGain(); SFX_GAIN.gain.value = SET.sfxVol; SFX_GAIN.connect(AC.destination);
+      // bus sintetizado: compresor (pegada) + reverb corta de sala (cuerpo) → volumen de efectos
+      const comp = AC.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 5; comp.attack.value = .002; comp.release.value = .12;
+      SYN = AC.createGain(); SYN.gain.value = 1.15; SYN.connect(comp); comp.connect(SFX_GAIN);
+      const len = AC.sampleRate * 1.1 | 0, ir = AC.createBuffer(2, len, AC.sampleRate);
+      for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+      const verb = AC.createConvolver(); verb.buffer = ir; const wet = AC.createGain(); wet.gain.value = .16; const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 350;
+      SYN.connect(hp); hp.connect(verb); verb.connect(wet); wet.connect(comp);
+    } catch (e) {}
   }
   if (AC && AC.state === 'suspended') AC.resume().catch(() => {});
   return AC;
@@ -112,16 +121,35 @@ function tone(f, d, type = 'square', v = .12, slide = 0, delay = 0) {
   const a = ac(); if (!a) return; const t = a.currentTime + delay;
   const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
   if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + d);
-  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
-  o.connect(g).connect(SFX_GAIN); o.start(t); o.stop(t + d + .02);
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.001, t + d);
+  let out = o;
+  if (type === 'square' || type === 'sawtooth') { const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(5200, Math.max(500, f * 2.5)); lp.Q.value = .5; o.connect(lp); out = lp; }
+  out.connect(g).connect(SYN || SFX_GAIN); o.start(t); o.stop(t + d + .02);
 }
 function noise(d, v = .3, fr = 1200, delay = 0, type = 'lowpass') {
   const a = ac(); if (!a) return;
   const len = Math.max(1, a.sampleRate * d | 0), b = a.createBuffer(1, len, a.sampleRate), c = b.getChannelData(0);
   for (let i = 0; i < len; i++) c[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.5);
   const s = a.createBufferSource(); s.buffer = b; const fl = a.createBiquadFilter(); fl.type = type; fl.frequency.value = fr;
-  const g = a.createGain(); g.gain.value = v; s.connect(fl).connect(g).connect(SFX_GAIN); s.start(a.currentTime + delay);
+  const g = a.createGain(); g.gain.value = v; s.connect(fl).connect(g).connect(SYN || SFX_GAIN); s.start(a.currentTime + delay);
 }
+/* Piezas de sonido "modernas": golpe grave con caída de tono, ruido con barrido de filtro y brillo metálico (parciales no armónicos) */
+function thump(f0, f1, d, v, delay = 0) {
+  const a = ac(); if (!a) return; const t = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(25, f1), t + d * .6);
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .003); g.gain.exponentialRampToValueAtTime(.001, t + d);
+  o.connect(g).connect(SYN || SFX_GAIN); o.start(t); o.stop(t + d + .02);
+}
+function sweep(d, v, f0, f1, q = 1.2, delay = 0, type = 'bandpass') {
+  const a = ac(); if (!a) return; const t = a.currentTime + delay;
+  const len = Math.max(1, a.sampleRate * d | 0), b = a.createBuffer(1, len, a.sampleRate), c = b.getChannelData(0);
+  for (let i = 0; i < len; i++) c[i] = Math.random() * 2 - 1;
+  const s = a.createBufferSource(); s.buffer = b; const fl = a.createBiquadFilter(); fl.type = type; fl.Q.value = q;
+  fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + d);
+  const g = a.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + d * .35); g.gain.exponentialRampToValueAtTime(.001, t + d);
+  s.connect(fl).connect(g).connect(SYN || SFX_GAIN); s.start(t);
+}
+function shing(f, d, v, delay = 0) { [1, 2.76, 5.4, 8.93].forEach((k, i) => tone(f * k, d * (1 - i * .18), 'sine', v / (1 + i * .8), 1, delay)); }
 /* Disparos reales del pistolero: un solo archivo con 19 tiros; se elige uno al azar en cada disparo */
 const GUN_OFFS = [[0.0, 0.248], [0.298, 0.248], [0.596, 0.248], [0.894, 0.248], [1.192, 0.55], [1.792, 0.248], [2.09, 0.55], [2.69, 0.248], [2.988, 0.55], [3.588, 0.248], [3.886, 0.55], [4.486, 0.55], [5.086, 0.248], [5.384, 0.55], [5.984, 0.248], [6.282, 0.55], [6.882, 0.248], [7.18, 0.248], [7.478, 0.55]];
 let GUN_BUF = null, GUN_LOAD = null;
@@ -242,15 +270,15 @@ const SFX = {
   move: () => playFx('sfx_menu_move', MENU_MOVE_VOL, 1, () => { tone(620, .045, 'sine', .055); tone(930, .06, 'sine', .035, 0, .03); }),   // menú: sonido del usuario (mientras carga, la gotita de antes)
   confirm: () => playFx('sfx_menu_ok', MENU_OK_VOL, 1, () => { tone(880, .06, 'triangle', .09); tone(1320, .09, 'triangle', .09, 0, .055); tone(1760, .16, 'sine', .06, 0, .11); noise(.03, .06, 8000, 0, 'highpass'); }),   // aceptar: sonido del usuario (mientras carga, el de antes)
   back: () => playFx('sfx_menu_back', MENU_BACK_VOL, 1, () => { tone(1180, .05, 'triangle', .08); tone(740, .09, 'triangle', .08, 0, .045); }),   // atrás: sonido del usuario (mientras carga, el de antes)
-  deny: () => tone(160, .18, 'sawtooth', .1),
-  start: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .13, 'square', .09, 0, i * .07)),
-  whoosh: () => noise(.1, .1, 3200),
-  jump: () => tone(300, .12, 'triangle', .06, 1.8),
-  land: () => noise(.06, .15, 600),
-  dash: () => noise(.14, .12, 2400, 0, 'bandpass'),
-  hitL: () => { noise(.12, .4, 1400); tone(170, .09, 'sine', .3, .5); },                       // cartón ligero
-  hitM: () => { noise(.16, .5, 1800); tone(140, .13, 'sine', .4, .45); tone(1500, .05, 'triangle', .05, 1.4, .02); },
-  hitH: () => { noise(.22, .6, 2600); tone(110, .2, 'sine', .5, .4); noise(.25, .25, 5000, .02, 'highpass'); }, // + papel rasgado
+  deny: () => { thump(140, 90, .16, .35); sweep(.12, .12, 900, 400, 2); },
+  start: () => { sweep(.5, .22, 300, 4200, 1.4); thump(90, 40, .6, .7, .42); shing(880, .7, .12, .42); },
+  whoosh: () => sweep(.18, .22, 600, 3800, 1.6),
+  jump: () => sweep(.14, .1, 500, 1800, 2),
+  land: () => { thump(110, 45, .12, .45); noise(.06, .12, 700); },
+  dash: () => { sweep(.2, .2, 2600, 500, 1.4); thump(80, 50, .1, .2); },
+  hitL: () => { noise(.1, .35, 1600); thump(190, 70, .09, .45); noise(.02, .18, 7000, 0, 'highpass'); },                       // cartón ligero
+  hitM: () => { noise(.14, .45, 2000); thump(160, 55, .14, .6); noise(.03, .22, 6500, 0, 'highpass'); },
+  hitH: () => { noise(.2, .55, 2400); thump(140, 38, .3, .9); noise(.04, .3, 6000, 0, 'highpass'); sweep(.25, .14, 3000, 600, 1, .02); }, // + papel rasgado
   /* Impacto en combate: la misma base de cartón (ruido grave + golpe sordo) pero cada golpe suena distinto:
      tono al azar, patadas más graves y largas que los puños, 3 capas alternas (toc de madera, cartón que cruje,
      golpe seco) y el combo sube un poco el tono golpe a golpe. */
@@ -258,10 +286,10 @@ const SFX = {
     const p = (.9 + Math.random() * .2) * (1 + Math.min(.12, (combo || 0) * .02)), k = kick ? .8 : 1, v = Math.random() * 3 | 0;
     const S = str === 'L' ? [.12, .4, 1400, 170, .09, .3] : str === 'M' ? [.16, .5, 1800, 140, .13, .4] : [.22, .6, 2600, 110, .2, .5];
     noise(S[0] * (kick ? 1.2 : 1), S[1], S[2] * p * k);
-    tone(S[3] * p * k, S[4] * (kick ? 1.15 : 1), 'sine', S[5], .45);
+    thump(S[3] * 1.3 * p * k, S[3] * .4 * p * k, S[4] * (kick ? 1.3 : 1.1), S[5] * 1.3); noise(.025, .16, 6500 * p, 0, 'highpass');
     if (v === 0) tone(900 * p * k, .04, 'triangle', .06, .6, .005);
     else if (v === 1) noise(.06, .14, 3200 * p, .01, 'bandpass');
-    else tone(260 * p * k, .07, 'square', .05, .5);
+    else thump(240 * p * k, 90 * p * k, .07, .2);
     if (str === 'M') tone(1500 * p, .05, 'triangle', .05, 1.4, .02);
     if (str === 'H') noise(.25, .25, 5000 * p, .02, 'highpass');   // papel rasgado
   },
@@ -273,17 +301,17 @@ const SFX = {
     whistle(f, .2);
     if (i >= n - 1) { whistle(f * 1.06, .16, .22); whistle(f * 1.12, .6, .42); }   // silbatazo final: corto-corto-largo
   },
-  grab: () => { noise(.09, .3, 900); tone(220, .1, 'square', .08, .8); },
-  tech: () => { tone(1300, .06, 'square', .08); tone(900, .08, 'square', .08, 0, .05); },
-  counter: () => { tone(1800, .08, 'square', .07); tone(2400, .1, 'square', .06, 0, .05); },
-  proj: () => tone(320, .25, 'sawtooth', .07, 2.2),
+  grab: () => { noise(.09, .3, 900); thump(150, 60, .14, .5); sweep(.1, .12, 1800, 700, 2); },
+  tech: () => { shing(1100, .3, .1); thump(120, 60, .1, .3); },
+  counter: () => { thump(120, 35, .4, .8); shing(1250, .55, .14, .01); sweep(.35, .18, 5000, 900, 1.2); },
+  proj: () => { sweep(.3, .2, 400, 3000, 3); thump(160, 70, .12, .25); },
   wrapper: () => noise(.18, .2, 6000, 0, 'highpass'),                                           // envoltorio
   candy: () => tone(1500 + Math.random() * 900, .05, 'sine', .04, 1.4),
-  superFx: () => { tone(180, .6, 'sawtooth', .12, 5); noise(.5, .2, 5000); },
-  ko: () => { tone(220, .9, 'sawtooth', .16, .25); noise(.6, .35, 800); },
+  superFx: () => { sweep(.55, .28, 200, 6000, 1.8); thump(70, 30, .9, .8, .05); shing(660, 1, .12, .05); tone(110, .9, 'sawtooth', .1, 2, .05); },
+  ko: () => { thump(110, 28, 1.2, 1); noise(.7, .4, 700); sweep(.9, .2, 4000, 200, 1); shing(440, 1.2, .1, .02); },
   boom: () => { noise(1.2, .7, 900); tone(90, 1, 'sine', .5, .3); for (let i = 0; i < 10; i++) tone(1200 + Math.random() * 1500, .08, 'sine', .05, 1.3, .15 + i * .06); },
-  dale: () => [0, .18, .36].forEach(d => tone(440, .12, 'square', .08, 1.5, d)),
-  ok: () => { tone(660, .1, 'square', .08); tone(990, .16, 'square', .08, 0, .1); },
+  dale: () => [0, .18, .36].forEach(d => { thump(140, 60, .14, .5, d); sweep(.12, .14, 900, 3000, 2, d); }),
+  ok: () => { shing(880, .35, .1); thump(130, 60, .12, .3); },
 };
 
 /* ---------- Música (pistas normalizadas al mismo volumen) ---------- */

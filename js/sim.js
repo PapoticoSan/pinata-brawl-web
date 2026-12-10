@@ -27,6 +27,8 @@ const COUNTER_CD = 300, COUNTER_DMG = 100;   // KAWARIMI: 5 s de espera y quita 
 const KARA_ATK = 1.75, KARA_DEF = .47;   // Karameru: TOP TIER: pega un 75 % más fuerte y recibe un 53 % menos
 const LOTUS_CLONE_K = 1.4;   // CANDY LOTUS con el clon: 40 % más de daño
 const CLONE_DELAY = 14;   // retraso del KAGE BUNSHIN respecto a Karameru
+const SC_COST = 500;   // SPECIAL CANCEL: media barra
+const SUPER_K = 1.25, SUPER_MIN_SCALE = .5, SUPER_CAP_K = 1.35;   // SÚPERS (todos los personajes): +25 % de daño, el escalado del combo nunca los baja de la mitad y pueden pasar el tope de combo
 const DMG_K = .78, COMBO_CAP = 300, CAP_KARA = 380;   // daño general y máximo que quita un combo (de 1000)
 const CARRY = 1.6;   // Karameru CPU: empuja más y sigue pegada (lleva al rival a la esquina)
 const BLOCK_PUSH = 1.8, HIT_PUSH = 1.3;   // empuje al bloquear y al recibir un golpe
@@ -111,6 +113,7 @@ class Sim {
     // en DALE DALE DALE nadie se mueve: las entradas del ganador solo cuentan para el comando de la FIESTALITY
     this.updF(this.p1, this.p2, this.phase === 'dale' ? null : A);
     this.updF(this.p2, this.p1, this.phase === 'dale' ? null : B);
+    for (const f of [this.p1, this.p2]) if (f.blowT > 0) { f.blowT--; f.x = clamp(f.x + f.blowV, WL, WR); f.blowV *= .85; }   // empujón del MODO INSULIN
     this.separate();
     this.updEnts();
     this.resolveHits();
@@ -251,7 +254,7 @@ class Sim {
         f.meter = this.tset.meter === 'inf' ? f.meterMax : f.meter - cost;
       }
       f.stats.supers++;
-      const quiet = mv.type === 'clone';   // KAGE BUNSHIN: sin pausa ni presentación, solo aparece el clon
+      const quiet = false;   // todos los súpers (también KAGE BUNSHIN, nivel 2 de Karameru) muestran su activación: pausa + presentación
       this.superFreeze = quiet ? 0 : (this.cfg.reduceFlash != null ? this.cfg.reduceFlash : SET.reduceFlash) ? 30 : 46; this.superBy = f;
       this.ev('super', { f: f.side, name: mv.name, quiet }); f.superScale = 1;
     } else if (mv.special) {
@@ -262,7 +265,7 @@ class Sim {
     }
     f.ex = !!(opt.ex && mv.special);
     f.airMove = !f.grounded && !!mv.airOk;   // súper lanzado en el aire (shuriken gigante de Karameru)
-    f.move = mv; f.moveId = id; f.state = 'attack'; f.mf = 0; f.hitsDone = 0; f.lastHitF = -99; f.didContact = false; f.contactType = '';
+    f.sCancelled = false;     f.move = mv; f.moveId = id; f.state = 'attack'; f.mf = 0; f.hitsDone = 0; f.lastHitF = -99; f.didContact = false; f.contactType = '';
     f.strength = opt.s != null ? opt.s : 1; f.pspd = opt.ps != null ? opt.ps : f.strength; f.assist = opt.assist || 'none'; f.grabbedOk = false;
     if (!mv.air) { f.vx = 0; }
     if (!mv.special && !mv.isSuper) this.ev('swing', { f: f.side, str: mv.str || 'M' });
@@ -477,6 +480,18 @@ class Sim {
   }
 
   /* ---------- Ataques, especiales y súper ---------- */
+  specialCancel(f, o) {
+    const sp = this.readSpecial(f); if (!sp || sp.k === f.moveId) return false;
+    const nm = f.moves[sp.k]; if (!nm || nm.air) return false;
+    const inf = this.tset.meter === 'inf', sup = !!nm.isSuper;
+    if (!sup && f.meter < SC_COST && !inf) return false;
+    const m0 = f.meter, from = f.moveId;
+    if (!sup && !inf) f.meter -= SC_COST;
+    if (!this.startMove(f, sp.k, Object.assign({}, sp, { assist: sp.assist || 'none' }))) { f.meter = m0; return false; }
+    f.sCancelled = !sup;   // una cancelación por cadena (la habilidad nueva ya no se cancela otra vez, salvo en súper)
+    this.ev('sCancel', { f: f.side, x: f.x, y: f.y - f.h * .55, from, to: sp.k });
+    return true;
+  }
   updAttack(f, o, I) {
     const m = f.move; f.mf++;
     if (f.phantom > 0 && !m.isSuper && f.mf > m.st + (m.ac || 1) + 1 && f.mf % 2 === 0 && m.type !== 'reload' && m.type !== 'hopshot' && m.type !== 'hopgren' && m.type !== 'install') f.mf++;   // recuperación más rápida
@@ -484,6 +499,8 @@ class Sim {
     const pick = v => Array.isArray(v) ? v[Math.min(2, s)] : v;
     const pickS = v => Array.isArray(v) ? v[Math.min(2, f.pspd != null ? f.pspd : s)] : v;   // velocidad del proyectil: según el botón (LP/MP/HP), también en los súper
     const inAct = k > m.st && k <= m.st + (m.ac || 1);
+    // SPECIAL CANCEL: una habilidad se cancela en otra (o en súper) desde que sale hasta poco después del golpe; gasta media barra de súper (el súper gasta lo suyo)
+    if (I && m.special && !m.isSuper && m.type !== 'counter' && m.type !== 'grab' && !f.cineOn && f.grounded && !f.sCancelled && k >= m.st && k <= m.st + (m.ac || 1) + 16 && this.specialCancel(f, o)) return;
     // invulnerabilidad
     if (m.inv && k >= m.inv[0] && k <= m.inv[1]) f.inv = Math.max(f.inv, 1);
     if (f.ex && k <= m.st + 2) f.inv = Math.max(f.inv, 1);   // EX: invencible al arrancar
@@ -1230,20 +1247,28 @@ class Sim {
     f.noStun = false; if (!f.dizzyPending || f.hp <= 0) return;
     f.dizzyPending = false; f.state = 'dizzy'; f.st = f.stMax = 120; f.move = null; this.ev('dizzy', { f: f.side, x: f.x, y: f.y - f.h });
   }
+  // MODO INSULIN: al activarse suelta una onda que aleja al rival unos 2 cuerpos (deslizándose) y corta lo que estaba haciendo
+  insulinBlow(f, o) {
+    if (!o || o.gone || o.hp <= 0) return;
+    const dir = o.x >= f.x ? 1 : -1, dist = o.h * .85;
+    o.blowT = 18; o.blowV = dir * dist * .15 / (1 - Math.pow(.85, 18));
+    if (!['ko', 'down', 'thrown', 'throwing', 'wallsplat'].includes(o.state)) { o.move = null; o.trail = false; o.vx = 0; if (o.grounded) { o.state = 'hit'; o.stun = Math.max(o.stun || 0, 20); o.crouch = false; } }
+    this.ev('insulinBlow', { f: f.side, x: f.x, y: f.y - f.h * .5, dir });
+  }
   damage(a, d, base, h) {
     if (d.state === 'dizzy') { d.stunV = 0; d.noStun = true; }
     const wasStun = ['hit', 'air_hit', 'thrown', 'wallsplat'].includes(d.state) && d.comboHits > 0;
     d.comboHits = wasStun ? d.comboHits + 1 : 1; if (!wasStun) d.comboDmg = 0;
-    let scale = Math.max(.2, 1 - .12 * (d.comboHits - 1));
+    let scale = Math.max(h.isSuper ? SUPER_MIN_SCALE : .2, 1 - .12 * (d.comboHits - 1));
     if (h.isSuper && h.multi) { if (a.hitsDone === 1) a.superScale = scale; scale = a.superScale; }
     const assistF = ASSIST[h.assist || 'none'] || 1;                    // una sola categoría de asistencia por impacto
     const rageK = (a.hp > 0 && a.hp <= RAGE_HP ? RAGE_DMG : 1) * (a.id === 'kara' ? KARA_ATK : 1);   // MODO INSULIN del atacante
-    let dmg = h.fixed ? Math.max(1, Math.round(base)) : Math.max(1, Math.round(base * DMG_K * scale * assistF * d.ch.def * (d.id === 'kara' ? KARA_DEF : 1) * (h.counter ? 1.2 : 1) * (h.ex ? 1.35 : 1) * rageK));   // fixed: daño exacto (KAWARIMI y RAGING DRAGON)
-    const cap = (a.id === 'kara' ? CAP_KARA : COMBO_CAP) * (h.capK || 1);   // TOPE por combo: ni uno ni dos combos matan desde la vida llena
+    let dmg = h.fixed ? Math.max(1, Math.round(base)) : Math.max(1, Math.round(base * DMG_K * scale * assistF * d.ch.def * (d.id === 'kara' ? KARA_DEF : 1) * (h.counter ? 1.2 : 1) * (h.ex ? 1.35 : 1) * (h.isSuper ? SUPER_K : 1) * rageK));   // fixed: daño exacto (KAWARIMI y RAGING DRAGON)
+    const cap = (a.id === 'kara' ? CAP_KARA : COMBO_CAP) * (h.capK || 1) * (h.isSuper ? SUPER_CAP_K : 1);   // TOPE por combo: ni uno ni dos combos matan desde la vida llena
     if (!h.fixed) dmg = Math.max(1, Math.min(dmg, cap - d.comboDmg));
     if (h.isSuper || h.throwHit || h.hkd) d.hardKd = true;   // HARD KNOCKDOWN: no puede elegir cómo levantarse y tarda más
     const hp0 = d.hp; d.hp = Math.max(h.noKill ? 1 : 0, d.hp - dmg); d.comboDmg += dmg; d.grey = 0; d.greyT = 0;   // un golpe limpio quema la vida recuperable
-    if (hp0 > RAGE_HP && d.hp <= RAGE_HP && d.hp > 0) { d.meter = d.meterMax; this.ev('rage', { f: d.side, x: d.x, y: d.y - d.h * .6 }); }   // al entrar en INSULIN (35 % de vida) ya tiene las 3 barras
+    if (hp0 > RAGE_HP && d.hp <= RAGE_HP && d.hp > 0) { d.meter = d.meterMax; this.ev('rage', { f: d.side, x: d.x, y: d.y - d.h * .6 }); this.insulinBlow(d, a); }   // al entrar en INSULIN (35 % de vida) ya tiene las 3 barras
     if (!d.noStun && !this.training) { d.stunV = Math.min(STUN_MAX, (d.stunV || 0) + dmg * (h.isSuper ? .4 : 1)); d.stunT = 120; if (d.stunV >= STUN_MAX) d.dizzyPending = true; }
     if (this.training && d.hp <= 0) d.hp = 1;
     a.stats.dmg += dmg; a.stats.maxCombo = Math.max(a.stats.maxCombo, d.comboHits);
@@ -1284,7 +1309,7 @@ class Sim {
   /* ---------- Separación de cuerpos (pushbox) y límites de pantalla ---------- */
   separate() {
     const a = this.p1, b = this.p2;
-    if (a.gone || b.gone) return;
+    if (a.gone || b.gone || a.fsDash || b.fsDash) return;   // FIESTALITY de Minty: cruza a través de la piñata
     const skip = s => ['air_hit', 'down', 'ko', 'thrown', 'throwing', 'wallsplat'].includes(s);
     if (a.grounded) a.xJump = false; if (b.grounded) b.xJump = false;
     // salto que cruza (crossJump): mientras sube no hay empuje, así pasa por encima del rival; al bajar el empuje es suave
@@ -1417,11 +1442,20 @@ class Sim {
             if (T >= 6 && T <= 46 && (T - 6) % 5 === 0) act('punch', { n: (T - 6) / 5 });
             if (T === 54) this.explode(l, w);
             break;
-          case 'claws':   // RUSHDOWN (Minty): desaparece, reaparece detrás y lo despedaza a zarpazos
-            if (T === 6) { act('blink', { x: w.x, y: w.y - w.h * .5 }); w.x = clamp(l.x + dir * 150, WL + 30, WR - 30); w.facing = -dir; }
-            if (T >= 14 && T <= 44 && (T - 14) % 6 === 0) act('slash', { n: (T - 14) / 6 });
-            if (T === 52) this.explode(l, w);
+          case 'claws': {   // RUSHDOWN (Minty): garrazos de lado a lado: cruza a través de la piñata una y otra vez, un zarpazo en cada pasada
+            const C0 = 8, PASS = 7, N = 7, D = 170;
+            if (T <= C0 - 2) this.fsCD = dir; const cdir = this.fsCD || dir;   // la dirección cambia al cruzar: se guarda la del principio
+            if (T === C0 - 2) act('blink', { x: w.x, y: w.y - w.h * .5 });
+            if (T >= C0 && T < C0 + PASS * N) {
+              const n = Math.floor((T - C0) / PASS), u = ((T - C0) % PASS + 1) / PASS, side = (n % 2 ? 1 : -1) * cdir;   // pasada n: de un lado al otro
+              const xa = clamp(l.x + side * D, WL + 30, WR - 30), xb = clamp(l.x - side * D, WL + 30, WR - 30), e = 1 - Math.pow(1 - u, 2);
+              w.x = xa + (xb - xa) * e; w.facing = xb > xa ? 1 : -1; w.fsDash = 1;
+              if ((T - C0) % PASS === 3) act('slash', { n, side: w.facing, x: l.x, y: l.y - l.h * (.35 + .1 * (n % 3)) });
+            }
+            if (T === C0 + PASS * N) { w.fsDash = 0; w.facing = l.x >= w.x ? 1 : -1; act('slash', { n: N, side: w.facing, x: l.x, y: l.y - l.h * .5, big: true }); }   // zarpazo final en X
+            if (T === C0 + PASS * N + 8) this.explode(l, w);
             break;
+          }
           case 'quake':   // BRAWLER (Gator-8): tres pisotones sísmicos
             if (T === 8 || T === 24 || T === 40) { act('stomp', { n: (T - 8) / 16, x: w.x, y: GROUND }); }
             if (T === 50) this.explode(l, w);
