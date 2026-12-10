@@ -1489,7 +1489,7 @@ function candyBurst(x, y, n, dir, power, group) {
   SFX.candy();
 }
 /* Zarpazos rojos de Minty (hoja 8×4: fila = tipo de corte, 7 cuadros + 1 de remate) */
-function clawFX(f, x, y, onHit) {
+function clawFX(f, x, y, onHit) { return;   // efecto viejo de garras apagado: ahora Minty usa los zarpazos rojos (clawX)
   const map = f && f.ch.clawFx, m = f && f.move; if (!map || !m || !(m.special || m.isSuper)) return;
   let row = map[f.moveId]; if (row == null) return;
   if (Array.isArray(row)) row = row[(f.hitsDone || 0) % row.length];
@@ -1539,7 +1539,7 @@ function updFX() {
     else if (p.k === 'dust') { p.x += p.vx; p.y += p.vy; p.r += .6; }
     else if (p.k === 'burst') p.y -= .6;
     else if (p.k === 'claw') { p.x += p.vx; p.vx *= .9; }
-    else if (p.k === 'shield' || p.k === 'hitfx' || p.k === 'sbfade' || p.k === 'chomp' || p.k === 'puff' || p.k === 'pring') p.age++;
+    else if (p.k === 'shield' || p.k === 'hitfx' || p.k === 'sbfade' || p.k === 'chomp' || p.k === 'puff' || p.k === 'pring' || p.k === 'clawx') p.age++;
     else if (p.k === 'doll') {   // cae desde media pantalla dejando un rastro de vapor
       p.age++; if (p.stay && p.life < 30) p.life = 30;
       if (p.y == null) { p.y = GROUND - 330; p.vy = 0; p.landed = false; }
@@ -1586,6 +1586,17 @@ function drawFX() {
         const fi = Math.min(7, Math.floor(p.age / 3)), fw = im.width / 8, s = 300 * p.sc / im.height;
         ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(p.x, p.y); if (p.dir < 0) ctx.scale(-1, 1);
         ctx.drawImage(im, fi * fw, 0, fw, im.height, -170 * s, -im.height * s / 2, fw * s, im.height * s); ctx.restore();
+      }
+    }
+    else if (p.k === 'clawx') {   // MINTY: zarpazo rojo en X (se abre con un tajo rápido, brilla y se desvanece)
+      const im = p.v === 'x' ? IMG.fx_clawx : IMG.fx_claw1; if (im && im.width) {
+        const u = Math.min(1, p.age / 5), fade = Math.min(1, p.life / 14), W = (p.v === 'x' ? 300 : 250) * p.sc, H = W * im.height / im.width;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot || 0); if (p.dir < 0) ctx.scale(-1, 1); if (p.flip) ctx.scale(-1, 1); ctx.scale(.82 + .18 * u, .82 + .18 * u);
+        ctx.globalAlpha = fade;
+        ctx.beginPath(); ctx.rect(-W / 2, -H / 2, W * u, H); ctx.clip();   // el tajo se dibuja de un lado al otro
+        ctx.shadowColor = 'rgba(60,0,10,.9)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3; ctx.drawImage(im, -W / 2, -H / 2, W, H);   // trazo rojo nítido con sombra oscura
+        ctx.shadowColor = 'transparent'; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fade * .25 * (1 - u * .5); ctx.drawImage(im, -W / 2, -H / 2, W, H);   // destello leve al abrirse
+        ctx.restore();
       }
     }
     else if (p.k === 'chomp') {   // MORDIDA: dos mandíbulas con dientes que se cierran sobre el punto de impacto

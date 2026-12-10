@@ -204,7 +204,7 @@ const CHARS = {
     desc: 'Próximamente.', quote: '', intro: '', ending: '',
   },
 };
-const GRID = [null, null, null, 'kara', 'llama', 'kat', 'pig', 'yogetta', 'gator', 'skull', null, null];   // TRANKILL (powl) quitado por ahora: volver a poner 'powl' al final   // 4 filas
+const GRID = [null, null, null, 'kara', 'kat', 'llama', 'pig', 'yogetta', 'gator', 'skull', null, null];   // TRANKILL (powl) quitado por ahora: volver a poner 'powl' al final   // 4 filas
 
 /* ---------- Combos propios de cada luchador (cadenas de botones) ----------
    from: golpe desde el que se encadena · btn: botón (sin abajo) · base: normal del que hereda datos

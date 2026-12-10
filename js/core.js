@@ -77,7 +77,7 @@ loadSettings();
 /* ---------- Recursos ---------- */
 const IMG = {};
 const SRC = {
-  hud_final3: 'assets/hud_final_round.webp', fx_dust: 'assets/fx_dust.webp', hud_k: 'assets/hud_k.webp', hud_barra: 'assets/hud_barra.webp', hud_barra2: 'assets/hud_barra2.webp', hud_barra3: 'assets/hud_barra3.webp', hud_super_elec: 'assets/hud_super_elec.webp', hud_super_hoja: 'assets/hud_super_hoja.webp', hud_fiesta: 'assets/hud_fiesta.webp', hud_ko: 'assets/hud_ko.webp', hud_nums: 'assets/hud_nums.webp', hud_round1: 'assets/hud_round1.webp', hud_round2: 'assets/hud_round2.webp', hud_dale3: 'assets/hud_dale.webp',   // letreros ROUND 1 / ROUND 2 / DALE DALE DALE
+  hud_final3: 'assets/hud_final_round.webp', fx_dust: 'assets/fx_dust.webp', fx_clawx: 'assets/fx_claw_x.png', fx_claw1: 'assets/fx_claw_1.png', hud_k: 'assets/hud_k.webp', hud_barra: 'assets/hud_barra.webp', hud_barra2: 'assets/hud_barra2.webp', hud_barra3: 'assets/hud_barra3.webp', hud_super_elec: 'assets/hud_super_elec.webp', hud_super_hoja: 'assets/hud_super_hoja.webp', hud_fiesta: 'assets/hud_fiesta.webp', hud_ko: 'assets/hud_ko.webp', hud_nums: 'assets/hud_nums.webp', hud_round1: 'assets/hud_round1.webp', hud_round2: 'assets/hud_round2.webp', hud_dale3: 'assets/hud_dale.webp',   // letreros ROUND 1 / ROUND 2 / DALE DALE DALE
   hud_brawl: 'assets/hud_brawl2.webp',   // letrero BRAWL al empezar la ronda
   fx_counter: 'assets/fx_counter.webp',   // letrero COUNTER detrás de los luchadores
   s_iconF: 'assets/s_iconF.png',   // casilla de Laka Laka: cara del modelo actual
@@ -149,7 +149,7 @@ function sweep(d, v, f0, f1, q = 1.2, delay = 0, type = 'bandpass') {
   const g = a.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + d * .35); g.gain.exponentialRampToValueAtTime(.001, t + d);
   s.connect(fl).connect(g).connect(SYN || SFX_GAIN); s.start(t);
 }
-function shing(f, d, v, delay = 0) { [1, 2.76, 5.4, 8.93].forEach((k, i) => tone(f * k, d * (1 - i * .18), 'sine', v / (1 + i * .8), 1, delay)); }
+function shing(f, d, v, delay = 0) {}   // apagado: el 'tin' agudo tipo triángulo/campana ya no suena (antes: parciales 1 · 2,76 · 5,4 · 8,93 en seno)
 /* Disparos reales del pistolero: un solo archivo con 19 tiros; se elige uno al azar en cada disparo */
 const GUN_OFFS = [[0.0, 0.248], [0.298, 0.248], [0.596, 0.248], [0.894, 0.248], [1.192, 0.55], [1.792, 0.248], [2.09, 0.55], [2.69, 0.248], [2.988, 0.55], [3.588, 0.248], [3.886, 0.55], [4.486, 0.55], [5.086, 0.248], [5.384, 0.55], [5.984, 0.248], [6.282, 0.55], [6.882, 0.248], [7.18, 0.248], [7.478, 0.55]];
 let GUN_BUF = null, GUN_LOAD = null;
@@ -235,16 +235,16 @@ function crowdHush(fade = .8) {
   if (!SWELL) return; const a = ac(), { s, g } = SWELL, t = a.currentTime; SWELL = null;
   g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); s.stop(t + fade + .05);
 }
-function crowdSwell(vol = .45, dur = 4) {
+function crowdSwell(vol = .45, dur = 4, fade = 1.2) {   // fade: segundos que tarda en apagarse al final
   const a = ac(), S = SAMPLES['music_crowd.wav']; if (!a) return;
-  if (!S || !S.buf) { if (!S || !S.load) playSample('music_crowd.wav', 0); const L = SAMPLES['music_crowd.wav'] && SAMPLES['music_crowd.wav'].load; if (L) { const t0 = a.currentTime; L.then(() => { const left = dur - (a.currentTime - t0); if (left > .8) crowdSwell(vol, left); }); } return; }   // si aún carga, entra en cuanto esté
+  if (!S || !S.buf) { if (!S || !S.load) playSample('music_crowd.wav', 0); const L = SAMPLES['music_crowd.wav'] && SAMPLES['music_crowd.wav'].load; if (L) { const t0 = a.currentTime; L.then(() => { const left = dur - (a.currentTime - t0); if (left > .8) crowdSwell(vol, left, Math.min(fade, left - .3)); }); } return; }   // si aún carga, entra en cuanto esté
   if (SWELL) {   // ya suena: sube o sigue sin cortar el bucle
     const { s, g } = SWELL, t = a.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t);
-    g.gain.linearRampToValueAtTime(vol, t + .25); g.gain.setValueAtTime(vol, t + dur - 1.2); g.gain.linearRampToValueAtTime(0, t + dur);
+    g.gain.linearRampToValueAtTime(vol, t + .25); g.gain.setValueAtTime(vol, t + Math.max(.3, dur - fade)); g.gain.linearRampToValueAtTime(0, t + dur);
     try { s.stop(t + dur + .1); } catch (e) {} return;
   }
   const s = a.createBufferSource(), g = a.createGain(), t = a.currentTime; s.buffer = S.buf; s.loop = true;
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .25); g.gain.setValueAtTime(vol, t + dur - 1.2); g.gain.linearRampToValueAtTime(0, t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .25); g.gain.setValueAtTime(vol, t + Math.max(.3, dur - fade)); g.gain.linearRampToValueAtTime(0, t + dur);
   s.connect(g).connect(SFX_GAIN); s.start(); s.stop(t + dur + .1); SWELL = { s, g };
 }
 function gunShot() {
@@ -263,14 +263,18 @@ function whistle(f, d, delay = 0) {
 }
 // Impactos de cartón, choques de dulces, papel rasgado, envoltorios… (GDD §13)
 const MENU_MOVE_VOL = 2.4;   // sfx_menu_move.mp3 (menu_navegation_figh_#2)
-const MENU_OK_VOL = 1;   // sfx_menu_ok.mp3 (Futuristic_electroni_#2)
+const MENU_OK_VOL = 1;   // sfx_menu_ok.mp3 (A_short,_punchy_elec_#3; el anterior está en assets/_bak_sfx)
 const MENU_BACK_VOL = 1;   // sfx_menu_back.mp3 (Futuristic_electroni_#4)
-try { setTimeout(() => { playSample('sfx_menu_move', 0); playSample('sfx_menu_ok', 0); playSample('sfx_menu_back', 0); playSample('vo_select.ogg?v=2', 0); }, 0); } catch (e) {}
+try { setTimeout(() => { playSample('sfx_menu_move', 0); playSample('sfx_menu_ok.mp3?v=2', 0); playSample('sfx_press.mp3', 0); playSample('sfx_title_laugh.mp3', 0); playSample('sfx_vs_drop.mp3?v=2', 0); playSample('sfx_super_launch.mp3', 0); playSample('sfx_minty_claw.mp3', 0); playSample('sfx_heavy_hit.mp3', 0); playSample('sfx_menu_back', 0); playSample('vo_select.ogg?v=2', 0); }, 0); } catch (e) {}
+let MOVE_MUTE = 0;   // tras ACEPTAR, el sonido de navegar calla un momento (al abrir un submenú bajo el ratón sonaban los dos mezclados)
 const SFX = {
-  move: () => playFx('sfx_menu_move', MENU_MOVE_VOL, 1, () => { tone(620, .045, 'sine', .055); tone(930, .06, 'sine', .035, 0, .03); }),   // menú: sonido del usuario (mientras carga, la gotita de antes)
-  confirm: () => playFx('sfx_menu_ok', MENU_OK_VOL, 1, () => { tone(880, .06, 'triangle', .09); tone(1320, .09, 'triangle', .09, 0, .055); tone(1760, .16, 'sine', .06, 0, .11); noise(.03, .06, 8000, 0, 'highpass'); }),   // aceptar: sonido del usuario (mientras carga, el de antes)
+  move: () => performance.now() < MOVE_MUTE ? 0 : playFx('sfx_menu_move', MENU_MOVE_VOL, 1, () => { tone(620, .045, 'sine', .055); tone(930, .06, 'sine', .035, 0, .03); }),   // menú: sonido del usuario (mientras carga, la gotita de antes)
+  confirm: () => (MOVE_MUTE = performance.now() + 450, 0) || playFx('sfx_menu_ok.mp3?v=2', MENU_OK_VOL, 1, () => { tone(880, .06, 'triangle', .09); tone(1320, .09, 'triangle', .09, 0, .055); tone(1760, .16, 'sine', .06, 0, .11); noise(.03, .06, 8000, 0, 'highpass'); }),   // aceptar: sonido del usuario (mientras carga, el de antes)
   back: () => playFx('sfx_menu_back', MENU_BACK_VOL, 1, () => { tone(1180, .05, 'triangle', .08); tone(740, .09, 'triangle', .08, 0, .045); }),   // atrás: sonido del usuario (mientras carga, el de antes)
   deny: () => { thump(140, 90, .16, .35); sweep(.12, .12, 900, 400, 2); },
+  laugh: () => playFx('sfx_title_laugh.mp3', 1, 1, () => {}),
+  vsDrop: () => playFx('sfx_vs_drop.mp3?v=2', 1, 1, () => SFX.hitH()),   // cuando cae el VS del face off   // risa de la portada al pulsar
+  press: () => (MOVE_MUTE = performance.now() + 450, 0) || playFx('sfx_press.mp3', MENU_OK_VOL, 1, () => SFX.start()),   // PRESS ANY BUTTON en la portada
   start: () => { sweep(.5, .22, 300, 4200, 1.4); thump(90, 40, .6, .7, .42); shing(880, .7, .12, .42); },
   whoosh: () => sweep(.18, .22, 600, 3800, 1.6),
   jump: () => sweep(.14, .1, 500, 1800, 2),
@@ -455,4 +459,23 @@ function playAnnouncer(name, vol = 1) {
   const d = a.createDelay(1), fb = g(.34), wet = g(.4);   // eco que rebota en el estadio
   d.delayTime.value = .17; out.connect(d); d.connect(f('lowpass', 2600, .7)).connect(fb).connect(d); d.connect(wet).connect(SFX_GAIN);
   src.start(); voiceDuck(Math.min(4, S.buf.duration + .4));
+}
+
+/* Zarpazo de Minty: un solo corte del archivo del autor por garrazo (el archivo trae una ráfaga; se toca un trozo cada vez, sin que siga sonando) */
+const CLAW_SLICES = [[0, .33], [.33, .33], [.66, .36], [1.05, .32], [2.04, .36], [2.41, .36]];
+let CLAW_I = 0;
+function playClaw(vol = 1) {
+  const a = ac(), S = SAMPLES['sfx_minty_claw.mp3']; if (!a) return; if (!S || !S.buf) { playSample('sfx_minty_claw.mp3', 0); return SFX.whoosh(); }
+  const [o, d] = CLAW_SLICES[CLAW_I++ % CLAW_SLICES.length], t = a.currentTime;
+  const s = a.createBufferSource(), g = a.createGain(); s.buffer = S.buf; s.playbackRate.value = .97 + Math.random() * .06;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.setValueAtTime(vol, t + d - .05); g.gain.linearRampToValueAtTime(0, t + d);
+  s.connect(g).connect(SFX_GAIN); s.start(t, o, d + .01);
+}
+
+/* Puño y patada fuertes: un golpe del archivo del autor, recortado para que no siga sonando */
+function playHeavy(vol = 1) {
+  const a = ac(), S = SAMPLES['sfx_heavy_hit.mp3']; if (!a) return false; if (!S || !S.buf) { playSample('sfx_heavy_hit.mp3', 0); return false; }
+  const t = a.currentTime, d = .5, s = a.createBufferSource(), g = a.createGain(); s.buffer = S.buf; s.playbackRate.value = .97 + Math.random() * .06;
+  g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + d - .16); g.gain.linearRampToValueAtTime(0, t + d);
+  s.connect(g).connect(SFX_GAIN); s.start(t, 0, d + .01); return true;
 }

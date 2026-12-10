@@ -292,7 +292,7 @@ const T_ROWS = [
   ['Espadazo', 'Sabre slash', '刀斬り'], ['SELLOS KAGE', 'KAGE SEALS', '影の印'], ['GRANADA Y TIRO', 'GRENADE & SHOT', 'グレネード＆ショット'], ['BOLA DE DULCE', 'CANDY BALL', 'キャンディボール'], ['RÁFAGA', 'FLURRY', '連打'],
   ['ZARPAZO KITSUNE', 'KITSUNE CLAWS', '狐の爪'], ['TERREMOTO', 'EARTHQUAKE', '地震'], ['PIÑATA DRIVER GIGANTE', 'GIANT PIÑATA DRIVER', 'ジャイアント・ピニャータドライバー'],
   ['¡KAGE: SUJETADO!', 'KAGE: HELD!', '影：拘束！'],
-  ['PAUSA', 'PAUSE', 'ポーズ'], ['MUÑECO', 'DUMMY', 'ダミー'], ['VIDA Y BARRA', 'LIFE & METER', '体力とゲージ'], ['PANTALLA', 'DISPLAY', '表示'], ['GRABAR', 'RECORD', '録画'], ['JUGADOR', 'PLAYER', 'プレイヤー'],
+  ['PLAYER 1', 'PLAYER 1', 'プレイヤー1'], ['PLAYER 2', 'PLAYER 2', 'プレイヤー2'], ['PAUSA', 'PAUSE', 'ポーズ'], ['MUÑECO', 'DUMMY', 'ダミー'], ['VIDA Y BARRA', 'LIFE & METER', '体力とゲージ'], ['PANTALLA', 'DISPLAY', '表示'], ['GRABAR', 'RECORD', '録画'], ['JUGADOR', 'PLAYER', 'プレイヤー'],
   ['También en combate: R o CREATE. Mantén ←/→ al reiniciar para ir a una esquina.', 'Also in a fight: R or CREATE. Hold ←/→ while resetting to go to a corner.', '対戦中もR / CREATEで可能。←/→を押しながらで端へ。'],
   ['Dónde aparecen los dos luchadores al reiniciar la posición.', 'Where both fighters appear when the position is reset.', '位置リセット時に2人が現れる場所。'],
   ['Qué hace el muñeco: quieto, agachado, saltando, CPU…', 'What the dummy does: stand, crouch, jump, CPU…', 'ダミーの動作：立ち、しゃがみ、ジャンプ、CPU…'],

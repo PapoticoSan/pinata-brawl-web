@@ -47,7 +47,7 @@ function rankTab(t) { if (t === RANK.tab) return; RANK.tab = t; SFX.move(); rank
 function rankOpen() { RANK.open = true; RANK.tab = 0; RANK.cur = rankChars().indexOf(rankMine()); rankRender(); $('#rankOv').classList.add('on'); SFX.confirm(); }
 function rankClose() { RANK.open = false; const o = $('#rankOv'); if (o) o.classList.remove('on'); }
 function rankPick() { SET.rankChar = rankChars()[RANK.cur]; saveSettings(); SFX.confirm(); rankSync(); rankClose(); }
-const rankStart = () => !!(kjust.Enter || kjust.NumpadEnter || TOUCH.startJust || padDown(0, 'start') || padDown(1, 'start'));
+const rankStart = () => !!(kjust.Tab || TOUCH.startJust || padDown(0, 'start') || padDown(1, 'start'));
 /* devuelve true si se quedó con la entrada de este paso */
 function rankStep() {
   if (!$('#panel').classList.contains('home')) return false;

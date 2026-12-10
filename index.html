@@ -6,8 +6,8 @@
 <title>Piñata Brawl</title>
 
 <style>
-@font-face{font-family:'DotGothic16';src:url(assets/fonts/dotgothic16-sub.woff2) format('woff2');font-display:swap}
-@font-face{font-family:'Press Start 2P';src:url(assets/fonts/press-start-2p-latin-400-normal.woff2) format('woff2');font-display:block}
+@font-face{font-family:'DotGothic16';src:local('Yu Gothic UI Bold'),local('YuGothic-Bold'),local('Yu Gothic Bold'),local('Meiryo UI Bold'),local('Meiryo Bold'),local('Hiragino Sans W7'),local('HiraginoSans-W7'),local('Noto Sans JP Bold'),local('NotoSansJP-Bold'),local('Noto Sans CJK JP Bold');font-display:swap}   /* sin pixel: el japonés usa una gótica normal en negrita */
+@font-face{font-family:'Press Start 2P';src:url(assets/fonts/barlow-condensed-latin-800-italic.woff2) format('woff2');font-display:block}   /* sin 8 bits: la letra pixel se sustituye por la del menú */
 @font-face{font-family:'Luckiest Guy';src:url(assets/fonts/luckiest-guy-latin-400-normal.woff2) format('woff2');font-display:block}
 @font-face{font-family:'Bangers';src:url(assets/fonts/bangers-latin-400-normal.woff2) format('woff2');font-display:block}
 @font-face{font-family:'Barlow Condensed';font-style:italic;font-weight:500;src:url(assets/fonts/barlow-condensed-latin-500-italic.woff2) format('woff2');font-display:block}
@@ -668,7 +668,7 @@ html body #root #rankBtn i{display:flex;align-items:center;justify-content:cente
 #rankBtn i:after{content:"\2261";font-size:22px}
 #btnBar.ps~#rankBtn i:after{content:"OPTIONS";font-size:15px}
 #btnBar.kb~#rankBtn i{border-radius:6px;border-bottom-width:4px}
-#btnBar.kb~#rankBtn i:after{content:"ENTER";font-size:15px}
+#btnBar.kb~#rankBtn i:after{content:"TAB";font-size:15px}
 #panel.home #rankOv.on{display:flex;position:absolute;inset:0;z-index:20;align-items:center;justify-content:center;background:rgba(6,2,16,.74)}
 #rankOv .box{width:900px;padding:20px 26px 22px;background:rgba(20,6,40,.94);border:2px solid #a83bff;box-shadow:0 0 28px rgba(168,59,255,.55)}
 #rankOv h3{margin:0 0 12px;font-size:28px;letter-spacing:4px;display:flex;justify-content:space-between}
@@ -905,7 +905,7 @@ img.rkword{background:none!important;display:block;max-width:none}
 
   <div id="panel" class="screen panel">
     <div class="bgcycle"></div><div class="rays"></div><div class="floor"></div>
-    <div id="homeArt"><video id="homeVid" muted loop playsinline preload="auto" src="assets/menu_sakura.mp4"></video><img id="homePose" src="assets/menu_pose2.webp" alt=""><img id="homeArc" src="assets/menu_arcade.webp" alt=""><img id="homeVs" src="assets/menu_vs.webp" alt=""><img id="homeLl" src="assets/menu_bg.webp" alt=""></div><div id="btnBar" class="xbox"><span class="bb ok"><i></i><em>ACEPTAR</em></span><span class="sep"></span><span class="bb bk"><i></i><em>ATRÁS</em></span></div>
+    <div id="homeArt"><video id="homeVid" muted loop playsinline preload="auto" src="assets/menu_sakura.mp4"></video><img id="homePose" src="assets/menu_vs.webp" alt=""><img id="homeArc" src="assets/menu_arcade.webp" alt=""><img id="homeVs" src="assets/menu_vs.webp" alt=""><img id="homeLl" src="assets/menu_bg.webp" alt=""><img id="homeStory" src="assets/menu_story.webp" alt=""><img id="homeBolt" src="assets/menu_story_bolt.webp" alt=""><i id="homeFlash"></i></div><div id="btnBar" class="xbox"><span class="bb ok"><i></i><em>ACEPTAR</em></span><span class="sep"></span><span class="bb bk"><i></i><em>ATRÁS</em></span></div>
     <h1></h1><div id="logoBox"><div class="cf"></div><img id="menuLogo" src="assets/logo_anim.gif" alt="Piñata Brawl"></div><div class="items"></div><div class="scroll"><div class="in"></div></div>
     <div class="desc"></div>
     <div class="hint"><b>↑↓</b> elegir · <b>←→</b> cambiar · <b>ENTER / J / ✕</b> aceptar · <b>ESC / K / ○</b> volver · ratón</div>
@@ -913,7 +913,7 @@ img.rkword{background:none!important;display:block;max-width:none}
 
   <div id="sides" class="screen"><canvas></canvas><div class="zone p1"><em></em></div><div class="zone p2"><em></em></div><div class="vs"><img src="assets/vs_logo.webp" alt="VS"></div><div class="devs"></div></div>
   <div id="select" class="screen">
-    <div class="bgcycle"></div><video id="selVid" muted loop playsinline preload="none" src="assets/select_bg.mp4"></video><canvas id="selStage" width="1280" height="720"></canvas>
+    <div class="bgcycle"></div><video id="selVid" muted loop playsinline preload="none" src="assets/select_bg.mp4"></video><canvas id="selStage" width="1280" height="720"></canvas><div id="selLights"><i class="beam"></i><i class="beam"></i><i class="beam"></i><i class="fog"></i><i class="fog b"></i></div>
     <div class="rays"></div><div class="floor"></div><div class="lights"><i></i><i></i><i></i><i></i></div><div class="glow"></div>
     <div id="confs"></div>
     <div class="side p1"><div class="big"><img alt=""><img class="lid" alt=""></div><img class="body" alt=""><div class="letters"></div><div class="prov">MODELO PROVISIONAL</div><div class="soon">PRÓXIMAMENTE</div><div class="stamp">¡LISTO!</div><div class="opts"></div><div class="arch"></div><div class="plate"><span></span></div></div>
@@ -923,7 +923,7 @@ img.rkword{background:none!important;display:block;max-width:none}
     <div class="selTitle">SELECT YOUR PIÑATA</div>
     <div class="modeTag" id="modeTag"></div>
     <div id="selHint">START / P · PAUSA Y CONTROL</div>
-    <button id="selBack" type="button">◀ ATRÁS</button>
+    <button id="selBack" type="button" class="xbox"><i class="g"><svg class="ring" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/></svg><svg class="ringk" viewBox="0 0 70 52"><rect class="ringR" x="3" y="3" width="64" height="46" rx="10" pathLength="132"/></svg></i><span>ATRÁS</span></button>
     <div id="boardShadow"></div>
     <div class="board"><div id="grid"></div></div>
     <div id="stagePick"></div><div class="legend"><b>ENTER</b>/<b>J</b>/<b>✕</b> (LK) elegir · <b>ESC</b>/<b>K</b>/<b>○</b> (MK) volver · ratón o mando PS5/Xbox</div>
@@ -957,8 +957,8 @@ img.rkword{background:none!important;display:block;max-width:none}
   <div id="vs" class="screen">
     <div class="half l"><img alt=""><div class="nm"></div></div>
     <div class="half r"><img alt=""><div class="nm"></div></div>
-    <div class="vsbig"><img src="assets/vs_logo.webp" alt="VS"></div>
-    <div class="mode"></div><div class="stg"></div>
+    <div class="vsbig"><img class="lv" src="assets/vs_logo.webp" alt="VS"><img class="ls" src="assets/vs_logo.webp" alt=""></div><i class="cine t"></i><i class="cine b"></i>
+    <div class="mode"></div><div class="stg"></div><svg class="divl" viewBox="0 0 1280 720" preserveAspectRatio="none"><line x1="708" y1="-10" x2="657" y2="265"/><line x1="622" y1="455" x2="571" y2="730"/></svg><i class="vign"></i><div class="stcard"><small>STAGE</small><canvas width="256" height="112"></canvas><b></b></div><div class="vload"><i></i></div>
   </div>
 
   <img id="vsZoom" src="assets/vs_outline.webp" alt="">
@@ -1001,7 +1001,8 @@ img.rkword{background:none!important;display:block;max-width:none}
 <script>
 /* un color pastel por letra (sin tocar el DOM: Custom Highlight API). Los textos largos y lo seleccionado conservan su color */
 (() => {
-  if (!window.Highlight || !CSS.highlights) return;
+  const PASTEL_LETTERS = false;   // apagado: todas las letras en blanco, como el menú (poner true para volver al color pastel por letra)
+  if (!PASTEL_LETTERS || !window.Highlight || !CSS.highlights) return;
   const root = document.getElementById('root'); if (!root) return;
     const paint = () => {
     const H = [0, 1, 2, 3, 4].map(() => new Highlight()), w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -1028,5 +1029,195 @@ img.rkword{background:none!important;display:block;max-width:none}
   later();
 })();
 </script>
+<style>/* PAUSA de la pelea con el tamaño y aspecto del MENÚ PRINCIPAL, centrada: letras de 25 px, la elegida crece a 42 px con la franja rosa y la barra morada parpadeando */
+html body #root #pause .items{left:0;right:0;top:175px;padding:0;display:flex;flex-direction:column;align-items:center;gap:0;background:none}
+html body #root #pause .it{display:flex;align-items:center;justify-content:center;gap:18px;height:46px;margin:0;padding:0 14px!important;font:italic 800 25px/1.1 'Barlow Condensed','DotGothic16',sans-serif!important;letter-spacing:4px;width:fit-content;border-radius:4px;transform:skewX(-8deg);opacity:1;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.7);background:none;box-shadow:none}
+html body #root #pause .it:before,html body #root #pause .it:after{display:none}
+html body #root #pause .it .v{margin:0;display:flex;align-items:center;gap:8px;letter-spacing:3px;color:#ffd21a}
+html body #root #pause .it .vv{padding:0 4px;white-space:nowrap}
+html body #root #pause .it.sel{font-size:42px!important;padding:0 22px 0 14px!important;background:linear-gradient(90deg,rgba(255,63,192,.28),rgba(255,140,26,.12));box-shadow:inset 4px 0 0 #ff3fc0;animation:pauseGrow .18s ease-out,itPulse 1.6s ease-in-out infinite}
+@keyframes pauseGrow{from{font-size:25px}to{font-size:42px}}
+html body #root #pause .it.sep{margin-top:14px;border-top:0}
+html body #root #pause h2,html body #root #pause h2 *{font-family:'Barlow Condensed','DotGothic16',sans-serif!important;-webkit-text-stroke:0!important;text-shadow:none!important;color:#fff!important;-webkit-text-fill-color:#fff!important;background:none!important;filter:none!important}
+</style>
+<style>/* MENÚ PRINCIPAL: la opción elegida lleva el mismo indicador que la pausa (franja rosa con barra morada a la izquierda, parpadeando) */
+html body #root #panel.home .it.sel{background:linear-gradient(90deg,rgba(255,63,192,.28),rgba(255,140,26,.12));box-shadow:inset 4px 0 0 #ff3fc0;border-radius:4px;padding:0 22px 0 14px!important;margin-left:-14px;width:fit-content;transform:skewX(-8deg);animation:homeGrow .18s ease-out,itPulse 1.6s ease-in-out infinite}
+/* OPCIONES: centrado en la pantalla (también en vertical) */
+html body #root #panel.opts .items{top:calc(50% + 24px)!important;transform:translateY(-50%)}
+</style>
+<style>/* SELECCIÓN: logo de Piñata Brawl arriba al centro, detrás de los personajes */
+html body #root #select img#selLogo{display:block!important;position:absolute;left:50%;top:22px;width:420px;height:auto;transform:translateX(-50%);z-index:0;pointer-events:none;background:radial-gradient(closest-side,rgba(255,63,192,.28),transparent)}   /* logo animado con fuego morado (el de la portada) */
+html body #root #select .selTitle{display:none!important}   /* sin el letrero SELECT YOUR PIÑATA */
+/* nombres: dentro del recuadro de abajo (el tamaño exacto lo ajusta fitSelName) */
+html body #root #select .side .arch{top:592px!important;width:430px!important;font-size:88px!important;white-space:nowrap;line-height:1!important}
+/* destello al cambiar de personaje y oscurecer poco a poco al elegirlo */
+html body #root #select .side .big img{transition:filter .9s ease-in-out}
+html body #root #select .side .big.flash img{animation:selPick .3s ease-out}
+@keyframes selPick{0%{filter:brightness(2.3) saturate(.5)}100%{filter:brightness(1)}}
+html body #root #select .side.ready .big img{filter:brightness(.42) saturate(.85)!important}
+html body #root #select .side.ready .big.flash img{animation:none}
+</style>
+<style>/* PRESENTACIÓN DE RIVALES */
+#talk{position:absolute;inset:0;z-index:40;opacity:0;transition:opacity .35s;background:linear-gradient(180deg,rgba(8,2,20,.35),rgba(8,2,20,.82));overflow:hidden}
+#talk.on{opacity:1}#talk.out{opacity:0}
+#talk .tp{position:absolute;bottom:0;height:640px;width:560px;filter:brightness(.38) saturate(.6);transition:filter .3s,transform .3s}
+#talk .tp img{height:100%;width:100%;object-fit:contain;object-position:50% 100%}
+#talk .tp.l{left:-30px;transform:translateX(-30px)}#talk .tp.r{right:-30px;transform:translateX(30px)}
+#talk .tp.on{filter:none;transform:translateX(0)}
+#talk .tp.l{-webkit-mask-image:linear-gradient(90deg,#000 55%,transparent);mask-image:linear-gradient(90deg,#000 55%,transparent)}
+#talk .tp.r{-webkit-mask-image:linear-gradient(270deg,#000 55%,transparent);mask-image:linear-gradient(270deg,#000 55%,transparent)}
+#talk .box{position:absolute;left:170px;right:170px;bottom:46px;min-height:120px;padding:34px 34px 22px;background:rgba(10,2,26,.9);border-radius:14px;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 0 30px rgba(255,63,192,.45)}
+#talk .nm{position:absolute;top:-22px;left:28px;padding:4px 22px;border-radius:8px;font:italic 800 30px/1.1 'Barlow Condensed',sans-serif;letter-spacing:4px;color:#fff;text-shadow:0 2px 0 #1a0630;transform:skewX(-8deg)}
+#talk .box.r .nm{left:auto;right:28px}
+#talk p{margin:0;font:italic 700 31px/1.25 'Barlow Condensed','DotGothic16',sans-serif;letter-spacing:1px;color:#fff;text-shadow:0 2px 0 #000}
+#talk .skip{position:absolute;right:28px;bottom:12px;font:italic 800 16px 'Barlow Condensed',sans-serif;letter-spacing:3px;color:rgba(255,255,255,.7)}
+</style>
+<style>/* SELECCIÓN, al elegir escenario: sin el cuadro, solo el nombre del escenario abajo al centro (◀ ▶ siguen funcionando); la cuadrícula de personajes desaparece */
+html body #root #select #stagePick{top:592px;left:50%;width:560px;margin-left:-280px;padding:0;background:none;border:0;box-shadow:none}
+html body #root #select #stagePick small,html body #root #select #stagePick em,html body #root #select #stagePick i,html body #root #select #stagePick u{display:none}
+html body #root #select #stagePick div{margin:0;gap:22px}
+html body #root #select #stagePick span{font:italic 800 50px/1.1 'Barlow Condensed',sans-serif;letter-spacing:5px;color:#fff;text-shadow:0 3px 0 #1a0630,0 0 18px rgba(255,63,192,.7);white-space:nowrap}
+html body #root #select #stagePick b{font-size:34px;color:#fff;text-shadow:0 0 12px #ff3fc0}
+html body #root #select .board,html body #root #select #boardShadow{transition:opacity .35s,transform .35s}
+html body #root #select.picking .board,html body #root #select.picking #boardShadow{opacity:0;transform:scale(.92);pointer-events:none}
+/* READY de cada jugador (amarillo J1, rosa J2) */
+html body #root #select .opts .tip img.rdy{display:block;width:280px;max-width:100%;margin:0 auto;animation:rdyIn .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes rdyIn{from{transform:scale(.4) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+</style>
+<style>/* SELECCIÓN DE ESCENARIO: el fondo recorre el escenario muy despacio de izquierda a derecha; sin logo; focos de luz hacia abajo con neblina */
+html body #root #select.picking #selStage.pan{animation:stgPan 26s linear forwards}
+@keyframes stgPan{from{transform:scale(1.35) translateX(160px)}to{transform:scale(1.35) translateX(-160px)}}
+html body #root #select img#selLogo{transition:opacity .4s}
+html body #root #select.picking img#selLogo{opacity:0}
+#selLights{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .8s;overflow:hidden}
+#select.screen.on #selLights{opacity:1}
+html body #root #select.picking #selLights .beam{opacity:0;transition:opacity .6s}   /* focos solo en la selección de piñata */
+html body #root #select #selLights .fog{opacity:0;transition:opacity .8s}
+html body #root #select.picking #selLights .fog{opacity:1}
+html body #root #select.picking #selLights .fog.b{opacity:.6}
+html body #root #select #selLights .beam{position:absolute;top:-60px;width:520px;height:820px;margin-left:-260px;transform-origin:50% 0;background:none;background-image:conic-gradient(at 50% 0,transparent 163deg,rgba(255,170,240,.38) 172deg,rgba(255,240,252,.55) 180deg,rgba(255,170,240,.38) 188deg,transparent 197deg)!important;-webkit-mask-image:linear-gradient(180deg,#000 30%,transparent 95%);mask-image:linear-gradient(180deg,#000 30%,transparent 95%);filter:blur(6px);animation:beamSw 7s ease-in-out infinite alternate}
+html body #root #select #selLights .beam:nth-child(1){left:22%;--a:-14deg;--b:-4deg}
+html body #root #select #selLights .beam:nth-child(2){left:50%;--a:-5deg;--b:5deg;animation-duration:9s;animation-delay:-3s}
+html body #root #select #selLights .beam:nth-child(3){left:78%;--a:4deg;--b:14deg;animation-duration:8s;animation-delay:-5s}
+@keyframes beamSw{from{transform:rotate(var(--a))}to{transform:rotate(var(--b))}}
+html body #root #select #selLights .fog{position:absolute;left:-30%;width:160%;height:340px;bottom:40px;background:radial-gradient(ellipse 30% 45% at 20% 60%,rgba(230,200,255,.32),transparent 70%),radial-gradient(ellipse 28% 40% at 55% 50%,rgba(255,190,240,.28),transparent 70%),radial-gradient(ellipse 32% 48% at 85% 62%,rgba(220,200,255,.32),transparent 70%)!important;filter:blur(14px);animation:fogDrift 30s linear infinite alternate}
+html body #root #select #selLights .fog.b{bottom:150px;opacity:.6;animation-duration:42s;animation-direction:alternate-reverse}
+@keyframes fogDrift{from{transform:translateX(-8%)}to{transform:translateX(8%)}}
+</style>
+<style>/* nombres de la selección sin contorno azul; se ocultan al elegir escenario · VS de la pantalla de carga fijo (sin flotar) */
+html body #root #select .side .arch{-webkit-text-stroke:0!important;text-shadow:0 4px 0 rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.45)!important;transition:opacity .35s}
+html body #root #select.picking .side .arch{opacity:0}
+html body #root #vs .vsbig img{animation:none!important}
+</style>
+<style>/* PORTADA: arte nuevo en lugar de Llamato (el logo, PRESS ANY BUTTON y lo demás siguen igual) */
+html body #root #title #titleArt{position:absolute;left:-20px;top:-10px;height:740px;width:auto;pointer-events:none;transform-origin:35% 60%;animation:titleBreath 3.6s ease-in-out infinite;-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent);mask-image:linear-gradient(90deg,#000 80%,transparent)}
+@keyframes titleBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.012)}}
+</style>
+<style>/* BACK de la selección: botón del mando que se está usando (B / ○ / ESC), sin cuadro; hay que mantenerlo para salir (el círculo se llena) */
+html body #root #select #selBack{display:flex;align-items:center;gap:10px;padding:0;background:none!important;border:0!important;box-shadow:none;filter:none;font:italic 800 26px 'Barlow Condensed',sans-serif;letter-spacing:3px;text-shadow:0 2px 0 #000,0 0 10px rgba(0,0,0,.6)}
+html body #root #select #selBack:hover{filter:brightness(1.2)}
+html body #root #select #selBack .g{position:relative;display:flex;align-items:center;justify-content:center;width:40px;height:40px;box-sizing:border-box;border:3px solid var(--bc,#ff3b3b);border-radius:50%;background:rgba(0,0,0,.55);font:normal 800 21px 'Barlow Condensed',sans-serif;letter-spacing:0;text-shadow:none}
+html body #root #select #selBack.xbox .g{--bc:#ff3b3b}html body #root #select #selBack.xbox .g:after{content:"B"}
+html body #root #select #selBack.ps .g{--bc:#ff4f6a}html body #root #select #selBack.ps .g:after{content:"○";font-size:24px}
+html body #root #select #selBack.kb .g{--bc:#fff;width:58px;border-radius:8px;border-bottom-width:5px;font-size:17px}html body #root #select #selBack.kb .g:after{content:"ESC"}
+html body #root #select #selBack .g:after{font-family:'Barlow Condensed',sans-serif!important;font-style:normal!important;font-weight:800;line-height:1}
+html body #root #select #selBack .ring{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;transform:rotate(-90deg);overflow:visible;pointer-events:none}
+html body #root #select #selBack.kb .ring{width:74px;height:74px;margin:-37px 0 0 -37px}
+html body #root #select #selBack .ring circle{fill:none;stroke:#ff3fc0;stroke-width:4;stroke-linecap:round;stroke-dasharray:132;stroke-dashoffset:132;filter:drop-shadow(0 0 4px #ff3fc0)}
+</style>
+<style>/* PORTADA: al pulsar, el ojo se enciende (versión con el ojo amarillo encima, aparece poco a poco) · logo arriba a la derecha */
+html body #root #title #titleEye{position:absolute;left:-20px;top:-10px;height:740px;width:auto;pointer-events:none;opacity:0;transform-origin:35% 60%;animation:titleBreath 3.6s ease-in-out infinite;-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent);mask-image:linear-gradient(90deg,#000 80%,transparent)}
+html body #root #title.eyeOn #titleEye{opacity:1;transition:opacity .6s ease-in}
+</style>
+<style>/* VS: barras negras de cine y el VS se arma en dos golpes (primero la V, luego la S) */
+html body #root #vs .cine{display:none!important;position:absolute;left:0;right:0;height:62px;background:#000;z-index:8;pointer-events:none;animation:cineIn .45s cubic-bezier(.2,.8,.3,1) both}
+html body #root #vs .stg,html body #root #vs .mode{z-index:9}   /* el nombre del escenario queda sobre la barra negra */
+html body #root #vs .cine.t{top:0;--d:-100%}html body #root #vs .cine.b{bottom:0;--d:100%}
+@keyframes cineIn{from{transform:translateY(var(--d))}}
+html body #root #vs .vsbig{animation:none!important;aspect-ratio:1820/864}
+html body #root #vs .vsbig img{position:absolute;left:0;top:0;width:100%;animation:none!important}
+html body #root #vs .vsbig .lv{clip-path:none!important;animation:none!important}   /* VS entero: sin la línea del corte entre la V y la S */
+html body #root #vs .vsbig .ls{display:none!important}
+@keyframes vsV{from{transform:translate(-160%,-30%) scale(2.6) rotate(-25deg);opacity:0}}
+@keyframes vsS{from{transform:translate(160%,30%) scale(2.6) rotate(25deg);opacity:0}}
+</style>
+<style>/* diálogo de rivales: texto siempre blanco y recto */
+html body #root #talk p{font-family:'Barlow Condensed',sans-serif!important;font-weight:700!important;font-style:normal!important;letter-spacing:.5px!important;color:#fff!important;-webkit-text-fill-color:#fff!important;-webkit-text-stroke:0!important}
+</style>
+<style>/* MENÚ PRINCIPAL · HISTORIA: imagen oscura al pasar por el botón; al aceptar cae un rayo */
+html body #root #homeArt #homeStory,html body #root #homeArt #homeBolt{inset:0;left:0;top:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s ease}
+html body #root #homeArt #homeStory.on{opacity:1}
+html body #root #homeArt #homeBolt.on{opacity:1;transition:opacity .06s}
+html body #root #homeFlash{position:absolute;inset:0;background:#f4e8ff;opacity:0;pointer-events:none}
+html body #root #homeFlash.on{animation:boltFlash .9s ease-out}
+@keyframes boltFlash{0%{opacity:0}6%{opacity:.95}14%{opacity:.15}22%{opacity:.8}45%{opacity:0}100%{opacity:0}}
+html body #root #panel:not(.home) #homeStory{opacity:0!important}
+</style>
+<style>/* MODO HISTORIA: intro en negro */
+html body #root #kombora{position:absolute;inset:0;z-index:60;background:#000;display:none;align-items:center;justify-content:center;text-align:center;color:#fff}
+html body #root #kombora.on{display:flex}
+html body #root #kombora > div{position:absolute;opacity:0;transition:opacity 1s ease}
+html body #root #kombora small{display:block;font:600 20px 'Barlow Condensed',sans-serif;letter-spacing:8px;color:rgba(255,255,255,.65);margin-bottom:10px}
+html body #root #kombora b{display:block;font:800 64px 'Barlow Condensed',sans-serif;letter-spacing:14px;color:#fff}
+html body #root #kombora .k2 b{font-size:58px;letter-spacing:6px;color:#ffd23a}
+html body #root #kombora small,html body #root #kombora b{font-family:'Barlow Condensed',sans-serif!important;font-style:normal!important;background:none!important;-webkit-text-fill-color:currentColor!important;-webkit-text-stroke:0!important;text-shadow:none!important;filter:none!important}
+html body #root #kombora b{color:#fff!important}html body #root #kombora small{color:rgba(255,255,255,.6)!important}html body #root #kombora .k2 b{color:#ffd23a!important}
+html body #root #kombora.s1:not(.s2) .k1{opacity:1}
+html body #root #kombora.s2 .k2{opacity:1;transition-delay:.9s}
+</style>
+<style>/* VS (face off): un poco menos de brillo en los retratos */
+html body #root #vs .half img{filter:brightness(.86) saturate(.95)}
+</style>
+<style>/* perfil y botón de ranked abajo a la derecha: la luna del menú queda libre */
+html body #root #panel #rankCard{top:auto!important;bottom:22px!important}
+html body #root #panel #rankBtn{top:auto!important;bottom:36px!important}
+</style>
+<style>/* FACE OFF: sin el letrero de modo/escenario; los nombres abajo */
+html body #root #vs .stg,html body #root #vs .mode{display:none!important}
+html body #root #vs .nm{top:auto!important;bottom:30px!important}
+</style>
+<style>/* SELECCIÓN: retratos un poco menos brillantes · casillas vacías con estática de TV en movimiento */
+html body #root #select .side .big img{filter:brightness(.86) saturate(.95)}
+html body #root #select .side.ready .big img{filter:brightness(.4) saturate(.8)!important}
+html body #root #select .cell:not(.char){background-color:#1a1030!important;background-image:linear-gradient(rgba(26,10,48,.45),rgba(26,10,48,.45)),url(assets/slot_static.webp)!important;background-size:auto,260px auto!important;animation:slotStatic .45s steps(1) infinite!important}
+@keyframes slotStatic{0%{background-position:0 0,0 0}20%{background-position:0 0,-73px -41px}40%{background-position:0 0,-151px -12px}60%{background-position:0 0,-37px -98px}80%{background-position:0 0,-188px -67px}}
+</style>
+<style>/* BACK con teclado: la carga sigue la forma cuadrada de la tecla ESC */
+html body #root #select #selBack .ringk{display:none;position:absolute;left:50%;top:50%;width:70px;height:52px;margin:-26px 0 0 -35px;overflow:visible;pointer-events:none}
+html body #root #select #selBack.kb .ring{display:none}
+html body #root #select #selBack.kb .ringk{display:block}
+html body #root #select #selBack .ringk rect{fill:none;stroke:#ff3fc0;stroke-width:4;stroke-linecap:round;stroke-dasharray:132;stroke-dashoffset:132;filter:drop-shadow(0 0 4px #ff3fc0)}
+/* COLOR: solo se ve mientras se elige el color · cada opción es una paleta (dulce) con los colores del personaje */
+html body #root #select .opts .row[data-r="color"]:not(.act){display:none!important}
+</style>
+<style>/* PANTALLA DE CARGA VS (boceto): diagonal con línea morada, nombres arriba con PLAYER 1/2, tarjeta del escenario abajo y barra de carga */
+html body #root #vs .half{background-image:repeating-linear-gradient(118deg,rgba(255,255,255,.035) 0 2px,transparent 2px 34px),linear-gradient(135deg,var(--c) 0%,#140726 80%)!important}
+html body #root #vs .half.r{background-image:repeating-linear-gradient(62deg,rgba(255,255,255,.035) 0 2px,transparent 2px 34px),linear-gradient(225deg,var(--c) 0%,#140726 80%)!important}
+html body #root #vs .half img{filter:brightness(.62) saturate(.85)!important}
+html body #root #vs .divl{position:absolute;inset:0;width:1280px;height:720px;z-index:4;pointer-events:none;overflow:visible}
+html body #root #vs .divl line{stroke:#9b5cff;stroke-width:3;filter:drop-shadow(0 0 6px #b27bff) drop-shadow(0 0 14px #7a3cff)}
+html body #root #vs .vign{position:absolute;left:0;right:0;bottom:0;height:300px;z-index:5;pointer-events:none;background:linear-gradient(0deg,rgba(6,2,14,.95) 0%,rgba(6,2,14,.6) 45%,transparent 100%)}
+html body #root #vs .nm{top:30px!important;bottom:auto!important;font:italic 800 68px/0.95 'Barlow Condensed',sans-serif!important;letter-spacing:1px!important;color:#fff!important;-webkit-text-stroke:0!important;text-shadow:0 3px 0 rgba(10,3,24,.85),0 0 18px rgba(0,0,0,.5)!important;z-index:6}
+html body #root #vs .nm small{display:block;font:italic 800 19px/1.2 'Barlow Condensed',sans-serif!important;letter-spacing:5px!important;color:var(--lab)!important;text-shadow:0 2px 0 rgba(10,3,24,.8)!important;margin-bottom:2px}
+html body #root #vs .half.l .nm{left:110px!important;right:auto!important;text-align:left!important;--lab:#8fb2ff}
+html body #root #vs .half.r .nm{right:110px!important;left:auto!important;text-align:right!important;--lab:#b5e88a}
+html body #root #vs .stcard{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+html body #root #vs .stcard small{font:800 14px 'Barlow Condensed',sans-serif!important;letter-spacing:5px!important;color:#c9c2dc!important;text-shadow:none!important}
+html body #root #vs .stcard canvas{width:228px;height:100px;border:2px solid #b9a6e8;border-radius:8px;background:#1a1030;box-shadow:0 6px 18px rgba(0,0,0,.6)}
+html body #root #vs .stcard b{font:800 30px 'Barlow Condensed',sans-serif!important;letter-spacing:2px!important;color:#fff!important;text-shadow:0 2px 0 rgba(10,3,24,.9)!important}
+html body #root #vs .vload{position:absolute;right:64px;bottom:44px;width:120px;height:4px;border-radius:2px;background:rgba(255,255,255,.22);z-index:9;overflow:hidden}
+html body #root #vs .vload i{position:absolute;left:0;top:0;bottom:0;width:0;background:#c6a8ff;box-shadow:0 0 8px #b27bff}
+html body #root #vs.on .vload i,html body #root #vs .vload i.go{animation:vLoad 3.2s linear forwards}
+@keyframes vLoad{to{width:100%}}
+</style>
+<style>/* IDIOMA: sin 8 bits; banderas limpias y letras del menú (Barlow Condensed cursiva, blanca, sin contorno) */
+html body #root #lang h1,html body #root #lang .flag span,html body #root #lang .hint,html body #root #lang .hint *{font-family:'Barlow Condensed','DotGothic16',sans-serif!important;font-style:italic!important;font-weight:800!important;-webkit-text-stroke:0!important;color:#fff!important;-webkit-text-fill-color:#fff!important;text-shadow:0 3px 0 rgba(10,3,24,.85)!important}
+html body #root #lang h1{letter-spacing:6px!important}
+html body #root #lang .flag span{font-size:32px!important;letter-spacing:4px!important}
+html body #root #lang .hint{font-size:22px!important;letter-spacing:3px!important;opacity:.8}
+html body #root #lang .flag svg{width:200px;height:134px;border:3px solid rgba(255,255,255,.25);border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.6)}
+html body #root #lang .flag.sel svg{border-color:#ffd21a;box-shadow:0 0 26px #ff3fc0,0 10px 24px rgba(0,0,0,.6)}
+html body #root #lang .flag.sel span{color:#fff!important;-webkit-text-fill-color:#fff!important}
+</style>
 </body>
 </html>

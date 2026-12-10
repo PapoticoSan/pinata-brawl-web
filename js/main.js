@@ -7,7 +7,7 @@
    ===================================================================== */
 let scene = 'loading', lockT = 0;
 { const v = document.getElementById('selVid'); if (v) { v.loop = true; const go = () => { if (scene === 'select' && !document.hidden && (v.paused || v.ended)) { if (v.ended) v.currentTime = 0; v.play().catch(() => {}); } }; v.addEventListener('ended', go); setInterval(go, 1000); } }
-function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); scene = id; lockT = 6; { const v = $('#selVid'); if (v) { if (id !== 'select') v.pause(); else if (v.paused) v.play().catch(() => {}); } } if (typeof rankClose === 'function') { rankClose(); rankSync(); } if (id === 'panel' && curTrack === 'select') setTrack('menu').catch(() => {}); { const b = $('#btnBar'), h = b && $(id === 'sides' ? '#sides' : '#panel'); if (h && b.parentNode !== h) h.appendChild(b); } $('#root').classList.toggle('menuback', ['panel', 'select', 'ctrl', 'arts', 'stages'].includes(id)); homeArtSync(); }
+function show(id) { if (id === 'title') { const t = document.getElementById('title'); if (t) t.classList.remove('eyeOn'); const bo = document.getElementById('homeBolt'); if (bo) bo.classList.remove('on'); } /* el rayo de HISTORIA se queda hasta volver a la portada */ $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); scene = id; lockT = 6; { const v = $('#selVid'); if (v) { if (id !== 'select') v.pause(); else if (v.paused) v.play().catch(() => {}); } } if (typeof rankClose === 'function') { rankClose(); rankSync(); } if (id === 'panel' && curTrack === 'select') setTrack('menu').catch(() => {}); { const b = $('#btnBar'), h = b && $(id === 'sides' ? '#sides' : '#panel'); if (h && b.parentNode !== h) h.appendChild(b); } $('#root').classList.toggle('menuback', ['panel', 'select', 'ctrl', 'arts', 'stages'].includes(id)); homeArtSync(); }
 /* Fondo del menú principal: el video solo corre mientras se ve (al doble de velocidad: 60 fps × 2 = 120 cuadros por segundo) */
 function homeArtSync() {
   const v = $('#homeVid'), p = $('#panel'); if (!v || !p) return;
@@ -17,6 +17,7 @@ function homeArtSync() {
 function homeArtPick(L) {   // menú principal: siempre Karameru y Minty (las otras imágenes quedan sin usar)
   const a = $('#homeArc'), b = $('#homeVs'), c = $('#homeLl'); if (!a || !b || !c || !$('#panel').classList.contains('home') || L.box !== $('#panel .items')) return;
   { const k = $('#homeK'), t = $('#homeT'); try { if (k && !k.src && typeof idleSelURL === 'function') k.src = idleSelURL('kara', 1) || pixURL('kara'); if (t && !t.src) t.src = pixURL('kat'); } catch (e) {} }   // personajes del menú: sprites con fondo transparente
+  { const st = $('#homeStory'), bo = $('#homeBolt'); if (STORY_IN) { if (st) st.classList.add('on'); if (bo) bo.classList.add('on'); } else { const main = PANEL_TITLE === 'PIÑATA BRAWL'; if (st) st.classList.toggle('on', main && L.idx === 1); if (bo && !BOLT_T && (!main || L.idx !== 1)) bo.classList.remove('on'); } }   // Shin Sinamura solo en HISTORIA (nunca en VERSUS, ENTRENAMIENTO…)   // HISTORIA: silueta; el rayo de Shin Sinamura solo vive dentro de HISTORIA y sus submenús   // HISTORIA: imagen oscura
   const art = 'vs'; a.classList.toggle('on', art === 'arc'); b.classList.toggle('on', art === 'vs'); c.classList.toggle('on', art === 'llama');
 }
 const PLAYABLE = Object.keys(CHARS).filter(k => CHARS[k].playable);
@@ -29,7 +30,7 @@ const G = { recSlots: [null, null, null, null, null], playOn: [false, false, fal
   stage: 'carnival', tset: { dummy: 'stand', block: 'none', refill: true, meter: 'inf', boxes: false, reset: 'center' },
   arc: null,
 };
-const MODE_NAME = { arcade: 'ARCADE', versus: 'VERSUS', cpu: 'VERSUS CPU', training: 'ENTRENAMIENTO', fiesta: 'PRÁCTICA FIESTALITY', tutorial: 'TUTORIAL', cpucpu: 'CPU VS CPU', online: 'ONLINE' };
+const MODE_NAME = { story: 'HISTORIA', arcade: 'ARCADE', versus: 'VERSUS', cpu: 'VERSUS CPU', training: 'ENTRENAMIENTO', fiesta: 'PRÁCTICA FIESTALITY', tutorial: 'TUTORIAL', cpucpu: 'CPU VS CPU', online: 'ONLINE' };
 
 /* =====================================================================
    LISTAS DE MENÚ (sirven para menú, opciones, pausa y resultados)
@@ -74,7 +75,9 @@ function listUpdate(L, I) {
 }
 let PANEL = null, credY = 0;
 function curList() { if (typeof OV !== 'undefined' && OV.list) return OV.list; if (scene === 'panel') return PANEL; if (scene === 'fight' && FT) return FT.list; return null; }
+let PANEL_TITLE = '';
 function openPanel(title, items, back, opt = {}) {
+  PANEL_TITLE = title;
   show('panel'); { for (const id of ['#netfaces', '#netinfo']) { const el = $(id); if (el) el.remove(); } $('#panel').classList.remove('netroom'); } $('#panel h1').textContent = title; $('#panel').classList.toggle('logo', !!opt.logo); $('#panel').classList.toggle('opts', !!opt.opts); const sub = opt.sub != null; $('#panel').classList.toggle('home', !!opt.home || sub); $('#panel').classList.toggle('sub', sub); if (opt.home) MAIN_LABELS = items.map(i => i.label); homeGhost(sub ? opt.sub : -1); homeArtSync();
   const sc = $('#panel .scroll'); sc.classList.toggle('on', !!opt.scroll);
   if (opt.scroll) { const inn = sc.querySelector('.in'); inn.innerHTML = opt.scroll; inn.style.top = '0px'; credY = 0; }
@@ -101,13 +104,14 @@ function buildLogoConfetti() {
     e.style.animationDuration = (2.2 + Math.random() * 2) + 's'; e.style.animationDelay = (-Math.random() * 4) + 's'; box.appendChild(e);
   }
 }
+let STORY_IN = 0;   // dentro de HISTORIA: el fondo del rayo no cambia
 function mainMenu(idx = 0) { DEVMAP = null; if (G.p1) G.p1.cpu = false;
   G.trials = false;
   buildLogoConfetti();
   if (curTrack !== 'menu') setTrack('menu').catch(() => {});
   openPanel('PIÑATA BRAWL', [
     { label: 'ARCADE', desc: 'Arcade, modo supervivencia y minijuegos.', act: () => arcadeMenu() },
-    { label: 'HISTORIA', desc: 'El modo historia de Piñata Brawl.', act: () => storyMenu() },
+    { label: 'HISTORIA', desc: 'El modo historia de Piñata Brawl.', act: () => storyBolt(storyMenu) },
     { label: 'VERSUS', desc: 'Combate local (otro jugador o la CPU) u online.', act: () => versusHub() },
     { label: 'ENTRENAMIENTO', desc: 'Práctica libre, trials, práctica de Fiestality, tutorial y guía.', act: () => trainingMenu() },
     { label: 'GALERÍA', desc: 'Arte, piñatas y extras del juego.', act: soonMsg },
@@ -115,7 +119,7 @@ function mainMenu(idx = 0) { DEVMAP = null; if (G.p1) G.p1.cpu = false;
     { label: 'CRÉDITOS', desc: '', act: credits },
     { label: 'SALIR AL ESCRITORIO', desc: 'Cierra el juego y vuelve al escritorio.', act: quitToDesktop },
   ], () => { show('title'); if (curTrack !== 'menu') setTrack('menu').catch(() => {}); }, { logo: true, home: true, top: '150px' });
-  PANEL.idx = idx; listRender(PANEL);
+  STORY_IN = 0; PANEL.idx = idx; listRender(PANEL);
 }
 /* Opciones que todavía no existen: avisan y no hacen nada más */
 function soonMsg() { SFX.deny(); netToast('PRÓXIMAMENTE'); }
@@ -131,9 +135,11 @@ function arcadeMenu(idx = 0) {
   PANEL.idx = idx; listRender(PANEL);
 }
 function storyMenu(idx = 0) {
+  STORY_IN = 1;
   menuMusic();
   openPanel('HISTORIA', [
-    { label: 'NUEVA PARTIDA', desc: 'Empieza la historia desde el principio. (Próximamente)', act: soonMsg },
+    { label: 'NUEVA PARTIDA', desc: 'Empieza la historia desde el principio.', act: () => storyStart(1) },
+    ...(storyLevel() > 1 ? [{ label: 'CONTINUAR', desc: 'Sigue la historia desde el capítulo ' + storyLevel() + '.', act: () => storyStart(storyLevel()) }] : []),
     { label: 'CAPÍTULOS', desc: 'Vuelve a jugar cualquier capítulo que ya hayas superado. (Próximamente)', act: soonMsg },
     { label: 'VOLVER', act: () => mainMenu(1) },
   ], () => mainMenu(1), { logo: true, sub: 1 });
@@ -431,7 +437,7 @@ function credits() {
    SELECCIÓN DE PERSONAJE (cuadrícula 3x3 en perspectiva)
    ===================================================================== */
 const GCOLS = 3;
-const S = { p1: { cur: 3, done: false, step: 0, color: 0, ctrl: 'AUTO' }, p2: { cur: 4, done: false, human: false, step: 0, color: 0, ctrl: 'AUTO' } };
+const S = { p1: { cur: 3, done: false, step: 0, color: 0, ctrl: 'AUTO' }, p2: { cur: 5, done: false, human: false, step: 0, color: 0, ctrl: 'AUTO' } };
 /* Colores de cada luchador: 0 original · 1 alterno (en caché) · 2 y 3 se tiñen al dibujar */
 const PALETTES = [{ hue: 0, name: 'ORIGINAL' }, { hue: 160, name: 'COLOR 2' }, { hue: 95, name: 'COLOR 3' }, { hue: 255, name: 'COLOR 4' }];
 function setFighterColor(f, c) { f.alt = c === 1; f.hue = [0, 0, 95, 255][c] || 0; }
@@ -450,12 +456,12 @@ function renderOpts(p) {   // panel de color y control de cada jugador en la sel
   if (p === 'p2' && cpuPick()) {   // rival CPU: elige el nivel; el control es siempre NORMAL
     o.innerHTML = `<div class="row${st.step === 1 && !st.done ? ' act' : ''}" data-r="lvl"><span>NIVEL</span><b data-d="-1">◀</b><em class="t">${cpuLvName(SET.cpuLevel)}</em><b data-d="1">▶</b></div>` +
       `<div class="row"><span>CONTROL</span><b></b><em class="t">NORMAL</em><b></b></div>` +
-      `<div class="tip">${st.done ? '¡LISTO!' : st.step === 1 ? '←/→ DIFICULTAD · ACEPTAR' : ''}</div>` + btns;
+      `<div class="tip">${st.done ? `<img class="rdy" src="assets/ready_${p}.png" alt="READY">` : st.step === 1 ? '←/→ DIFICULTAD · ACEPTAR' : ''}</div>` + btns;
     for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = palFilter(st.color) || '';
     return;
   }
   o.innerHTML = `<div class="row${st.step === 1 && !st.done ? ' act' : ''}" data-r="color"><span>COLOR</span><b data-d="-1">◀</b><em>${sw}</em><b data-d="1">▶</b></div>` +
-    `<div class="tip">${st.done ? '¡LISTO!' : st.step === 1 ? '←/→ COLOR · ACEPTAR' : st.step === 2 ? (st.ctrl === 'AUTO' ? 'ESPECIALES CON UN BOTÓN' : 'COMANDOS CLÁSICOS') : ''}</div>` + btns;
+    `<div class="tip">${st.done ? `<img class="rdy" src="assets/ready_${p}.png" alt="READY">` : st.step === 1 ? '←/→ COLOR · ACEPTAR' : st.step === 2 ? (st.ctrl === 'AUTO' ? 'ESPECIALES CON UN BOTÓN' : 'COMANDOS CLÁSICOS') : ''}</div>` + btns;
   for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = palFilter(st.color) || '';
 }
 /* clic o toque en el panel: flechas, muestras de color, control, ACEPTAR y ATRÁS (sin teclado) */
@@ -524,7 +530,7 @@ const SEL_FRAME = {
   llama: { img: 'l_big_sel', noLid: 1, w: 1254, h: 1254, fx: 560, fy: 420, s: .6, y: 240 },
   kat: { img: 't_big_sel', noLid: 1, w: 1254, h: 1254, fx: 510, fy: 430, s: .6, y: 240 },
   yogetta: { img: 'y_big_sel', w: 437, h: 580, fx: 260, fy: 218, s: 1.17, y: 270 },
-  pig: { noLid: 1, w: 1122, h: 1402, fx: 640, fy: 330, s: .52, y: 230 },   // JABARU
+  pig: { noLid: 1, w: 1122, h: 1402, fx: 640, fy: 330, s: .52, y: 172 },   // JABARU (más arriba: las orejas tocan el borde)
   gator: { img: 'g_big_sel2', noLid: 1, w: 1254, h: 1254, fx: 760, fy: 200, s: .6, y: 135 },   // más alto que la fórmula: la cresta casi toca el borde de arriba
   skull: { img: 's_big_sel', noLid: 1, w: 1254, h: 1254, fx: 620, fy: 460, s: .58, y: 180 },
 };
@@ -543,6 +549,12 @@ function frameBig(bi, id, face) {
   Object.assign(bi.style, { width: w + 'px', height: h + 'px', left: left + 'px', top: top + 'px' });
   if (fade.length) { bi.style.maskImage = bi.style.webkitMaskImage = fade.join(); bi.style.maskComposite = 'intersect'; bi.style.webkitMaskComposite = 'source-in'; }
 }
+/* el nombre cabe en su recuadro de abajo: máx. 430 × 92 px (coordenadas del juego) */
+function fitSelName(el) {
+  if (!el) return; el.style.setProperty('font-size', '88px', 'important');
+  const r = document.createRange(); r.selectNodeContents(el); const w = r.getBoundingClientRect().width, k = ($('#root').getBoundingClientRect().width || 1280) / 1280;
+  if (w > 0 && w / k > 430) el.style.setProperty('font-size', Math.floor(88 * 430 / (w / k)) + 'px', 'important');
+}
 function refreshSel(p, anim) {
   autoSelColors();
   const id = GRID[S[p].cur], ch = CHARS[id], side = $('.side.' + p), face = p === 'p1' ? 1 : -1;
@@ -558,6 +570,8 @@ function refreshSel(p, anim) {
   const ps = side.querySelector('.plate span'); ps.textContent = ch.name; ps.style.fontSize = Math.min(58, Math.round(560 / ch.name.length)) + 'px';
   const r = ch.rating;
   side.querySelector('.arch').textContent = ch.name;   // abajo va el nombre (la dificultad está quitada por ahora)
+  fitSelName(side.querySelector('.arch'));
+  if (anim && !S[p].done) { const bg = side.querySelector('.big'); bg.classList.remove('flash'); void bg.offsetWidth; bg.classList.add('flash'); }   // destellito al moverse entre personajes
   if (anim) for (const el of [big, body]) { el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); }
   for (const q of ['p1', 'p2']) {
     const c = $('#cur_' + q), pos = cellPos(S[q].cur); c.style.left = pos.x + 'px'; c.style.top = pos.y + 'px';
@@ -603,6 +617,7 @@ function stepBack(p) { S[p].step--; SFX.back(); renderOpts(p); refreshSel(p, fal
 function enterSelect() {
   if (curTrack !== 'select') setTrack('select').catch(() => {});
   playAnnouncer('vo_select.ogg?v=2');   // voz «select piñata» con efecto de megáfono
+  try { crowdSwell(.5, 4, 2.2); } catch (e) {}   // el público suena al entrar a la selección y se apaga poco a poco
   S.p2.human = (G.mode === 'versus');
   S.p1.done = false; S.p2.done = soloPick(); S.p1.step = S.p2.step = 0; S.stagePick = false; stagePickRender(); selStageBg(); renderOpts('p1'); renderOpts('p2');
   $$('.side').forEach(s => s.classList.remove('ready'));
@@ -620,12 +635,15 @@ function selBack() {
   }
   if (S.p1.done) return unconfirm('p1');
   if (S.p1.step) return stepBack('p1');
-  SFX.back(); backFromSelect();
+  // sin nada elegido: para salir hay que MANTENER (ver backHoldStep)
 }
+$('#selBack').addEventListener('pointerdown', e => { if (e.button > 0) return; BACK_MOUSE = true; if (selAtStart()) BACK_HOLD = 1; });
+addEventListener('pointerup', () => { BACK_MOUSE = false; }); addEventListener('pointercancel', () => { BACK_MOUSE = false; });
 $('#selBack').addEventListener('click', e => { e.stopPropagation(); e.currentTarget.blur(); selBack(); });
 function selectStep() {
   // sin parpadeo en la selección
   if (lockT) return;
+  if (backHoldStep()) return;
   if (S.stagePick) {
     const I = menuInput(-1);
     if (I.left || I.up) stagePickMove(-1); else if (I.right || I.down) stagePickMove(1); else if (I.ok) stagePickOk();
@@ -643,11 +661,11 @@ function selectStep() {
   };
   const back = (p, I) => I.back && S[p].step > 0 && !S[p].done ? (stepBack(p), true) : false;
   if (human2) {
-    if (!S.p1.done) { if (back('p1', i1)) return; if (i1.back && !S.p2.done && !S.p2.step) { SFX.back(); return backFromSelect(); } drive('p1', i1); } else if (i1.back) unconfirm('p1');
+    if (!S.p1.done) { if (back('p1', i1)) return; if (i1.back && !S.p2.done && !S.p2.step) return; drive('p1', i1); } else if (i1.back) unconfirm('p1');
     if (!S.p2.done) { if (!back('p2', i2)) drive('p2', i2); } else if (i2.back) unconfirm('p2');
     return;
   }
-  if (!S.p1.done) { if (back('p1', i1)) return; if (i1.back) { SFX.back(); return backFromSelect(); } drive('p1', i1); }
+  if (!S.p1.done) { if (back('p1', i1)) return; if (i1.back) return; drive('p1', i1); }   // salir: mantener
   else if (soloPick()) { if (i1.back) unconfirm('p1'); }
   else if (!S.p2.done) { if (back('p2', i1)) return; if (i1.back) unconfirm('p1'); else drive('p2', i1); }
   else if (G.mode === 'training' && i1.back) unconfirm('p2');
@@ -777,6 +795,7 @@ function selStageBg() {
   const id = G.stage && STAGES.some(s => s.id === G.stage) ? G.stage : STAGES[0].id, cv = $('#selStage'); if (!cv) return;
   if (!SEL_BG[id]) { try { SEL_BG[id] = stageThumb(id, 1280, 720); } catch (e) { return; } }
   const x = cv.getContext('2d'); x.clearRect(0, 0, 1280, 720); x.drawImage(SEL_BG[id], 0, 0);
+  cv.classList.remove('pan'); void cv.offsetWidth; cv.classList.add('pan');   // vuelve a empezar el paneo con cada escenario
 }
 function stagePickRender() {
   const b = $('#stagePick'), s = STG_LIST[STG_I]; b.classList.toggle('on', !!S.stagePick); $('#select').classList.toggle('picking', !!S.stagePick);
@@ -853,11 +872,11 @@ function vsWhoosh() {   // acercamiento: ruido filtrado que sube de tono y volum
 }
 function vsTransition() {
   try { vsWhoosh(); } catch (e) {}
-  startFight();
+  startFight(); if (FT && !FT.net) FT.vsHold = true; talkStart();   // rivales: presentación con diálogo antes del combate (se puede saltar)
   const v = $('#vs'), f = $('#fight'), o = $('#vsZoom'), t0 = performance.now();
   const CX = 942, CY = 434, BASE = 420 / 1821;   // centro de la silueta (se expande parejo, sin irse hacia abajo) · tamaño inicial
   v.classList.add('under'); f.classList.add('over'); o.style.display = 'block';
-  const end = () => { v.classList.remove('under'); f.classList.remove('over'); f.style.clipPath = ''; o.style.display = 'none'; };
+  const end = () => { if (FT) FT.vsHold = false; v.classList.remove('under'); f.classList.remove('over'); f.style.clipPath = ''; o.style.display = 'none'; };
   const step = () => {
     const p = clamp((performance.now() - t0) / VS_TIME, 0, 1);
     if (p >= 1 || scene !== 'fight') return end();
@@ -881,12 +900,13 @@ function enterVS() {
   };
   portrait(li, a, 1); portrait(ri, b, -1);
   ri.style.filter = a.id === b.id ? 'hue-rotate(160deg) saturate(1.2)' : '';
-  v.querySelector('.l .nm').textContent = a.name; v.querySelector('.r .nm').textContent = b.name;
+  v.querySelector('.l .nm').innerHTML = '<small>' + (G.p1.cpu ? 'CPU' : 'PLAYER 1') + '</small>' + a.name; v.querySelector('.r .nm').innerHTML = '<small>' + (G.p2.cpu ? 'CPU' : 'PLAYER 2') + '</small>' + b.name;
   const st = STAGES.find(s => s.id === G.stage);
   v.querySelector('.stg').textContent = '— ' + st.name + ' —';
+  { const sc = v.querySelector('.stcard'); sc.querySelector('b').textContent = st.name; const cv = sc.querySelector('canvas'), x = cv.getContext('2d'); x.clearRect(0, 0, 256, 112); try { if (!SEL_BG[st.id]) SEL_BG[st.id] = stageThumb(st.id, 1280, 720); x.drawImage(SEL_BG[st.id], 0, 24, 1280, 560, 0, 0, 256, 112); } catch (e) {} const ld = v.querySelector('.vload i'); ld.classList.remove('go'); void ld.offsetWidth; ld.classList.add('go'); }   // tarjeta del escenario + barra de carga
   v.querySelector('.mode').textContent = MODE_NAME[G.mode] + (G.mode === 'arcade' ? ` · COMBATE ${G.arc.idx + 1} DE ${G.arc.ladder.length}` : '') + (G.mode === 'cpucpu' ? ` · ${cpuLvName(CPU_MAX)}` : G.p1.cpu ? ` · J2 ${G.p2.ctrl}` : ` · J1 ${G.p1.ctrl}` + (G.p2.cpu ? '' : ` · J2 ${G.p2.ctrl}`));
   v.querySelectorAll('.half,.vsbig,.stg').forEach(el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
-  show('vs'); tone(110, .5, 'sawtooth', .15, .5); setTimeout(() => SFX.hitH(), 700);
+  show('vs'); tone(110, .5, 'sawtooth', .15, .5); SFX.vsDrop();   // VS completo de una vez, con su sonido
   setTimeout(() => { if (scene === 'vs') vsTransition(); }, 3200);
 }
 
@@ -953,7 +973,8 @@ function fsActFX(s, e) {
     case 'slash': {   // garrazos de lado a lado: cada pasada deja un tajo cruzado en la dirección en que va
       const L = fighterOf(s, e.l), keep = w.facing; w.facing = e.side || w.facing;
       SFX.whoosh(); playHit('H', e.n & 1, e.n + 1); clawFX(w, e.x, e.y, true); if (e.big) { w.facing = -w.facing; clawFX(w, e.x, e.y - 30, true); clawFX(w, e.x, e.y + 30, true); }
-      w.facing = keep; sparks(e.x, e.y, col, e.big ? 26 : 12); candyBurst(e.x, e.y, e.big ? 14 : 5, e.side || 1, e.big ? 1.6 : 1, L.id);
+      w.facing = keep; if (w.id === 'kat') clawX(e.x, e.y, e.side || 1, e.big ? 1.5 : 1, !!e.big);   // FIESTALITY de Minty: zarpazo rojo en X
+      sparks(e.x, e.y, col, e.big ? 26 : 12); candyBurst(e.x, e.y, e.big ? 14 : 5, e.side || 1, e.big ? 1.6 : 1, L.id);
       FX.push({ k: 'hitfx', x: e.x, y: e.y, dir: e.side || 1, age: 0, life: 20, sc: e.big ? 1.4 : .9 }); L.flash = 4; shake(e.big ? 14 : 6); rumbleSide(e.l, .6, .7, 120);
       if (e.big && !SET.reduceFlash) whiteout = 4; break;
     }
@@ -984,8 +1005,8 @@ function handleEvents(s) {
         else if (e.n === 2) { hudAnim = { k: 'title', row: 1, t: 0, hold: 1100, y: 290 }; vo('round2', 'Round two!'); }
         else { banner = { t: 'ROUND ' + e.n, big: 96, t0: FT.tick, dur: 70, y: 290 }; if (SET.announcer) announce('Round ' + e.n); }
         break;
-      case 'brawl': hudAnim = { k: 'brawl', t: 0, y: 300 }; SFX.start(); crowdSwell(.8, 4.5); vo('brawl', 'Brawl!'); break;   // el público suena de fondo mientras se dice BRAWL
-      case 'super': { const f = fighterOf(s, e.f); if (typeof PFX !== 'undefined' && PFX[e.f]) PFX[e.f].sup = FT.tick; if (e.quiet) { SFX.whoosh(); break; } superCut = { f, name: e.name, t: 0, demon: !!e.demon }; SFX.superFx();
+      case 'brawl': hudAnim = { k: 'brawl', t: 0, y: 300 }; SFX.start(); crowdSwell(.8, 3.2, 2.4); vo('brawl', 'Brawl!'); break;   // el público suena mientras se dice BRAWL y se apaga poco a poco (2,4 s) en vez de quedarse sonando
+      case 'super': { const f = fighterOf(s, e.f); if (typeof PFX !== 'undefined' && PFX[e.f]) PFX[e.f].sup = FT.tick; if (e.quiet) { SFX.whoosh(); break; } superCut = { f, name: e.name, t: 0, demon: !!e.demon }; playFx('sfx_super_launch.mp3', 1, 1, () => SFX.superFx());   // sonido del super (archivo del autor)
         if (e.name === 'LAST BULLET') { playSample('sfx_reload1', 1); setTimeout(() => playSample('sfx_cock', 1), 420); }   // recarga y amartilla durante la animación
         rumbleSide(e.f, .5, 1, 400); paper(f.x, f.y - f.h * .6, 30, f.facing); break; }
       case 'special': SFX.whoosh(); break;
@@ -1057,10 +1078,12 @@ function handleEvents(s) {
       case 'hit': { if (typeof PFX !== 'undefined' && PFX[e.f]) { const P = PFX[e.f]; P.last = e.isSuper ? 'super' : 'normal'; P.hurt = FT.tick; P.hurtAmp = SET.reduceMotion ? 0 : e.isSuper ? 22 : e.str === 'H' ? 16 : e.str === 'M' ? 10 : 6; }   // cara de daño y temblor del retrato
         const d = fighterOf(s, e.f), str = e.isSuper ? 'H' : e.str || 'M';
         d.flash = 6; clawFX(fighterOf(s, e.a), e.x, e.y, true);
+        { const at = fighterOf(s, e.a); if (at.id === 'kat' && !e.proj && (e.isSuper || e.str === 'H') && !(FT.clawXT > FT.tick - 7)) { FT.clawXT = FT.tick; clawX(contactX(s, e.f, e.x), e.y, e.dir || at.facing, e.isSuper ? 1.15 : .9); } }   // MINTY: marca de garra roja en X en súpers y golpes fuertes
+        { const at = fighterOf(s, e.a); if (at.id === 'kat' && at.ch.clawFx && at.move && (at.move.special || at.move.isSuper) && at.ch.clawFx[at.moveId] != null && (at.clawHits = (at.clawHits || 0) + 1) > 1) playClaw(); }   // golpes siguientes del mismo zarpazo: un corte por golpe
         if (e.pkind === 'grenade') { playSample('sfx_boom', 1, SFX.boom); FX.push({ k: 'gun', x: e.x, y: e.y - 20, dir: 1, f0: 2, f1: 11, life: 34, max: 34, sc: 2.3 }); shake(10); }
         else if (e.pkind === 'blast') {}
         else if (e.proj && fighterOf(s, e.a).ch.gun) FX.push({ k: 'gun', x: e.x, y: e.y, dir: e.dir || 1, f0: 2, f1: 11, life: 30, max: 30, sc: 1.3 });
-        if (FT.noHitSfx !== FT.tick) playHit(str, e.kick, e.combo); SFX.wrapper();   // el 3er golpe del SUGAR IMPACT trae su propio sonido
+        if (FT.noHitSfx !== FT.tick && !(e.str === 'H' && !e.isSuper && !e.special && !e.proj && playHeavy())) playHit(str, e.kick, e.combo);   // puño/patada fuerte: sonido del autor SFX.wrapper();   // el 3er golpe del SUGAR IMPACT trae su propio sonido
         { const at = fighterOf(s, e.a); if (at.hp > 0 && at.hp <= RAGE_HP) {   // MODO INSULIN: los golpes suenan como estruendos, más fuertes y graves
           const k = str === 'H' || e.isSuper ? 1.4 : str === 'M' ? 1.15 : 1;
           tone(38, .55, 'sawtooth', .26 * k, -18); tone(24, .8, 'sine', .55 * k, -6); tone(30, .6, 'square', .12 * k, -10); noise(.34, .34 * k, 80); if (str !== 'L') { noise(.65, .26 * k, 55, .04); tone(30, .95, 'triangle', .4 * k, -9, .05); tone(19, 1, 'sine', .45 * k, -4, .08); }
@@ -1184,6 +1207,8 @@ function drawTutorial() {
 
 /* ---------- Paso del combate ---------- */
 function fightStep() {
+  if (FT.vsHold) return;   // el ROUND 1 espera a que el VS salga del todo de la pantalla
+  if (FT.talk) { talkStep(); return; }   // presentación de rivales: la pelea espera
   const s = FT.sim;
   // superposiciones: lista de movimientos, pausa, resultados
   if (FT.view === 'moves') { const I = menuInput(-1); if (I.back || I.ok || I.start || pointerJust) { SFX.back(); $('#moves').classList.remove('on'); FT.view = 'pause'; openPause(); } return; }
@@ -1251,7 +1276,7 @@ function fightStep() {
   FT.demonOn = [s.p1, s.p2].some(f => f.move && f.move.type === 'demon' && f.cineOn);   // RAGING DRAGON en curso: pantalla negra
   FT.demonA = (FT.demonA || 0) + ((FT.demonOn ? 1 : 0) - (FT.demonA || 0)) * (FT.demonOn ? .5 : .35);
   handleEvents(s);
-  for (const f of [s.p1, s.p2]) if (f.state === 'attack' && f.move && f.ch.clawFx && (f.move.special || f.move.isSuper) && f.mf >= (f.move.st || 1)) { const tag = f.moveId + ':' + (f.t - f.mf); if (f.fxTag !== tag) { f.fxTag = tag; clawFX(f, f.x + f.facing * (f.hw + 70), f.y - f.h * .55, false); } }
+  for (const f of [s.p1, s.p2]) if (f.state === 'attack' && f.move && f.ch.clawFx && (f.move.special || f.move.isSuper) && f.mf >= (f.move.st || 1)) { const tag = f.moveId + ':' + (f.t - f.mf); if (f.fxTag !== tag) { f.fxTag = tag; clawFX(f, f.x + f.facing * (f.hw + 70), f.y - f.h * .55, false); if (f.id === 'kat') { f.clawHits = 0; playClaw(); } } }   // cada zarpazo de Minty: un corte del archivo del autor
   if (FT === null) return;
   if (s.phase === 'intro' && s.phaseT === 1 && s.round > 1) { FX = []; CANDIES = CANDIES.filter(c => c.ground); SHARDS = []; RINGS = []; NOTICES = []; banner = null; }
   if (FT.tut) { tutFrame(s); if (FT === null) return; }
@@ -1435,6 +1460,13 @@ function showResults() {
   const cfg = FT.cfg;
   const replayIt = { label: 'VER REPETICIÓN', desc: 'Reproduce el combate a partir de las entradas guardadas y comprueba que el resultado sea idéntico.', act: () => { beginSim(cfg, rec.map(x => x.slice())); FT.replayOf = recInfo; } };
   if (FT.net) items.push(...netResultItems());
+  else if (G.mode === 'story') {
+    const won = w && w.side === 1, n = G.storyLv;
+    if (won && n < STORY.length) { storySave(n + 1); items.push({ label: 'SIGUIENTE CAPÍTULO', act: () => { FT = null; storyStart(n + 1); } }); }
+    else if (won) { storySave(STORY.length); items.push({ label: 'CONTINUARÁ...', desc: 'Has terminado los capítulos disponibles.', act: () => { FT = null; storyMenu(); } }); }
+    else items.push({ label: 'REINTENTAR', act: () => { FT = null; startFight(); } });
+    items.push(replayIt, { label: 'MENÚ PRINCIPAL', act: () => { FT = null; mainMenu(1); } });
+  }
   else if (G.mode === 'arcade') {
     const won = w && w.side === 1;
     if (won && G.arc.idx < G.arc.ladder.length - 1) items.push({ label: 'SIGUIENTE COMBATE', act: () => { G.arc.idx++; FT = null; nextArcade(); } });
@@ -1588,8 +1620,7 @@ function pixelFlags() {   // convierte las banderas a píxel (32 bits): se dibuj
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
   });
 }
-function enterLang() {
-  pixelFlags();
+function enterLang() {   // banderas limpias (ya no se pasan a píxel)
   show('lang'); LANG_I = Math.max(0, LANGS.findIndex(l => l.id === LANG)); refreshLang();
   $$('#lang .flag').forEach((f, i) => { f.onpointerenter = () => { if (MOUSE_ON && LANG_I !== i) { LANG_I = i; SFX.move(); refreshLang(); } }; f.onpointerdown = e => { e.preventDefault(); ac(); LANG_I = i; refreshLang(); confirmLang(); }; });
 }
@@ -1630,6 +1661,7 @@ function drawLids(x) {
    el logo (lado derecho) no se mueve. Los párpados siguen el mismo movimiento. */
 let titleCover = null, titleTick = 0, titleBgT = -1;
 function drawTitle() {
+  if ($('#titleArt')) return;   // la portada usa ahora una imagen fija (el video de Llamato ya no se dibuja)
   const v = $('#title .fgv'), c = $('#titlecv'), x = c.getContext('2d');
   if (!v || v.readyState < 2) return;
   if ((++titleTick & 1) && !blinkT) return;   // a 30 cuadros por segundo (el video y la respiración no necesitan más)
@@ -1667,7 +1699,8 @@ function titleStep() {
     if (titleGo) { if (--titleGo === 0) { flash(); $('#press').classList.remove('fast'); mainMenu(); } return; }
   if (lockT || !anyInputPressed) return;
   if (audioLocked) { audioLocked = false; $('#sndHint').classList.remove('on'); setTrack('menu').catch(() => {}); lockT = 15; return; }
-  SFX.start(); $('#press').classList.add('fast'); titleGo = 40;
+  SFX.press(); $('#press').classList.add('fast'); $('#title').classList.add('eyeOn');
+  titleGo = 40;   // (la risa ahora suena al aceptar HISTORIA, no en la portada)   // el ojo se enciende mientras suena
 }
 function panelStep() {
   if (!(NETBOX && $('#netbox')) && typeof rankStep === 'function' && rankStep()) return;
@@ -1799,3 +1832,124 @@ Promise.all([loadImages(), fontsReady]).then(() => {
   $('#loading').style.display = 'none'; if (STEAM_BACK) { audioLocked = true; netMenu(); } else enterLang(); SFX.ok;
   scheduleFrame();
 });
+
+/* ---------- PRESENTACIÓN DE RIVALES (antes del combate, se puede saltar) ----------
+   Diálogo provisional inventado: Minty conoce el camino hasta Shin Sinamura y pone a prueba a Karameru antes de ayudarlo. No es definitivo. */
+const RIVAL_TALK = {
+  'kara|kat': [   // ya se conocen: solo es un sparring entre amigos
+    ['kat', '¿Otra vez tú, Karameru? Pensé que hoy ibas a descansar.', 'You again, Karameru? I thought you were resting today.'],
+    ['kara', 'Shin Sinamura no descansa, así que yo tampoco. ¿Un sparring rápido?', 'Shin Sinamura doesn\'t rest, so neither do I. Quick sparring?'],
+    ['kat', 'Vale, pero como ayer no: nada de quejarte si te despeino.', 'Fine, but not like yesterday: no whining if I mess up your hair.'],
+    ['kara', 'Ayer te dejé ganar. Hoy va en serio, Minty.', 'I let you win yesterday. Today it\'s for real, Minty.'],
+    ['kat', 'Eso dices siempre. ¡Guardia arriba!', 'You always say that. Guard up!'],
+  ],
+};
+function rivalLines(a, b) { return RIVAL_TALK[a + '|' + b] || RIVAL_TALK[b + '|' + a] || null; }
+function talkStart() {
+  if (!FT || FT.net || FT.replay || ['training', 'tutorial', 'fiesta'].includes(G.mode)) return;
+  const s = FT.sim, L = rivalLines(s.p1.id, s.p2.id); if (!L) return;
+  FT.talk = { L, i: 0, t: -6, n: 0, hold: 0, shown: -1 };
+  let el = $('#talk'); if (el) el.remove();
+  el = document.createElement('div'); el.id = 'talk';
+  const port = (f, face) => { const ch = f.ch, flip = (ch.bigFace || 1) !== face; return `<div class="tp ${face === 1 ? 'l' : 'r'}" data-id="${f.id}" style="--c:${ch.col || '#ff3fc0'}"><img src="${SRCX(ch.big)}" style="${flip ? 'transform:scaleX(-1)' : ''}" alt=""></div>`; };
+  el.innerHTML = port(s.p1, 1) + port(s.p2, -1) + '<div class="box"><b class="nm"></b><p></p></div><div class="skip">' + (LANG === 'es' ? 'ENTER: SIGUIENTE · START / ESC: SALTAR' : 'ENTER: NEXT · START / ESC: SKIP') + '</div>';
+  el.addEventListener('pointerdown', e => { e.preventDefault(); if (FT && FT.talk) FT.talk.click = true; });
+  $('#fight').appendChild(el);
+}
+function talkEnd() {
+  const el = $('#talk'); if (el) { el.classList.add('out'); setTimeout(() => el.remove(), 350); }
+  if (FT) FT.talk = null; lockT = Math.max(lockT, 8);
+}
+function talkStep() {
+  const T = FT.talk, el = $('#talk'); if (!el) { FT.talk = null; return; }
+  if (++T.t < 0) return;                       // todavía dura el zoom del VS
+  if (T.t === 1) el.classList.add('on');
+  const I = menuInput(-1);
+  if (I.start || I.back) { SFX.back(); return talkEnd(); }
+  const [who, es, en] = T.L[T.i], txt = LANG === 'es' ? es : en;
+  if (T.shown !== T.i) {                       // nueva línea: quién habla se ilumina, el otro se apaga
+    T.shown = T.i; T.n = 0; T.hold = 0;
+    const f = FT.sim.p1.id === who ? FT.sim.p1 : FT.sim.p2;
+    el.querySelectorAll('.tp').forEach(p => p.classList.toggle('on', p.classList.contains(f === FT.sim.p1 ? 'l' : 'r')));
+    const nm = el.querySelector('.nm'); nm.textContent = tr(f.ch.name); nm.style.background = f.ch.col || '#ff3fc0';
+    el.querySelector('.box').classList.toggle('r', f !== FT.sim.p1);
+  }
+  const full = T.n >= txt.length;
+  if (!full) T.n = Math.min(txt.length, T.n + 1.1);   // el texto se escribe en silencio
+  el.querySelector('p').textContent = txt.slice(0, T.n | 0);
+  const adv = I.ok || T.click || kjust.Enter; T.click = false;
+  if (adv && !full) T.n = txt.length;
+  else if ((adv && full) || (full && ++T.hold > 170)) { T.i++; if (T.i >= T.L.length) talkEnd(); }
+}
+
+/* ---------- SALIR DE LA SELECCIÓN MANTENIENDO ATRÁS (evita salir por un toque sin querer) ---------- */
+let BACK_HOLD = 0, BACK_MOUSE = false;
+const BACK_FRAMES = 42;   // ~0,7 s
+function selAtStart() { return !S.stagePick && !S.p1.done && !S.p1.step && (soloPick() || (!S.p2.done && !S.p2.step)); }
+function backHoldStep() {
+  const b = $('#selBack'), dev = LAST_DEV === 'kb' ? 'kb' : LAST_DEV === 'ps' ? 'ps' : 'xbox';
+  if (b && b._d !== dev) { b._d = dev; b.className = dev; }
+  const held = keys.Escape || keys.Backspace || BACK_MOUSE || [SET.keys.p1, SET.keys.p2].some(s => (s.MK || []).some(k => keys[k])) || [0, 1].some(i => pads[i] && pads[i].back);
+  const at = selAtStart();
+  if (at && !BACK_HOLD && held && (kjust.Escape || kjust.Backspace || [0, 1].some(i => pads[i] && padDown(i, 'back')) || [SET.keys.p1, SET.keys.p2].some(s => (s.MK || []).some(k => kjust[k])))) BACK_HOLD = 1;
+  else if (BACK_HOLD && held && at) BACK_HOLD++;
+  else BACK_HOLD = 0;
+  const c = b && b.querySelector(b.classList.contains('kb') ? '.ringk rect' : '.ring circle'); if (c) c.style.strokeDashoffset = 132 * (1 - Math.min(1, BACK_HOLD / BACK_FRAMES));
+  if (BACK_HOLD >= BACK_FRAMES) { BACK_HOLD = 0; if (c) c.style.strokeDashoffset = 132; SFX.back(); backFromSelect(); return true; }
+  return BACK_HOLD > 0;
+}
+
+/* MENÚ PRINCIPAL · HISTORIA: al aceptar cae un rayo (destello + trueno) y luego entra al modo historia */
+let BOLT_T = 0;
+function storyBolt(next) {
+  const b = $('#homeBolt'), f = $('#homeFlash'); if (!b || !f) return next();
+  lockT = 70; BOLT_T = 1; try { SFX.laugh(); } catch (e) {} b.classList.add('on'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  try { noise(.12, .55, 6000, 0, 'highpass'); thump(70, 30, .9, .9, .02); noise(1.6, .45, 700, .05); noise(1.2, .25, 260, .25); } catch (e) {}
+  setTimeout(() => { next(); BOLT_T = 0; }, 1000);   // el rayo se queda de fondo mientras estemos en los submenús de HISTORIA
+}
+
+/* ---------- MODO HISTORIA: pantalla negra «Una producción de Kombora Studios» + tarjeta del capítulo según el nivel, y su combate ---------- */
+const STORY = [   // provisional: el rival, el escenario y la dificultad suben con cada capítulo
+  { foe: 'pig', stage: 'hall', cpu: 2, es: 'KARAMERU CONTRA JABARU', en: 'KARAMERU VS JABARU' },
+  { foe: 'kat', stage: 'carnival', cpu: 3, es: 'LA PRUEBA DE MINTY', en: "MINTY'S TRIAL" },
+  { foe: 'llama', stage: 'llamadojo', cpu: 4, es: 'EL DOJO DE LLAMATO', en: "LLAMATO'S DOJO" },
+  { foe: 'gator', stage: 'factory', cpu: 5, es: 'LA FÁBRICA DE DULCES', en: 'THE CANDY FACTORY' },
+];
+function storyLevel() { const n = parseInt(localStorage.getItem('pb_story_lvl') || '1', 10); return Math.max(1, Math.min(STORY.length, n || 1)); }
+function storySave(n) { try { localStorage.setItem('pb_story_lvl', String(Math.max(1, Math.min(STORY.length, n)))); } catch (e) {} }
+function storyStart(n) {
+  n = Math.max(1, Math.min(STORY.length, n)); const ch = STORY[n - 1], es = LANG === 'es';
+  let el = $('#kombora'); if (el) el.remove();
+  el = document.createElement('div'); el.id = 'kombora'; el.className = 'screen';
+  el.innerHTML = '<div class="k1"><small>' + (es ? 'UNA PRODUCCIÓN DE' : 'A PRODUCTION BY') + '</small><b>KOMBORA STUDIOS</b></div>' +
+    '<div class="k2"><small>' + (es ? 'CAPÍTULO ' : 'CHAPTER ') + n + '</small><b>' + (es ? ch.es : ch.en) + '</b></div>';
+  $('#root').appendChild(el); show('kombora'); try { for (const k in TRACKS) TRACKS[k].pause(); curTrack = null; } catch (e) {}
+  let done = false; const go = () => {
+    if (done) return; done = true; removeEventListener('keydown', skip, true); el.removeEventListener('pointerdown', skip);
+    G.mode = 'story'; G.storyLv = n; G.trials = false; DEVMAP = null;
+    G.p1 = { id: 'kara', ctrl: S.p1.ctrl || 'AUTO', color: 0 };
+    G.p2 = { id: ch.foe, ctrl: 'NORMAL', cpu: true, level: ch.cpu, color: 0 };
+    G.stage = ch.stage; enterVS(); setTimeout(() => el.remove(), 600);
+  };
+  const skip = e => { if (e.type === 'keydown' && e.repeat) return; e.preventDefault(); go(); };
+  setTimeout(() => { if (done) return; el.classList.add('s1'); addEventListener('keydown', skip, true); el.addEventListener('pointerdown', skip); }, 500);
+  setTimeout(() => { if (!done) el.classList.add('s2'); }, 3600);
+  setTimeout(go, 7000);
+}
+
+/* Paleta (dulce en espiral, como la del emblema PLATINUM) pintada con los dos colores del personaje */
+function lollySVG(c1, c2) {
+  let d = '';
+  for (let k = 0; k <= 90; k++) { const t = k / 90 * Math.PI * 5.2, r = 1.5 + t * 1.12; d += (k ? 'L' : 'M') + (25 + Math.cos(t) * r).toFixed(1) + ' ' + (22 + Math.sin(t) * r).toFixed(1); }
+  return '<svg viewBox="0 0 50 66"><rect x="22.5" y="36" width="5" height="28" rx="2.5" fill="#f4eefc" stroke="#1a0630" stroke-width="1.5"/>' +
+    '<circle cx="25" cy="22" r="20" fill="' + c1 + '" stroke="#1a0630" stroke-width="3"/>' +
+    '<path d="' + d + '" fill="none" stroke="' + c2 + '" stroke-width="5.5" stroke-linecap="round"/>' +
+    '<path d="' + d + '" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".55" transform="translate(1.2 -1.2)"/>' +
+    '<ellipse cx="17" cy="12" rx="6" ry="3.5" fill="#fff" opacity=".45" transform="rotate(-30 17 12)"/></svg>';
+}
+
+let CLAW_N = 0;
+function clawX(x, y, dir, sc = 1, big = false) {   // zarpazos rojos de Minty (solo dibujo): casi siempre 3 garras sueltas en una dirección; a veces una X grande
+  const v = big || (CLAW_N++ % 3 === 2 && Math.random() < .7) ? 'x' : '1';
+  FX.push({ k: 'clawx', v, flip: v === '1' && Math.random() < .45, x: x + (Math.random() - .5) * 30, y: y - 10 + (Math.random() - .5) * 30, dir, sc: v === 'x' ? sc * 1.15 : sc * (.85 + Math.random() * .3), rot: (Math.random() - .5) * (v === 'x' ? .3 : .6), age: 0, life: 30, max: 30 });
+}

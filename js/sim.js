@@ -493,7 +493,8 @@ class Sim {
     return true;
   }
   updAttack(f, o, I) {
-    const m = f.move; f.mf++;
+    const m = f.move; if (!m) { f.state = f.grounded ? 'idle' : 'jump'; f.airMove = false; return; }   // seguridad: 'attack' sin golpe nunca debe congelar al luchador
+    f.mf++;
     if (f.phantom > 0 && !m.isSuper && f.mf > m.st + (m.ac || 1) + 1 && f.mf % 2 === 0 && m.type !== 'reload' && m.type !== 'hopshot' && m.type !== 'hopgren' && m.type !== 'install') f.mf++;   // recuperación más rápida
     const s = f.strength, k = f.mf;
     const pick = v => Array.isArray(v) ? v[Math.min(2, s)] : v;
@@ -968,7 +969,7 @@ class Sim {
       this.ev('proj', { f: f.side, kind: g.kind, x: g.x, y: g.y, dir: f.facing, ghost: true });
     } this.ev('proj', { f: f.side, kind: e.kind, x: e.x, y: e.y, dir: f.facing, name: e.name });
   }
-  spawnBar(f, m, k) { const pick = v => Array.isArray(v) ? v[Math.min(2, f.pspd != null ? f.pspd : (f.strength || 0))] : v; this.spawn(f, { kind: m.proj || 'shot', w: m.w || 52, h: m.h || 40, vx: pickS(m.speed), vy: 0, dmg: m.dmg / m.hits, hs: m.hs, bs: m.bs, lvl: 'mid', assist: f.assist, name: m.name, isSuper: true, yOff: m.yOff != null ? m.yOff + ((k - m.st) / 5 % 2) * .04 : .55 + ((k - m.st) / 5 % 2) * .1 }); }
+  spawnBar(f, m, k) { const pick = v => Array.isArray(v) ? v[Math.min(2, f.pspd != null ? f.pspd : (f.strength || 0))] : v; this.spawn(f, { kind: m.proj || 'shot', w: m.w || 52, h: m.h || 40, vx: pick(m.speed), vy: 0, dmg: m.dmg / m.hits, hs: m.hs, bs: m.bs, lvl: 'mid', assist: f.assist, name: m.name, isSuper: true, yOff: m.yOff != null ? m.yOff + ((k - m.st) / 5 % 2) * .04 : .55 + ((k - m.st) / 5 % 2) * .1 }); }
   detonate(e) { const air = !e.armed && e.y < GROUND - 90; e.kind = 'blast'; e.armed = false; e.vx = e.vy = 0; e.y = air ? e.y : GROUND - 75; e.w = 190; e.h = 150; e.life = 7; e.kd = true; e.lvl = 'mid'; this.ev('blast', { f: e.owner, x: e.x, y: air ? e.y + 15 : GROUND - 60 }); }
   updEnts() {
     for (const e of this.ents) {
@@ -1252,7 +1253,11 @@ class Sim {
     if (!o || o.gone || o.hp <= 0) return;
     const dir = o.x >= f.x ? 1 : -1, dist = o.h * .85;
     o.blowT = 18; o.blowV = dir * dist * .15 / (1 - Math.pow(.85, 18));
-    if (!['ko', 'down', 'thrown', 'throwing', 'wallsplat'].includes(o.state)) { o.move = null; o.trail = false; o.vx = 0; if (o.grounded) { o.state = 'hit'; o.stun = Math.max(o.stun || 0, 20); o.crouch = false; } }
+    if (!['ko', 'down', 'thrown', 'throwing', 'wallsplat', 'air_hit'].includes(o.state) && !o.cineOn) {
+      o.move = null; o.airMove = false; o.trail = false; o.vx = 0;
+      if (o.grounded) { o.state = 'hit'; o.stun = Math.max(o.stun || 0, 20); o.crouch = false; }
+      else { o.state = 'air_hit'; o.vy = Math.min(o.vy, -4); o.vx = dir * 4; }   // en el aire: sale despedido (antes quedaba en 'attack' sin golpe y se congelaba)
+    }
     this.ev('insulinBlow', { f: f.side, x: f.x, y: f.y - f.h * .5, dir });
   }
   damage(a, d, base, h) {
@@ -1868,7 +1873,9 @@ function cpuThink(sim, f, o) {
     if (demonReady && dist < 300 && !['attack', 'thrown', 'throwing', 'dazed', 'wallsplat'].includes(o.state) && R() < .9) { ai.press = 'SU'; ai.hold = {}; }   // en cuanto está cerca y la barra llena, lo suelta
     else if (demonReady && dist >= 300 && o.grounded && R() < .95) { ai.hold = { [tw]: true }; ai.t = 6; if (f.state !== 'run' && !ai.dash && R() < .5) ai.dash = true; }   // INSULIN con 3 barras: siempre busca acercarse para el RAGING DRAGON
     else if (recovering && dist < 330 && R() < Math.min(1, react * (o.didContact ? 1 : 1.25))) {   // castigo (más fiable si el golpe falló: whiff punish); lejos usa la patada larga
-      ai.press = dist >= 230 ? 'HK' : f.meter >= 1000 && !demonOn && !f.moves.su4 && R() < .12 ? 'SU' : 'H'; if (dist >= 230) ai.hold = { [tw]: true }; if (lvl >= 6) ai.confirm = 1;
+      const hkR = (f.moves.sHK && f.moves.sHK.rx ? f.moves.sHK.rx[1] : 180) + 40;
+      if (dist >= 230 && dist > hkR) { ai.dash = true; ai.t = 4; }   // fuera del alcance de la patada larga: primero se acerca (antes las dos CPU se quedaban pateando al aire sin fin)
+      else { ai.press = dist >= 230 ? 'HK' : f.meter >= 1000 && !demonOn && !f.moves.su4 && R() < .12 ? 'SU' : 'H'; if (dist >= 230) ai.hold = { [tw]: true }; if (lvl >= 6) ai.confirm = 1; }
     }
     else if (lvl >= 2 && !zoner && !grappler && f.id !== 'kara' && o.grounded && dist > 150 && dist < 420 && !['hit', 'air_hit', 'down', 'rise', 'thrown', 'dazed'].includes(o.state) && R() < .75) {
       // NEUTRAL: se mueve justo en el borde del alcance del rival (entra y sale) y suelta pokes largos; no se lanza a ciegas
