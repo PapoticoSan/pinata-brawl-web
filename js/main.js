@@ -443,13 +443,14 @@ const S = { p1: { cur: 3, done: false, step: 0, color: 0, ctrl: 'AUTO' }, p2: { 
 const PALETTES = [{ hue: 0, name: 'ORIGINAL' }, { hue: 160, name: 'COLOR 2' }, { hue: 95, name: 'COLOR 3' }, { hue: 255, name: 'COLOR 4' }];
 function setFighterColor(f, c) { f.alt = c === 1; f.hue = [0, 0, 95, 255][c] || 0; }
 const SKIN2 = { kat: 'kat2' };   // personajes con skin secundaria propia: el COLOR 2 usa su retrato en vez de girar el tono
+const nextColor = (id, cur, d) => { let n = SKIN2[id] && cur === 1 ? 0 : cur; do n = (n + d + PALETTES.length) % PALETTES.length; while (SKIN2[id] && n === 1); return n; };   // los colores no incluyen la SKIN (índice 1)
 const frameKey = (id, color) => color === 1 && SKIN2[id] || id;
 const palFilter = (c, id) => c && !(c === 1 && SKIN2[id]) ? `hue-rotate(${PALETTES[c].hue}deg) saturate(1.15)` : '';
 function renderOpts(p) {   // panel de color y control de cada jugador en la selección
   const o = $('.side.' + p + ' .opts'), st = S[p]; if (!o) return;
   o.classList.toggle('on', st.step > 0 || st.done);
   o.classList.toggle('s1', st.step === 1 && !st.done); o.classList.toggle('s2', st.step === 2 && !st.done); o.classList.toggle('fin', st.done);   // cada paso muestra solo lo suyo
-  const sw = PALETTES.map((q, i) => `<i data-c="${i}" class="${i === st.color ? 'on' : ''}" style="filter:${palFilter(i)};--c1:${CHARS[GRID[st.cur]].col};--c2:${CHARS[GRID[st.cur]].col2}"></i>`).join('');
+  const sk = SKIN2[GRID[st.cur]], sw = PALETTES.map((q, i) => sk && i === 1 ? '' : `<i data-c="${i}" class="${i === st.color && !(sk && st.color === 1) ? 'on' : ''}" style="filter:${palFilter(i)};--c1:${CHARS[GRID[st.cur]].col};--c2:${CHARS[GRID[st.cur]].col2}"></i>`).join('');
   const btns = st.done ? '' : `<div class="btns"><u class="bk" data-a="back">${tr('ATRÁS')}</u><u data-a="ok">${tr('ACEPTAR')}</u></div>`;
   o.onpointerdown = e => optsClick(p, e);
   // pasar el ratón por un color lo muestra en el retrato y el cuerpo; al salir vuelve el color elegido
@@ -465,7 +466,8 @@ function renderOpts(p) {   // panel de color y control de cada jugador en la sel
   }
   if (SKIN2[GRID[st.cur]]) preview(st.color);
   o.innerHTML = `<div class="row${st.step === 1 && !st.done ? ' act' : ''}" data-r="color"><span>COLOR</span><b data-d="-1">◀</b><em>${sw}</em><b data-d="1">▶</b></div>` +
-    `<div class="tip">${st.done ? `<img class="rdy" src="assets/ready_${p}.png" alt="READY">` : st.step === 1 ? '←/→ COLOR · ACEPTAR' : st.step === 2 ? (st.ctrl === 'AUTO' ? 'ESPECIALES CON UN BOTÓN' : 'COMANDOS CLÁSICOS') : ''}</div>` + btns;
+    (sk ? `<div class="row skin${st.color === 1 ? ' sk2' : ''}" data-r="skin"><span>SKIN</span><b data-d="-1">◀</b><em class="t">${st.color === 1 ? 'SKIN 2' : 'ORIGINAL'}</em><b data-d="1">▶</b></div>` : '') +
+    `<div class="tip">${st.done ? `<img class="rdy" src="assets/ready_${p}.png" alt="READY">` : st.step === 1 ? (sk ? '←/→ COLOR · ↑/↓ SKIN · ACEPTAR' : '←/→ COLOR · ACEPTAR') : st.step === 2 ? (st.ctrl === 'AUTO' ? 'ESPECIALES CON UN BOTÓN' : 'COMANDOS CLÁSICOS') : ''}</div>` + btns;
   for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = palFilter(st.color, GRID[st.cur]) || '';
 }
 /* clic o toque en el panel: flechas, muestras de color, control, ACEPTAR y ATRÁS (sin teclado) */
@@ -479,9 +481,11 @@ function optsClick(p, e) {
   if (r === 'lvl') { SET.cpuLevel = clamp(SET.cpuLevel + d, 1, CPU_MAX); if (st.step !== 1) st.step = 1; }
   else if (r === 'color') {
     const sw = t.closest('[data-c]');
-    st.color = sw ? +sw.dataset.c : (st.color + (d > 0 ? 1 : PALETTES.length - 1)) % PALETTES.length;
+    st.color = sw ? +sw.dataset.c : nextColor(GRID[st.cur], st.color, d > 0 ? 1 : -1);
     if (st.step !== 1) st.step = 1;
     if (sw) { confirmSel(p); return; }   // tocar un color lo elige y pasa al control
+  } else if (r === 'skin') {
+    st.color = st.color === 1 ? 0 : 1; if (st.step !== 1) st.step = 1;
   } else if (r === 'ctrl') {
     st.ctrl = st.ctrl === 'AUTO' ? 'NORMAL' : 'AUTO';
   }
@@ -660,7 +664,7 @@ function selectStep() {
   const drive = (p, I) => {
     const st = S[p];
     if (st.step === 1 && p === 'p2' && cpuPick()) { if (I.left || I.right || I.up || I.down) { SET.cpuLevel = clamp(SET.cpuLevel + (I.right || I.up ? 1 : -1), 1, CPU_MAX); SFX.move(); renderOpts(p); } else if (I.ok) confirmSel(p); return; }
-    if (st.step === 1) { if (I.left || I.right) { st.color = (st.color + (I.right ? 1 : PALETTES.length - 1)) % PALETTES.length; SFX.move(); renderOpts(p); } else if (I.ok) confirmSel(p); return; }
+    if (st.step === 1) { if (I.left || I.right) { st.color = nextColor(GRID[st.cur], st.color, I.right ? 1 : -1); SFX.move(); renderOpts(p); refreshSel(p, false); } else if ((I.up || I.down) && SKIN2[GRID[st.cur]]) { st.color = st.color === 1 ? 0 : 1; SFX.move(); renderOpts(p); refreshSel(p, false); } else if (I.ok) confirmSel(p); return; }
     if (st.step === 2) { if (I.left || I.right || I.up || I.down) { st.ctrl = st.ctrl === 'AUTO' ? 'NORMAL' : 'AUTO'; SFX.move(); renderOpts(p); } else if (I.ok) confirmSel(p); return; }
     if (I.left) moveCur(p, -1, 0); else if (I.right) moveCur(p, 1, 0); else if (I.up) moveCur(p, 0, -1); else if (I.down) moveCur(p, 0, 1); else if (I.ok) confirmSel(p);
   };
