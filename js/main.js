@@ -1581,11 +1581,11 @@ function ctXboxSVG() {
 function ctestBuild() {
   const c = CTS, p = c.pi, xb = ctXbox(p), lab = PADINFO[p].id ? (PADINFO[p].ps ? CT_PS : CT_XB) : null; c.xb = xb;
   $('#ctest .cth span').textContent = tr('JUGADOR') + ' ' + (p + 1);
-  const ed = CTS.edit, mk = (a, n, ic, i) => `<div class="crow${CTS.sel === i ? ' sel' : ''}" data-k="${a}" data-i="${i}"><span class="ci2">${ic}</span><span class="cn">${tr(n)}</span><b>${CTS.wait && CTS.sel === i ? '…' : ctKey(p, a)}</b><b>${lab ? lab[a] : '—'}</b></div>`;
+  const ed = CTS.edit, mk = (a, n, ic, i) => `<div class="crow${CTS.sel === i ? ' sel' : ''}" data-k="${a}" data-i="${i}"><span class="ci2">${ic}</span><span class="cn">${tr(n)}</span><b>${CTS.wait && CTS.sel === i ? '…' : ctKey(p, a)}</b><b>${lab && lab[a] || '—'}</b></div>`;
   if (ed) { const rows = [...CT_EDIT.map(([a, n, g]) => [a, n, `<span class="ga">${g}</span>`]), ...CT_ROWS.filter(r => !['GR', 'SP', 'SU'].includes(r[0])).map(([a, n, ic]) => [a, n, ic.map(t => t === 'SB' ? iconAssist(t) : iconButton(t)).join('')])]; CTS.rows = rows.map(r => r[0]);
     $('#ctest .ctl').innerHTML = `<div class="crow hd"><span></span><span></span><b>${tr('TECLADO')}</b><b>${tr('MANDO')}</b></div>` + rows.map((r, i) => mk(r[0], r[1], r[2], i)).join(''); }
   else $('#ctest .ctl').innerHTML = `<div class="crow hd"><span></span><span></span><b>${tr('TECLADO')}</b><b>${tr('MANDO')}</b></div>` + CT_ROWS.map(([a, n, ic]) =>
-    `<div class="crow" data-k="${a}"><span class="ci2">${ic.map(t => (t === 'SB' || t === 'SP' || t === 'SU') ? iconAssist(t) : iconButton(t)).join('')}</span><span class="cn">${tr(n)}</span><b>${ctKey(p, a)}</b><b>${lab ? lab[a] : '—'}</b></div>`).join('');
+    `<div class="crow" data-k="${a}"><span class="ci2">${ic.map(t => (t === 'SB' || t === 'SP' || t === 'SU') ? iconAssist(t) : iconButton(t)).join('')}</span><span class="cn">${tr(n)}</span><b>${ctKey(p, a)}</b><b>${lab && lab[a] || '—'}</b></div>`).join('');
   $('#ctest .ctb').innerHTML = xb ? ctXboxSVG() : ctOctagon();
   $('#ctest .ctb').classList.toggle('xbox', xb);
 }
