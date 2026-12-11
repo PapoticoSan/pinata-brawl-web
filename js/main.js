@@ -540,8 +540,8 @@ const diffStars = d => { const n = { 'Baja': 2, 'Media': 3, 'Media-alta': 4, 'Al
 const SEL_FRAME = {
   kara: { img: 'k_big_sel', imgR: 'k_big_sel_r', noLid: 1, w: 1254, h: 1254, fx: 545, fy: 490, s: .6, y: 305 },   // imgR: ya volteada, con el kanji 菓 sin espejar
   llama: { img: 'l_big_sel', noLid: 1, w: 1254, h: 1254, fx: 560, fy: 420, s: .6, y: 240 },
-  kat: { img: 't_big_sel', noLid: 1, w: 1199, h: 1312, fx: 445, fy: 440, s: .675, y: 310 },   // busto nuevo (OUTFIT 1)
-  kat2: { img: 't_big_sel2', noLid: 1, w: 1087, h: 1446, fx: 390, fy: 510, s: .62, y: 310 },   // SKIN 2 de Minty (desbloqueada): retrato propio, sin tinte
+  kat: { img: 't_big_sel', noLid: 1, w: 1199, h: 1312, fx: 520, fy: 440, s: .675, y: 310 },   // busto nuevo (OUTFIT 1)
+  kat2: { img: 't_big_sel2', noLid: 1, w: 1087, h: 1446, fx: 470, fy: 510, s: .62, y: 310 },   // SKIN 2 de Minty (desbloqueada): retrato propio, sin tinte
   yogetta: { img: 'y_big_sel', w: 437, h: 580, fx: 260, fy: 218, s: 1.17, y: 270 },
   pig: { noLid: 1, w: 1122, h: 1402, fx: 640, fy: 330, s: .52, y: 172 },   // JABARU (más arriba: las orejas tocan el borde)
   gator: { img: 'g_big_sel2', noLid: 1, w: 1254, h: 1254, fx: 760, fy: 200, s: .6, y: 135 },   // más alto que la fórmula: la cresta casi toca el borde de arriba
