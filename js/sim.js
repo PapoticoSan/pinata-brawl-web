@@ -119,6 +119,23 @@ class Sim {
     this.resolveHits();
     this.greyUpkeep();
     this.trainingUpkeep();
+    this.releaseOrphans();
+  }
+  /* Agarre roto: si al que agarra le pegan a mitad del agarre (un proyectil, un clon…), la víctima ya no queda flotando 'agarrada'
+     para siempre: se suelta (cae si estaba en el aire). Y el agarrador no conserva banderas viejas del agarre (CANDY LOTUS, aéreo…) */
+  releaseOrphans() {
+    for (const v of [this.p1, this.p2]) {
+      const g = v === this.p1 ? this.p2 : this.p1;
+      if (g.state !== 'throwing' && (g.grabPartner || g.grabLotus || g.grabAir || g.grabCG || g.grabFU || g.grabRam)) {
+        g.grabPartner = null; g.grabLotus = g.grabAir = g.grabCG = g.grabFU = g.grabRam = false; g.lotusT = 0; g.ramT = 0; g.pinned = false;
+      }
+      if (v.state !== 'thrown') continue;
+      if ((g.state === 'throwing' && g.grabPartner === v) || (g.state === 'attack' && g.cineOn)) continue;   // agarre en curso (normal, de comando o súper con cámara)
+      v.cgOn = false; v.lotusT = 0; v.vx = 0; v.move = null;
+      if (v.y < GROUND - 2) { v.state = 'air_hit'; v.vy = 0; v.splat = false; v.hardKd = false; }   // en el aire: cae
+      else { v.state = 'idle'; v.y = GROUND; v.vy = 0; v.throwInv = 6; }
+      this.ev('release', { f: v.side });
+    }
   }
   /* VIDA RECUPERABLE (azul): tras 1,5 s sin recibir golpes vuelve 2 puntos por paso. Solo enteros (determinista). */
   greyUpkeep() {
@@ -716,7 +733,7 @@ class Sim {
       if (n >= 0) hit(.74 / DEMON_T.length, n === 2 ? 'H' : 'M', .12 + (n % 2) * .12, n < 3 ? 9 : n < 10 ? 5 : 2, n === 0 ? 10 : n % 8 === 2 ? 16 : 0);
       else if (T === 108) {
         hit(.26, 'H', 0, 22, 34);
-        if (o.hp <= 0) { this.superFreeze = 120; this.ev('demonFinale', { f: f.side }); }   // la foto de espaldas con el kanji y la calavera: lo último que se ve, solo si el golpe final mata
+        this.superFreeze = 120; this.ev('demonFinale', { f: f.side, kill: o.hp <= 0 });   // la foto de espaldas con el kanji y la calavera: siempre al final, mate o no (si no mata, la pelea sigue después)
         if (o.state === 'thrown') {   // remate: lo manda al cielo
           launchEnd(); o.state = 'air_hit'; o.y = GROUND - 2; o.vy = -17; o.vx = P * 3; o.hardKd = true; o.juggle++;
           this.ev('cineEnd', { f: f.side, x: o.x, y: o.y, dir: P, demon: true });
@@ -1275,7 +1292,7 @@ class Sim {
     const hp0 = d.hp; d.hp = Math.max(h.noKill ? 1 : 0, d.hp - dmg); d.comboDmg += dmg; d.grey = 0; d.greyT = 0;   // un golpe limpio quema la vida recuperable
     if (hp0 > RAGE_HP && d.hp <= RAGE_HP && d.hp > 0) { d.meter = d.meterMax; this.ev('rage', { f: d.side, x: d.x, y: d.y - d.h * .6 }); this.insulinBlow(d, a); }   // al entrar en INSULIN (35 % de vida) ya tiene las 3 barras
     if (!d.noStun && !this.training) { d.stunV = Math.min(STUN_MAX, (d.stunV || 0) + dmg * (h.isSuper ? .4 : 1)); d.stunT = 120; if (d.stunV >= STUN_MAX) d.dizzyPending = true; }
-    if (this.training && d.hp <= 0) d.hp = 1;
+    if (this.training && d.hp <= 0 && (this.tset.refill || this.trainKoT > 0)) d.hp = 1;   // con RECUPERAR VIDA (o durante un K.O. de práctica) no se muere
     a.stats.dmg += dmg; a.stats.maxCombo = Math.max(a.stats.maxCombo, d.comboHits);
     if (h.counter) a.stats.counters++; if (h.punish) a.stats.punishes++;
     if (!h.isSuper) a.meter = Math.min(a.meterMax, a.meter + dmg * METER_K * 1.0);   // la barra de súper se llena más rápido
@@ -1428,10 +1445,10 @@ class Sim {
             break;
           case 'tatsu': {   // ESTÁNDAR (Llamato): SHORYUKEN que lo eleva; mientras cae se mete debajo y le hace un TATSUMAKI de 4 s que lo desbarata y riega sus dulces
             const SH = 26, UP = 62, TS = 180;   // subida · caída (él aterriza, el rival cae sobre su cabeza) · tatsumaki de 3 s (180 cuadros)
-            if (T === 1) { this.fsBase = { x: w.x, lx: w.x + dir * 50 }; w.fsSpin = 0; l.state = 'air_hit'; l.comboHits = 1; l.vx = l.vy = 0; act('sho', { x: w.x, y: GROUND - 60 }); }
-            const b = this.fsBase || { x: w.x, lx: l.x }, HX = b.x + dir * 50; l.vy = 0; l.vx = 0;   // HX: donde aterriza Llamato (sin gravedad propia: la coreografía lo mueve)
-            if (T <= SH) { const u = T / SH, e = 1 - (1 - u) * (1 - u); w.fsLeap = -1; w.y = GROUND - 340 * e; w.x = b.x + dir * 50 * e; l.x = w.x + dir * 40; l.y = GROUND - 760 * e; }   // el rival sale volando mucho más alto
-            else if (T <= UP) { const u = (T - SH) / (UP - SH); w.fsLeap = 1; w.y = GROUND - 340 * (1 - u * u); w.x = HX; l.x = HX + dir * 40 * (1 - u); l.y = GROUND - 760 + 440 * u * u; }   // Llamato aterriza y el rival cae justo encima de su cabeza
+            if (T === 1) { this.fsBase = { x: w.x, lx: w.x + dir * 50, hx: clamp(w.x + dir * 50, WL + 135, WR - 135) }; w.fsSpin = 0; l.state = 'air_hit'; l.comboHits = 1; l.vx = l.vy = 0; act('sho', { x: w.x, y: GROUND - 60 }); }
+            const b = this.fsBase || { x: w.x, lx: l.x }, HX = b.hx != null ? b.hx : b.x + dir * 50; l.vy = 0; l.vx = 0;   // HX: donde aterriza Llamato (sin gravedad propia: la coreografía lo mueve)
+            if (T <= SH) { const u = T / SH, e = 1 - (1 - u) * (1 - u); w.fsLeap = -1; w.y = GROUND - 340 * e; w.x = b.x + (HX - b.x) * e; l.x = clamp(w.x + dir * 40, WL, WR); l.y = GROUND - 760 * e; }   // el rival sale volando mucho más alto
+            else if (T <= UP) { const u = (T - SH) / (UP - SH); w.fsLeap = 1; w.y = GROUND - 340 * (1 - u * u); w.x = HX; l.x = clamp(HX + dir * 40 * (1 - u), WL, WR); l.y = GROUND - 760 + 440 * u * u; }   // Llamato aterriza y el rival cae justo encima de su cabeza
             else if (T <= UP + TS) {
               const S = T - UP; w.fsLeap = 0; w.fsSpin = S; w.y = GROUND; w.x = HX;
               l.y = GROUND - 320 - 16 * Math.sin(S * .13); l.x = HX + Math.sin(S * .2) * 125; l.vx = 0;   // el tatsumaki lo barre de lado a lado sobre su cabeza
@@ -1502,11 +1519,12 @@ class Sim {
   get need() { return this.cfg.firstTo || 2; }   // rondas para ganar
   isFinal() { const n = this.need - 1; return this.round >= n * 2 + 1 || (this.p1.wins === n && this.p2.wins === n); }
   knockout(a, d) {
+    if (this.training) return this.trainKO(a, d);   // entrenamiento: K.O. de práctica, sin rondas
     if (this.phase !== 'fight') { if (this.phase === 'ko' && a.hp <= 0 && d.hp <= 0) this.doubleKO = true; return; }
     // doble KO en el mismo paso
     if (a.hp <= 0) { this.doubleKO = true; }
     this.winner = this.doubleKO ? null : a; this.loser = this.doubleKO ? null : d;
-    const decisive = !this.doubleKO && a.wins + 1 >= this.need;
+    const decisive = !this.doubleKO && a.wins + 1 >= this.need && !this.cfg.noFiesta;   // noFiesta (HISTORIA): sin DALE DALE DALE ni FIESTALITY, el último golpe es un K.O. normal
     if (decisive) {
       d.state = 'dazed'; d.vx = d.vy = 0; d.y = GROUND; d.facing = a.x >= d.x ? 1 : -1; d.hp = 0; d.heldT = 0; this.fsStep = 0;
       this.phase = 'dale'; this.phaseT = 0; this.hitstop = 18;
@@ -1540,8 +1558,16 @@ class Sim {
   }
 
   /* ---------- Entrenamiento: rellenar vida/energía al terminar el combo ---------- */
+  /* Entrenamiento sin RECUPERAR VIDA: al llegar a 0 sale el K.O., cae, y luego se reinicia la posición con la vida elegida */
+  trainKO(a, d) {
+    if (this.tset.refill || this.trainKoT > 0) { if (d.hp <= 0) d.hp = 1; return; }
+    d.hp = 0; this.trainKoT = 110; this.hitstop = 14;
+    if (d.state !== 'thrown') { d.state = 'ko'; d.vy = -13; d.y -= 2; d.vx = (d.x >= a.x ? 1 : -1) * 7; }
+    this.ev('ko', { f: d.side, x: d.x, y: d.y - d.h * .6, dir: d.x >= a.x ? 1 : -1, double: false, training: true });
+  }
   trainingUpkeep() {
     if (!this.training) return;
+    if (this.trainKoT > 0 && --this.trainKoT === 0) { this.resetPositions(this.tset.reset || 'center'); this.ev('trainReset'); }
     for (const f of [this.p1, this.p2]) {
       const free = ['idle', 'walk', 'crouch'].includes(f.state);
       if (free) { f.idleT = (f.idleT || 0) + 1; } else f.idleT = 0;

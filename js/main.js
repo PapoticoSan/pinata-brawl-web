@@ -17,7 +17,7 @@ function homeArtSync() {
 function homeArtPick(L) {   // menú principal: siempre Karameru y Minty (las otras imágenes quedan sin usar)
   const a = $('#homeArc'), b = $('#homeVs'), c = $('#homeLl'); if (!a || !b || !c || !$('#panel').classList.contains('home') || L.box !== $('#panel .items')) return;
   { const k = $('#homeK'), t = $('#homeT'); try { if (k && !k.src && typeof idleSelURL === 'function') k.src = idleSelURL('kara', 1) || pixURL('kara'); if (t && !t.src) t.src = pixURL('kat'); } catch (e) {} }   // personajes del menú: sprites con fondo transparente
-  { const st = $('#homeStory'), bo = $('#homeBolt'); if (STORY_IN) { if (st) st.classList.add('on'); if (bo) bo.classList.add('on'); } else { const main = PANEL_TITLE === 'PIÑATA BRAWL'; if (st) st.classList.toggle('on', main && L.idx === 1); if (bo && !BOLT_T && (!main || L.idx !== 1)) bo.classList.remove('on'); } }   // Shin Sinamura solo en HISTORIA (nunca en VERSUS, ENTRENAMIENTO…)   // HISTORIA: silueta; el rayo de Shin Sinamura solo vive dentro de HISTORIA y sus submenús   // HISTORIA: imagen oscura
+  { const st = $('#homeStory'), bo = $('#homeBolt'); if (STORY_IN) { if (st) st.classList.add('on'); if (bo) bo.classList.add('on'); } else { const main = PANEL_TITLE === 'PIÑATA BRAWL'; if (st) st.classList.toggle('on', main && L.idx === 1); if (bo && !BOLT_T && (!main || L.idx !== 1)) bo.classList.remove('on'); } }   // Shin Cinamura solo en HISTORIA (nunca en VERSUS, ENTRENAMIENTO…)   // HISTORIA: silueta; el rayo de Shin Cinamura solo vive dentro de HISTORIA y sus submenús   // HISTORIA: imagen oscura
   const art = 'vs'; a.classList.toggle('on', art === 'arc'); b.classList.toggle('on', art === 'vs'); c.classList.toggle('on', art === 'llama');
 }
 const PLAYABLE = Object.keys(CHARS).filter(k => CHARS[k].playable);
@@ -114,7 +114,7 @@ function mainMenu(idx = 0) { DEVMAP = null; if (G.p1) G.p1.cpu = false;
     { label: 'HISTORIA', desc: 'El modo historia de Piñata Brawl.', act: () => storyBolt(storyMenu) },
     { label: 'VERSUS', desc: 'Combate local (otro jugador o la CPU) u online.', act: () => versusHub() },
     { label: 'ENTRENAMIENTO', desc: 'Práctica libre, trials, práctica de Fiestality, tutorial y guía.', act: () => trainingMenu() },
-    { label: 'GALERÍA', desc: 'Arte, piñatas y extras del juego.', act: soonMsg },
+    { label: 'GALERÍA', desc: 'Arte, piñatas y extras del juego.', act: () => galleryMenu() },
     { label: 'OPCIONES', desc: 'Volumen, anunciador, vibración, accesibilidad, control por defecto y teclas.', act: () => optionsMenu() },
     { label: 'CRÉDITOS', desc: '', act: credits },
     { label: 'SALIR AL ESCRITORIO', desc: 'Cierra el juego y vuelve al escritorio.', act: quitToDesktop },
@@ -136,6 +136,7 @@ function arcadeMenu(idx = 0) {
 }
 function storyMenu(idx = 0) {
   STORY_IN = 1;
+  { const a = TRACKS.story; if (a && a.preload === 'none') { a.preload = 'auto'; a.load(); } }   // deja lista la pista de la HISTORIA antes de NUEVA PARTIDA
   menuMusic();
   openPanel('HISTORIA', [
     { label: 'NUEVA PARTIDA', desc: 'Empieza la historia desde el principio.', act: () => storyStart(1) },
@@ -917,7 +918,7 @@ let FT = null;
 function startFight() {
   const tr = G.mode === 'training' ? (G.trials ? { dummy: 'stand', block: 'none', refill: true, meter: 'inf', boxes: false, reset: 'center' } : Object.assign({}, G.tset)) : G.mode === 'tutorial' ? { dummy: 'stand', block: 'none', refill: true, meter: 'inf', boxes: false } : undefined;
   const cfg = {
-    mode: G.mode === 'cpu' || G.mode === 'cpucpu' || G.mode === 'fiesta' ? 'versus' : G.mode, seed: (Math.random() * 2 ** 31) | 0, training: tr, geo: STAGE_GEO[G.stage],
+    mode: G.mode === 'cpu' || G.mode === 'cpucpu' || G.mode === 'fiesta' ? 'versus' : G.mode, noFiesta: G.mode === 'story', seed: (Math.random() * 2 ** 31) | 0, training: tr, geo: STAGE_GEO[G.stage],
     p1: { id: G.p1.id, ctrl: G.p1.ctrl, sa: G.p1.sa || 0, cpu: G.mode === 'cpucpu' || !!G.p1.cpu, level: G.mode === 'cpucpu' ? CPU_MAX : SET.cpuLevel, color: G.p1.color || 0 }, p2: { id: G.p2.id, ctrl: G.p2.cpu ? (G.mode === 'tutorial' ? 'NORMAL' : G.mode === 'training' ? (G.p2.ctrl || 'NORMAL') : (G.p2.ctrl || 'AUTO')) : G.p2.ctrl, cpu: G.p2.cpu, level: G.mode === 'cpucpu' ? CPU_MAX : G.p2.level, sa: G.p2.sa || 0, color: G.p2.id === G.p1.id && (G.p2.color || 0) === (G.p1.color || 0) ? ((G.p1.color || 0) + 1) % 4 : (G.p2.color || 0) },
   };
   beginSim(cfg, null);
@@ -936,8 +937,8 @@ function beginSim(cfg, replay) {
   if (G.mode === 'training' && G.trials && !replay) { const prev = G.trialSt && G.trialSt.id === G.p1.id ? G.trialSt : null; FT.trial = { list: buildTrials(G.p1.id), i: prev ? prev.i : 0, k: 0, done: 0, drop: 0, tag: '', last: '', cleared: prev ? prev.cleared : {} }; G.trialSt = { id: G.p1.id, i: FT.trial.i, cleared: FT.trial.cleared }; }
   $$('#fight .ovl').forEach(o => o.classList.remove('on'));
   show('fight'); duckMusic(1);
-  const st = STAGES.find(s => s.id === G.stage); setTrack(st.music).catch(() => {}); beatMapLoad(st.music);
-  setTimeout(() => { const ins = TRACKS.insulin; if (ins && ins.preload === 'none' && curTrack !== 'insulin') { ins.preload = 'auto'; ins.load(); } }, 5000);   // deja lista la pista INSULIN sin competir con la del escenario   // ritmo para el aura INSULIN
+  const st = STAGES.find(s => s.id === G.stage), mus = G.mode === 'story' ? 'story' : st.music; setTrack(mus).catch(() => {}); beatMapLoad(mus);   // HISTORIA: sigue su pista donde iba, sin reiniciarla
+  if (G.mode !== 'story') setTimeout(() => { const ins = TRACKS.insulin; if (ins && ins.preload === 'none' && curTrack !== 'insulin') { ins.preload = 'auto'; ins.load(); } }, 5000);   // deja lista la pista INSULIN sin competir con la del escenario   // ritmo para el aura INSULIN
 }
 const fighterOf = (s, side) => side === 1 ? s.p1 : s.p2;
 function contactX(s, side, x) {   // golpes y bloqueos se ven justo donde se tocan las figuras (el borde del que recibe)
@@ -1025,7 +1026,7 @@ function handleEvents(s) {
       case 'alpha': notice('ALPHA!', e.f, '#ffd21a'); SFX.counter(); sparks(e.x, e.y, '#ffd21a', 16); if (!SET.reduceFlash) whiteout = 4; break;
       case 'kawarimi': FX.push({ k: 'doll', x: e.x, age: 0, life: 110 }); SFX.boom(); candyBurst(e.x, e.y, 34, 0, 1.4, 'wrap'); confetti(e.x, e.y, 30); sugar(e.x, e.y, 30); notice('KAWARIMI!', e.f, '#bfe8ff'); break;
       case 'cling': SFX.land(); sparks(e.x, e.y, '#bfe8ff', 6, true); break;
-      case 'demonFinale': superCut = { f: fighterOf(s, e.f), name: 'RAGING DRAGON', t: 0, demon: true }; FT.focus = null; FT.demonPose = e.f; SFX.superFx(); break;   // gana con el RAGING DRAGON: se queda de espaldas
+      case 'demonFinale': superCut = { f: fighterOf(s, e.f), name: 'RAGING DRAGON', t: 0, demon: true, keep: !!e.kill }; FT.focus = null; FT.demonPose = e.f; SFX.superFx(); break;   // gana con el RAGING DRAGON: se queda de espaldas
       case 'cine': FT.focus = { x: e.x, y: e.y, t: e.t }; shake(5); break;   // súper cinemático: cámara encima del impacto
       case 'cineEnd': shake(e.demon ? 30 : 18); if (!SET.reduceFlash) whiteout = e.demon ? 8 : 4; if (e.demon) { banner = { t: 'RAGING DRAGON!', big: 84, t0: FT.tick, dur: 80, y: 300 }; FT.focus = { x: e.x, y: e.y, t: 36 }; } break;
       case 'splat': FT.focus = { x: e.x, y: e.y, t: 40 }; shake(28); candyBurst(e.x, e.y, 36, 0, 1.6, 'wrap'); confetti(e.x, e.y, 30); FT.noHitSfx = FT.tick; playFx('sfx_splat', 1, 1, () => SFX.hitH());   /* sonido propio, sin el letrero WALL SPLAT */ if (!SET.reduceFlash) whiteout = 5; break;
@@ -1083,7 +1084,7 @@ function handleEvents(s) {
         if (e.pkind === 'grenade') { playSample('sfx_boom', 1, SFX.boom); FX.push({ k: 'gun', x: e.x, y: e.y - 20, dir: 1, f0: 2, f1: 11, life: 34, max: 34, sc: 2.3 }); shake(10); }
         else if (e.pkind === 'blast') {}
         else if (e.proj && fighterOf(s, e.a).ch.gun) FX.push({ k: 'gun', x: e.x, y: e.y, dir: e.dir || 1, f0: 2, f1: 11, life: 30, max: 30, sc: 1.3 });
-        if (FT.noHitSfx !== FT.tick && !(e.str === 'H' && !e.isSuper && !e.special && !e.proj && playHeavy())) playHit(str, e.kick, e.combo);   // puño/patada fuerte: sonido del autor SFX.wrapper();   // el 3er golpe del SUGAR IMPACT trae su propio sonido
+        if (FT.noHitSfx !== FT.tick && !(e.proj && e.pkind === 'bullet' && fighterOf(s, e.a).id === 'skull' && playHeavy())) playHit(str, e.kick, e.combo);   // golpe fuerte del autor (sfx_heavy_hit): SOLO en los disparos de Laka Laka; los demás golpes usan el sonido normal SFX.wrapper();   // el 3er golpe del SUGAR IMPACT trae su propio sonido
         { const at = fighterOf(s, e.a); if (at.hp > 0 && at.hp <= RAGE_HP) {   // MODO INSULIN: los golpes suenan como estruendos, más fuertes y graves
           const k = str === 'H' || e.isSuper ? 1.4 : str === 'M' ? 1.15 : 1;
           tone(38, .55, 'sawtooth', .26 * k, -18); tone(24, .8, 'sine', .55 * k, -6); tone(30, .6, 'square', .12 * k, -10); noise(.34, .34 * k, 80); if (str !== 'L') { noise(.65, .26 * k, 55, .04); tone(30, .95, 'triangle', .4 * k, -9, .05); tone(19, 1, 'sine', .45 * k, -4, .08); }
@@ -1111,6 +1112,7 @@ function handleEvents(s) {
       }
       case 'trio3': FT.noHitSfx = FT.tick; playFx('sfx_trio3', 1, 1, () => SFX.hitH()); break;   // SUGAR IMPACT (nivel 2 de Llamato): tercer golpe
       case 'block': { if (typeof PFX !== 'undefined' && PFX[e.f]) PFX[e.f].last = 'chip'; const big = e.str === 'H' || e.special || e.isSuper; playBlock(big); FX.push({ k: 'shield', x: contactX(s, e.f, e.x), y: e.y, face: fighterOf(s, e.f).facing, age: 0, life: 30, big: true, sc: big ? 1 : .8, heat: Math.min(1, (fighterOf(s, e.f).stunV || 0) / STUN_MAX) }); rumbleSide(e.f, .1, .3, 50); break; }
+      case 'trainReset': FX = []; CANDIES = []; FT.demonPose = null; superCut = null; break;   // entrenamiento: tras el K.O. de práctica, todo vuelve a su sitio
       case 'ko': daleStop(); SFX.ko(); SFX.hitH(); hudAnim = { k: 'ko', t: 0, y: 300 }; banner = e.double ? { t: 'DOBLE', big: 60, t0: FT.tick, dur: 130, y: 480 } : null; vo('ko', 'K.O.!'); crowdSwell(); candyBurst(e.x, e.y, 40, e.dir, 1.8, fighterOf(s, e.f).id); confetti(e.x, e.y, 50); shake(18); if (!SET.reduceFlash) whiteout = 8; rumbleSide(e.f, 1, 1, 500); break;
       case 'dale': hudAnim = { k: 'title', row: 3, t: 0, hold: 1e9, y: 175, pulse: true }; crowdSwell(.4, 4);   /* sin la voz DALE DALE DALE: solo el letrero */ break;
       case 'pinality': hudAnim = null; SFX.superFx(); tone(55, 1.1, 'sawtooth', .18, .5); rumbleSide(e.f, .4, .8, 600); FT.fsDone = FT.tick; break;
@@ -1265,7 +1267,7 @@ function fightStep() {
   }
   if (FT.trial) trialFrame(s);
   {   // MODO INSULIN: mientras alguien está en rojo (≤ RAGE_HP) suena la pista INSULIN; al salir vuelve la música del escenario donde iba
-    const raging = s.phase === 'fight' && !FT.replay && [s.p1, s.p2].some(f => !f.gone && f.hp > 0 && f.hp <= RAGE_HP);
+    const raging = G.mode !== 'story' && s.phase === 'fight' && !FT.replay && [s.p1, s.p2].some(f => !f.gone && f.hp > 0 && f.hp <= RAGE_HP);   // en la HISTORIA la música no se interrumpe
     if (raging !== !!FT.insMusic && (raging || s.phase === 'fight')) {
       FT.insMusic = raging;
       const st = STAGES.find(x => x.id === G.stage) || STAGES[0];
@@ -1297,7 +1299,7 @@ function fightStep() {
   const demonPose = superCut && superCut.demon;   // RAGING DRAGON: el K.O. espera a que termine la pose de espaldas
   if (hudAnim && !(demonPose && hudAnim.k === 'ko')) hudAnim.t += 1000 / 60;
   if (superCut && ++superCut.t > (superCut.demon ? 122 : 46)) {
-    if (superCut.demon) { FX.length = CANDIES.length = SHARDS.length = RINGS.length = 0; whiteout = 0; }   // tras la pose: sin rastro de golpes ni dulces
+    if (superCut.demon) { FX.length = CANDIES.length = SHARDS.length = RINGS.length = 0; whiteout = 0; if (!superCut.keep) FT.demonPose = null; }   // si no mató: tras la pose, Llamato vuelve a la pelea   // tras la pose: sin rastro de golpes ni dulces
     superCut = null;
   }
   if (whiteout > 0) whiteout--;
@@ -1703,6 +1705,7 @@ function titleStep() {
   titleGo = 40;   // (la risa ahora suena al aceptar HISTORIA, no en la portada)   // el ojo se enciende mientras suena
 }
 function panelStep() {
+  if (typeof galStep === 'function' && galStep()) return;   // visor de la GALERÍA encima del menú
   if (!(NETBOX && $('#netbox')) && typeof rankStep === 'function' && rankStep()) return;
   if (lockT || !PANEL) return;
   if (NETBOX && $('#netbox')) { const I = menuInput(-1); if (I.back && NETBOX.close) NETBOX.close(); else if (I.ok && NETBOX.retry) NETBOX.retry(); return; }   // ventana de conexión encima: el menú de atrás no se mueve
@@ -1834,11 +1837,11 @@ Promise.all([loadImages(), fontsReady]).then(() => {
 });
 
 /* ---------- PRESENTACIÓN DE RIVALES (antes del combate, se puede saltar) ----------
-   Diálogo provisional inventado: Minty conoce el camino hasta Shin Sinamura y pone a prueba a Karameru antes de ayudarlo. No es definitivo. */
+   Diálogo provisional inventado: Minty conoce el camino hasta Shin Cinamura y pone a prueba a Karameru antes de ayudarlo. No es definitivo. */
 const RIVAL_TALK = {
   'kara|kat': [   // ya se conocen: solo es un sparring entre amigos
     ['kat', '¿Otra vez tú, Karameru? Pensé que hoy ibas a descansar.', 'You again, Karameru? I thought you were resting today.'],
-    ['kara', 'Shin Sinamura no descansa, así que yo tampoco. ¿Un sparring rápido?', 'Shin Sinamura doesn\'t rest, so neither do I. Quick sparring?'],
+    ['kara', 'Shin Cinamura no descansa, así que yo tampoco. ¿Un sparring rápido?', 'Shin Cinamura doesn\'t rest, so neither do I. Quick sparring?'],
     ['kat', 'Vale, pero como ayer no: nada de quejarte si te despeino.', 'Fine, but not like yesterday: no whining if I mess up your hair.'],
     ['kara', 'Ayer te dejé ganar. Hoy va en serio, Minty.', 'I let you win yesterday. Today it\'s for real, Minty.'],
     ['kat', 'Eso dices siempre. ¡Guardia arriba!', 'You always say that. Guard up!'],
@@ -1910,8 +1913,8 @@ function storyBolt(next) {
 
 /* ---------- MODO HISTORIA: pantalla negra «Una producción de Kombora Studios» + tarjeta del capítulo según el nivel, y su combate ---------- */
 const STORY = [   // provisional: el rival, el escenario y la dificultad suben con cada capítulo
-  { foe: 'pig', stage: 'hall', cpu: 2, es: 'KARAMERU CONTRA JABARU', en: 'KARAMERU VS JABARU' },
-  { foe: 'kat', stage: 'carnival', cpu: 3, es: 'LA PRUEBA DE MINTY', en: "MINTY'S TRIAL" },
+  { foe: 'kat', stage: 'carnival', cpu: 2, es: 'KARAMERU CONTRA MINTY', en: 'KARAMERU VS MINTY' },   // capítulo 1: el sparring con Minty (con su diálogo)
+  { foe: 'pig', stage: 'hall', cpu: 3, es: 'KARAMERU CONTRA JABARU', en: 'KARAMERU VS JABARU' },
   { foe: 'llama', stage: 'llamadojo', cpu: 4, es: 'EL DOJO DE LLAMATO', en: "LLAMATO'S DOJO" },
   { foe: 'gator', stage: 'factory', cpu: 5, es: 'LA FÁBRICA DE DULCES', en: 'THE CANDY FACTORY' },
 ];
@@ -1923,7 +1926,7 @@ function storyStart(n) {
   el = document.createElement('div'); el.id = 'kombora'; el.className = 'screen';
   el.innerHTML = '<div class="k1"><small>' + (es ? 'UNA PRODUCCIÓN DE' : 'A PRODUCTION BY') + '</small><b>KOMBORA STUDIOS</b></div>' +
     '<div class="k2"><small>' + (es ? 'CAPÍTULO ' : 'CHAPTER ') + n + '</small><b>' + (es ? ch.es : ch.en) + '</b></div>';
-  $('#root').appendChild(el); show('kombora'); try { for (const k in TRACKS) TRACKS[k].pause(); curTrack = null; } catch (e) {}
+  $('#root').appendChild(el); show('kombora'); try { curTrack = null; setTrack('story').catch(() => {}); } catch (e) {}   // la pista de la HISTORIA empieza aquí y sigue sin cortes hasta el final del combate
   let done = false; const go = () => {
     if (done) return; done = true; removeEventListener('keydown', skip, true); el.removeEventListener('pointerdown', skip);
     G.mode = 'story'; G.storyLv = n; G.trials = false; DEVMAP = null;

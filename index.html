@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Piñata Brawl</title>
+<link rel="icon" type="image/png" href="assets/icon.png">
 
 <style>
 @font-face{font-family:'DotGothic16';src:local('Yu Gothic UI Bold'),local('YuGothic-Bold'),local('Yu Gothic Bold'),local('Meiryo UI Bold'),local('Meiryo Bold'),local('Hiragino Sans W7'),local('HiraginoSans-W7'),local('Noto Sans JP Bold'),local('NotoSansJP-Bold'),local('Noto Sans CJK JP Bold');font-display:swap}   /* sin pixel: el japonés usa una gótica normal en negrita */
@@ -660,6 +661,27 @@ html body #root #fight.over{z-index:6}
 /* RANKED: tarjeta abajo a la derecha, botón arriba, ventana opaca · barra de botones a la izquierda */
 html body #root #btnBar{left:30px;right:auto;padding:10px 60px 0 6px}
 #rankCard,#rankBtn,#rankOv{display:none}
+/* GALERÍA: visor de una foto a la vez */
+#galOv{display:none;position:absolute;inset:0;z-index:25;background:rgba(6,2,16,.9);flex-direction:column;align-items:center}
+#galOv.on{display:flex}
+#galOv h2{margin:18px 0 0;font:40px 'Luckiest Guy';letter-spacing:4px;color:#ffe14d;-webkit-text-stroke:5px #1a0630;paint-order:stroke fill}
+#galOv .cnt{position:absolute;right:34px;top:30px;font:22px Bangers,'DotGothic16';letter-spacing:2px;color:#e8d4ff}
+#galOv .view{display:flex;align-items:center;gap:18px;height:400px;margin-top:8px}
+#galOv .pic{position:relative;width:520px;height:400px;display:flex;align-items:center;justify-content:center;flex-direction:column}
+#galOv .pic.wide{width:1060px}
+#galOv .pic img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 0 18px rgba(168,59,255,.45))}
+#galOv .pic .word{margin-top:10px}
+#galOv .pic:has(.word) img{max-height:300px}
+#galOv .arr{font:64px 'Luckiest Guy';color:#ffe14d;cursor:pointer;user-select:none;padding:0 6px;text-shadow:0 0 12px #a83bff}
+#galOv .arr:hover{color:#fff}
+#galOv .cap{text-align:center;width:1000px;min-height:74px}
+#galOv .name{font:30px 'Luckiest Guy';letter-spacing:3px;color:#fff}
+#galOv .txt{font:19px Bangers,'DotGothic16';letter-spacing:1px;color:#e8d4ff;margin-top:2px}
+#galOv .thumbs{display:flex;gap:8px;max-width:1180px;overflow:hidden;padding:4px;margin-top:4px}
+#galOv .th{flex:0 0 auto;width:96px;height:62px;border:2px solid #4a2370;background:#1a0a2e;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:.6}
+#galOv .th img{max-width:100%;max-height:100%;object-fit:contain}
+#galOv .th.on{border-color:#ffe14d;opacity:1;box-shadow:0 0 10px #a83bff}
+#galOv .help{position:absolute;bottom:12px;font:17px Bangers,'DotGothic16';letter-spacing:2px;color:#a98bd0}
 #panel.home #rankCard{display:block;position:absolute;right:18px;bottom:10px;width:440px;height:80px;z-index:7}
 #rankCard .art{position:absolute;inset:0;background:url(assets/rank_card.webp) -3.3px -49px/550px 183.4px no-repeat;clip-path:polygon(43.5px 4.1px,68.8px 4.1px,71.5px 0.0px,77.0px 4.1px,150.7px 4.1px,156.2px 9.4px,336.3px 9.4px,344.6px 0.3px,419.4px 0.3px,440.6px 14.9px,407.0px 77.8px,288.8px 77.8px,286.8px 76.5px,79.2px 76.5px,71.5px 79.8px,62.7px 76.5px,2.8px 76.5px,0.0px 72.6px)}
 #rankCard .me img{position:absolute;left:348px;top:16px;width:50px;height:50px;object-fit:cover;border:2px solid #d38bff;border-radius:6px}
@@ -883,7 +905,7 @@ img.rkword{background:none!important;display:block;max-width:none}
     <h1>ELIGE TU IDIOMA</h1>
     <div class="flags">
       <div class="flag" data-l="es"><svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#c60b1e"/><rect y="5" width="30" height="10" fill="#ffc400"/></svg><span>ESPAÑOL</span></div>
-      <div class="flag" data-l="en"><svg viewBox="0 0 38 20"><rect width="38" height="20" fill="#fff"/><g fill="#b22234"><rect width="38" height="1.54"/><rect y="3.08" width="38" height="1.54"/><rect y="6.15" width="38" height="1.54"/><rect y="9.23" width="38" height="1.54"/><rect y="12.31" width="38" height="1.54"/><rect y="15.38" width="38" height="1.54"/><rect y="18.46" width="38" height="1.54"/></g><rect width="15.2" height="10.77" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.6" cy="1.3" r=".55"/><circle cx="4.6" cy="1.3" r=".55"/><circle cx="7.6" cy="1.3" r=".55"/><circle cx="10.6" cy="1.3" r=".55"/><circle cx="13.6" cy="1.3" r=".55"/><circle cx="3.1" cy="3.4" r=".55"/><circle cx="6.1" cy="3.4" r=".55"/><circle cx="9.1" cy="3.4" r=".55"/><circle cx="12.1" cy="3.4" r=".55"/><circle cx="1.6" cy="5.4" r=".55"/><circle cx="4.6" cy="5.4" r=".55"/><circle cx="7.6" cy="5.4" r=".55"/><circle cx="10.6" cy="5.4" r=".55"/><circle cx="13.6" cy="5.4" r=".55"/><circle cx="3.1" cy="7.4" r=".55"/><circle cx="6.1" cy="7.4" r=".55"/><circle cx="9.1" cy="7.4" r=".55"/><circle cx="12.1" cy="7.4" r=".55"/><circle cx="1.6" cy="9.4" r=".55"/><circle cx="4.6" cy="9.4" r=".55"/><circle cx="7.6" cy="9.4" r=".55"/><circle cx="10.6" cy="9.4" r=".55"/><circle cx="13.6" cy="9.4" r=".55"/></g></svg><span>ENGLISH</span></div>
+      <div class="flag" data-l="en"><svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><g fill="#b22234"><rect y="0.00" width="30" height="1.538"/><rect y="3.08" width="30" height="1.538"/><rect y="6.15" width="30" height="1.538"/><rect y="9.23" width="30" height="1.538"/><rect y="12.31" width="30" height="1.538"/><rect y="15.38" width="30" height="1.538"/><rect y="18.46" width="30" height="1.538"/></g><rect width="12" height="10.77" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.0" cy="0.60" r=".38"/><circle cx="3.0" cy="0.60" r=".38"/><circle cx="5.0" cy="0.60" r=".38"/><circle cx="7.0" cy="0.60" r=".38"/><circle cx="9.0" cy="0.60" r=".38"/><circle cx="11.0" cy="0.60" r=".38"/><circle cx="2.0" cy="1.79" r=".38"/><circle cx="4.0" cy="1.79" r=".38"/><circle cx="6.0" cy="1.79" r=".38"/><circle cx="8.0" cy="1.79" r=".38"/><circle cx="10.0" cy="1.79" r=".38"/><circle cx="1.0" cy="2.98" r=".38"/><circle cx="3.0" cy="2.98" r=".38"/><circle cx="5.0" cy="2.98" r=".38"/><circle cx="7.0" cy="2.98" r=".38"/><circle cx="9.0" cy="2.98" r=".38"/><circle cx="11.0" cy="2.98" r=".38"/><circle cx="2.0" cy="4.17" r=".38"/><circle cx="4.0" cy="4.17" r=".38"/><circle cx="6.0" cy="4.17" r=".38"/><circle cx="8.0" cy="4.17" r=".38"/><circle cx="10.0" cy="4.17" r=".38"/><circle cx="1.0" cy="5.36" r=".38"/><circle cx="3.0" cy="5.36" r=".38"/><circle cx="5.0" cy="5.36" r=".38"/><circle cx="7.0" cy="5.36" r=".38"/><circle cx="9.0" cy="5.36" r=".38"/><circle cx="11.0" cy="5.36" r=".38"/><circle cx="2.0" cy="6.55" r=".38"/><circle cx="4.0" cy="6.55" r=".38"/><circle cx="6.0" cy="6.55" r=".38"/><circle cx="8.0" cy="6.55" r=".38"/><circle cx="10.0" cy="6.55" r=".38"/><circle cx="1.0" cy="7.74" r=".38"/><circle cx="3.0" cy="7.74" r=".38"/><circle cx="5.0" cy="7.74" r=".38"/><circle cx="7.0" cy="7.74" r=".38"/><circle cx="9.0" cy="7.74" r=".38"/><circle cx="11.0" cy="7.74" r=".38"/><circle cx="2.0" cy="8.93" r=".38"/><circle cx="4.0" cy="8.93" r=".38"/><circle cx="6.0" cy="8.93" r=".38"/><circle cx="8.0" cy="8.93" r=".38"/><circle cx="10.0" cy="8.93" r=".38"/><circle cx="1.0" cy="10.12" r=".38"/><circle cx="3.0" cy="10.12" r=".38"/><circle cx="5.0" cy="10.12" r=".38"/><circle cx="7.0" cy="10.12" r=".38"/><circle cx="9.0" cy="10.12" r=".38"/><circle cx="11.0" cy="10.12" r=".38"/></g></svg><span>ENGLISH</span></div>
       <div class="flag" data-l="ja"><svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#bc002d"/></svg><span>日本語</span></div>
     </div>
     <div class="hint"><b>←→</b> · <b>ENTER / J / ✕</b></div>
@@ -997,6 +1019,7 @@ img.rkword{background:none!important;display:block;max-width:none}
 <script src="js/main.js"></script>
 <script src="js/padview.js"></script>
 <script src="js/ranked.js"></script>
+<script src="js/gallery.js"></script>
 <script src="js/settings.js"></script>
 <script>
 /* un color pastel por letra (sin tocar el DOM: Custom Highlight API). Los textos largos y lo seleccionado conservan su color */
@@ -1187,6 +1210,16 @@ html body #root #select #selBack .ringk{display:none;position:absolute;left:50%;
 html body #root #select #selBack.kb .ring{display:none}
 html body #root #select #selBack.kb .ringk{display:block}
 html body #root #select #selBack .ringk rect{fill:none;stroke:#ff3fc0;stroke-width:4;stroke-linecap:round;stroke-dasharray:132;stroke-dashoffset:132;filter:drop-shadow(0 0 4px #ff3fc0)}
+/* BACK de la selección con el mismo aspecto que la barra de botones del menú (icono chico de color y texto recto) */
+html body #root #select #selBack{gap:12px;font:normal 700 21px 'Barlow Condensed','DotGothic16',sans-serif;letter-spacing:2px;text-shadow:0 1px 0 #000,0 0 8px rgba(0,0,0,.6)}
+html body #root #select #selBack span{font-style:normal!important;font-weight:700!important}
+html body #root #select #selBack .g{width:32px;height:32px;border-width:2px;background:rgba(10,4,24,.55);color:var(--bc,#ff3b3b);-webkit-text-fill-color:var(--bc,#ff3b3b);font-size:19px}
+html body #root #select #selBack.ps .g:after{font-size:22px}
+html body #root #select #selBack .g:after{color:var(--bc,#ff3b3b)!important;-webkit-text-fill-color:var(--bc,#ff3b3b)!important;font-family:'Barlow Condensed',Arial,sans-serif!important;font-weight:800!important;line-height:1}   /* misma letra que la barra del menú: el ○ sale grueso y centrado */
+html body #root #select #selBack.ps .g:after{content:"";position:absolute;left:50%;top:50%;width:11px;height:11px;margin:-8px 0 0 -8px;border:2.5px solid var(--bc);border-radius:50%}   /* ○ dibujado como anillo, igual que en la barra del menú */
+html body #root #select #selBack.kb .g{width:auto;min-width:32px;padding:0 6px;border-radius:6px;border-bottom-width:4px;font-size:16px}
+html body #root #select #selBack .ring{width:46px;height:46px;margin:-23px 0 0 -23px}
+html body #root #select #selBack.kb .ringk{width:62px;height:44px;margin:-22px 0 0 -31px}
 /* COLOR: solo se ve mientras se elige el color · cada opción es una paleta (dulce) con los colores del personaje */
 html body #root #select .opts .row[data-r="color"]:not(.act){display:none!important}
 </style>
