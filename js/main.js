@@ -1254,7 +1254,7 @@ function tutProgressText() {
   }
 }
 const PRO_LINES = {   // lo que dice Minty, la maestra, en cada lección del PRÓLOGO
-  walk: ['Soy Minty y desde hoy soy tu maestra. Lo primero: camina hacia mí y aléjate. Sin prisa, discípulo.', 'I\'m Minty, and from today I\'m your master. First: walk toward me, then back away. No rush, disciple.'],
+  walk: ['Empecemos: camina hacia mí y aléjate. Sin prisa, discípulo.', 'Let\'s begin: walk toward me, then back away. No rush, disciple.'],
   jump: ['Bien. Ahora salta. Un buen luchador domina el aire antes que el suelo.', 'Good. Now jump. A good fighter masters the air before the ground.'],
   crouch: ['Agacharte te hace un blanco más pequeño y te deja usar los golpes bajos.', 'Crouching makes you a smaller target and lets you use low attacks.'],
   dash: ['La distancia lo es todo: dos toques adelante para entrar y dos atrás para salir.', 'Distance is everything: two taps forward to close in, two back to get out.'],
@@ -1271,6 +1271,7 @@ function proRemove() { const e = $('#tmaster'); if (e) e.remove(); }
 function proOverlay() {
   const T = FT.tut, L = LESSONS[T.i], es = LANG === 'es'; let el = $('#tmaster');
   if (!el) { el = document.createElement('div'); el.id = 'tmaster'; el.innerHTML = '<img src="assets/t_master.webp" alt=""><div class="box"><b class="nm">MINTY</b><small></small><p class="m"></p><p class="g"></p><p class="pr"></p></div>'; $('#fight').appendChild(el); }
+  el.style.visibility = FT.talk ? 'hidden' : '';
   const key = T.endT ? 'end' : T.i;
   if (el._k !== key) {
     el._k = key; const q = (T.endT || !L) ? PRO_END : PRO_LINES[L.id];
@@ -2097,14 +2098,40 @@ const RIVAL_TALK = {
     ['llama', '¡Perfecto! Por fin un rival a mi altura. ¡Dale, Karameru!', 'Perfect! At last, a rival worthy of me. Come on, Karameru!'],
   ],
 };
+/* Retrato de Karameru para los diálogos de la HISTORIA: el arte nuevo mira a la izquierda; se voltea para que mire a Minty y el kanji 菓 se vuelve a pintar sin espejar */
+const KARA_TALK = { url: null, busy: false };
+function karaTalkPrep() {
+  if (KARA_TALK.url || KARA_TALK.busy) return; KARA_TALK.busy = true; const im = new Image();
+  im.onload = () => { try {
+    const W = im.naturalWidth, H = im.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    x.translate(W, 0); x.scale(-1, 1); x.drawImage(im, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
+    const kx = W * .44, ky = H * .455, kw = W * .19, kh = H * .15;   // el kanji, tal como está en el arte original
+    x.save(); x.beginPath(); x.rect(W - kx - kw, ky, kw, kh); x.clip(); x.clearRect(W - kx - kw, ky, kw, kh); x.restore();
+    x.drawImage(im, kx, ky, kw, kh, W - kx - kw, ky, kw, kh);
+    KARA_TALK.url = c.toDataURL('image/webp', .92); document.querySelectorAll('#talk img[data-kara]').forEach(e => { e.src = KARA_TALK.url; e.style.transform = ''; });
+  } catch (e) {} KARA_TALK.busy = false; };
+  im.src = 'assets/k_big_story.webp';
+}
+const PRO_INTRO = [   // antes del entrenamiento del PRÓLOGO
+  ['kat', 'Ya pasó una semana en cama, Karameru. Se acabó el descanso: si quieres ganarle a Llamato dentro de seis meses, tienes que prepararte desde hoy.', 'A week in bed is over, Karameru. No more rest: if you want to beat Llamato in six months, you must start preparing today.'],
+  ['kara', 'Lo sé, maestra. Llamato no me va a esperar. Enséñame.', 'I know, master. Llamato won\'t wait for me. Teach me.'],
+  ['kat', 'Empezaremos por lo básico. Sígueme y haz exactamente lo que te diga.', 'We\'ll start with the basics. Follow me and do exactly as I say.'],
+  ['kara', 'Estoy listo.', 'I\'m ready.'],
+];
 function rivalLines(a, b) { return RIVAL_TALK[a + '|' + b] || RIVAL_TALK[b + '|' + a] || null; }
 function talkStart() {
-  if (!FT || FT.net || FT.replay || ['training', 'tutorial', 'fiesta'].includes(G.mode)) return;
-  const s = FT.sim, L = rivalLines(s.p1.id, s.p2.id); if (!L) return;
+  if (!FT || FT.net || FT.replay || (['training', 'tutorial', 'fiesta'].includes(G.mode) && !G.storyTut)) return;
+  const s = FT.sim, L = G.storyTut ? PRO_INTRO : rivalLines(s.p1.id, s.p2.id); if (!L) return;
   FT.talk = { L, i: 0, t: -6, n: 0, hold: 0, shown: -1 };
   let el = $('#talk'); if (el) el.remove();
   el = document.createElement('div'); el.id = 'talk';
-  const port = (f, face) => { const ch = f.ch, flip = (ch.bigFace || 1) !== face; return `<div class="tp ${face === 1 ? 'l' : 'r'}" data-id="${f.id}" style="--c:${ch.col || '#ff3fc0'}"><img src="${SRCX(ch.big)}" style="${flip ? 'transform:scaleX(-1)' : ''}" alt=""></div>`; };
+  const inStory = G.mode === 'story' || G.storyTut;
+  const port = (f, face) => {
+    const ch = f.ch; let src = SRCX(ch.big), bf = ch.bigFace || 1, kara = false;
+    if (inStory && f.id === 'kara') { kara = true; src = KARA_TALK.url || 'assets/k_big_story.webp'; bf = KARA_TALK.url ? 1 : -1; }   // arte nuevo de Karameru al hablar
+    if (inStory && f.id === 'kat' && SKIN2.kat) { src = 'assets/t_big_sel2.webp'; bf = -1; }   // Minty con su SKIN 2 cuando ya está desbloqueada
+    const flip = bf !== face; return `<div class="tp ${face === 1 ? 'l' : 'r'}" data-id="${f.id}" style="--c:${ch.col || '#ff3fc0'}"><img ${kara ? 'data-kara="1" ' : ''}src="${src}" style="${flip ? 'transform:scaleX(-1)' : ''}" alt=""></div>`;
+  };
   el.innerHTML = port(s.p1, 1) + port(s.p2, -1) + '<div class="box"><b class="nm"></b><p></p></div><div class="skip">' + (LANG === 'es' ? 'ENTER: SIGUIENTE · START / ESC: SALTAR' : 'ENTER: NEXT · START / ESC: SKIP') + '</div>';
   el.addEventListener('pointerdown', e => { e.preventDefault(); if (FT && FT.talk) FT.talk.click = true; });
   $('#fight').appendChild(el);
@@ -2182,14 +2209,14 @@ function storyStart(n) {
   $('#root').appendChild(el); show('kombora'); try { curTrack = null; setTrack('story').catch(() => {}); } catch (e) {}   // la pista de la HISTORIA empieza aquí y sigue sin cortes hasta el final del combate
   let done = false; const go = () => {
     if (done) return; done = true; removeEventListener('keydown', skip, true); el.removeEventListener('pointerdown', skip);
-    G.storyLv = n; G.trials = false; DEVMAP = null; G.storyTut = !!ch.pro;
+    G.storyLv = n; G.trials = false; DEVMAP = null; G.storyTut = !!ch.pro; karaTalkPrep();
     if (ch.pro) {   // PRÓLOGO: tutorial con Minty de maestra (siempre lo juegas tú)
-      G.mode = 'tutorial'; G.p1 = { id: 'kara', ctrl: S.p1.ctrl || 'AUTO', color: 0 }; G.p2 = { id: 'kat', ctrl: 'NORMAL', cpu: true, level: 1, color: 0 };
+      G.mode = 'tutorial'; G.p1 = { id: 'kara', ctrl: S.p1.ctrl || 'AUTO', color: 0 }; G.p2 = { id: 'kat', ctrl: 'NORMAL', cpu: true, level: 1, color: 0, skin: SKIN2.kat ? 1 : 0 };
       G.stage = 'training'; enterVS(); setTimeout(() => el.remove(), 600); return;
     }
     G.mode = 'story';
     G.p1 = STORY_TEST ? { id: 'kara', ctrl: 'NORMAL', cpu: true, color: 0 } : { id: 'kara', ctrl: S.p1.ctrl || 'AUTO', color: 0 };
-    G.p2 = { id: ch.foe, ctrl: 'NORMAL', cpu: true, level: ch.cpu, color: 0 };
+    G.p2 = { id: ch.foe, ctrl: 'NORMAL', cpu: true, level: ch.cpu, color: 0, skin: ch.foe === 'kat' && SKIN2.kat ? 1 : 0 };
     G.stage = ch.stage; enterVS(); setTimeout(() => el.remove(), 600);
   };
   const skip = e => { if (e.type === 'keydown' && e.repeat) return; e.preventDefault(); go(); };
