@@ -226,7 +226,7 @@ function buildSprites() {
     const img = pixelate(img0, CHARS[id].pixH || PIX_H);
     const norm = mkCanvas(img.width, img.height); norm.getContext('2d').drawImage(img, 0, 0);
     const white = mkCanvas(img.width, img.height), w = white.getContext('2d'); w.drawImage(img, 0, 0); w.globalCompositeOperation = 'source-atop'; w.fillStyle = '#fff'; w.fillRect(0, 0, white.width, white.height);
-    const alt = mkCanvas(img.width, img.height), a = alt.getContext('2d'); try { a.filter = 'hue-rotate(160deg) saturate(1.2)'; } catch (e) {} a.drawImage(img, 0, 0); a.filter = 'none';
+    const alt = mkCanvas(img.width, img.height), a = alt.getContext('2d'); try { a.filter = id === 'kat' ? 'hue-rotate(-12deg) saturate(1.08) brightness(1.04)' : 'hue-rotate(160deg) saturate(1.2)'; } catch (e) {} a.drawImage(img, 0, 0); a.filter = 'none';
     SPR[id] = { norm, white, alt, w: img.width, h: img.height, legC: legCenter(norm) };
     for (const [sfx, key, face] of [['#L', 'bodyL', -1], ['#R', 'bodyR', 1]]) {   // modelos propios por lado (espada, kanji y correa siempre del mismo lado)
     const iL = CHARS[id][key] && IMG[CHARS[id][key]];
@@ -1717,7 +1717,7 @@ function drawPortrait(f, cx, cy, mirror) {
   ctx.translate(x, y); if (mirror) ctx.scale(-1, 1);
   if ((f.alt || f.hue) && !sk2) { try { ctx.filter = `hue-rotate(${f.hue || 160}deg)`; } catch (e) {} }
   if (useBig) {
-    const [fx, fy, fw] = sk2 ? [.455, .4, .6] : PORT_FOCUS[f.id] || [.5, .38, .62], s = 2 * r / (img.width * fw);
+    const [fx, fy, fw] = sk2 ? [.49, .36, .6] : PORT_FOCUS[f.id] || [.5, .38, .62], s = 2 * r / (img.width * fw);
     ctx.drawImage(img, -fx * img.width * s, -fy * img.height * s, img.width * s, img.height * s);
   } else { const s = Math.max(2 * r / img.height, 2 * r / img.width); ctx.drawImage(img, -img.width * s / 2, -img.height * s / 2, img.width * s, img.height * s); }
   ctx.filter = 'none';
