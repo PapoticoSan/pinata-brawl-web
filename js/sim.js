@@ -1519,6 +1519,7 @@ class Sim {
   get need() { return this.cfg.firstTo || 2; }   // rondas para ganar
   isFinal() { const n = this.need - 1; return this.round >= n * 2 + 1 || (this.p1.wins === n && this.p2.wins === n); }
   knockout(a, d) {
+    if (this.cfg.immortal1 && d === this.p1 && !this.training) { d.hp = 1; return; }   // prueba de la HISTORIA: Karameru no puede perder
     if (this.training) return this.trainKO(a, d);   // entrenamiento: K.O. de práctica, sin rondas
     if (this.phase !== 'fight') { if (this.phase === 'ko' && a.hp <= 0 && d.hp <= 0) this.doubleKO = true; return; }
     // doble KO en el mismo paso

@@ -918,8 +918,8 @@ let FT = null;
 function startFight() {
   const tr = G.mode === 'training' ? (G.trials ? { dummy: 'stand', block: 'none', refill: true, meter: 'inf', boxes: false, reset: 'center' } : Object.assign({}, G.tset)) : G.mode === 'tutorial' ? { dummy: 'stand', block: 'none', refill: true, meter: 'inf', boxes: false } : undefined;
   const cfg = {
-    mode: G.mode === 'cpu' || G.mode === 'cpucpu' || G.mode === 'fiesta' ? 'versus' : G.mode, noFiesta: G.mode === 'story', seed: (Math.random() * 2 ** 31) | 0, training: tr, geo: STAGE_GEO[G.stage],
-    p1: { id: G.p1.id, ctrl: G.p1.ctrl, sa: G.p1.sa || 0, cpu: G.mode === 'cpucpu' || !!G.p1.cpu, level: G.mode === 'cpucpu' ? CPU_MAX : SET.cpuLevel, color: G.p1.color || 0 }, p2: { id: G.p2.id, ctrl: G.p2.cpu ? (G.mode === 'tutorial' ? 'NORMAL' : G.mode === 'training' ? (G.p2.ctrl || 'NORMAL') : (G.p2.ctrl || 'AUTO')) : G.p2.ctrl, cpu: G.p2.cpu, level: G.mode === 'cpucpu' ? CPU_MAX : G.p2.level, sa: G.p2.sa || 0, color: G.p2.id === G.p1.id && (G.p2.color || 0) === (G.p1.color || 0) ? ((G.p1.color || 0) + 1) % 4 : (G.p2.color || 0) },
+    mode: G.mode === 'cpu' || G.mode === 'cpucpu' || G.mode === 'fiesta' ? 'versus' : G.mode, noFiesta: G.mode === 'story', immortal1: G.mode === 'story' && STORY_TEST, seed: (Math.random() * 2 ** 31) | 0, training: tr, geo: STAGE_GEO[G.stage],
+    p1: { id: G.p1.id, ctrl: G.p1.ctrl, sa: G.p1.sa || 0, cpu: G.mode === 'cpucpu' || !!G.p1.cpu, level: G.mode === 'cpucpu' || (G.mode === 'story' && G.p1.cpu) ? CPU_MAX : SET.cpuLevel, color: G.p1.color || 0 }, p2: { id: G.p2.id, ctrl: G.p2.cpu ? (G.mode === 'tutorial' ? 'NORMAL' : G.mode === 'training' ? (G.p2.ctrl || 'NORMAL') : (G.p2.ctrl || 'AUTO')) : G.p2.ctrl, cpu: G.p2.cpu, level: G.mode === 'cpucpu' ? CPU_MAX : G.p2.level, sa: G.p2.sa || 0, color: G.p2.id === G.p1.id && (G.p2.color || 0) === (G.p1.color || 0) ? ((G.p1.color || 0) + 1) % 4 : (G.p2.color || 0) },
   };
   beginSim(cfg, null);
 }
@@ -1918,6 +1918,8 @@ const STORY = [   // provisional: el rival, el escenario y la dificultad suben c
   { foe: 'llama', stage: 'llamadojo', cpu: 4, es: 'EL DOJO DE LLAMATO', en: "LLAMATO'S DOJO" },
   { foe: 'gator', stage: 'factory', cpu: 5, es: 'LA FÁBRICA DE DULCES', en: 'THE CANDY FACTORY' },
 ];
+/* MODO DE PRUEBA de la HISTORIA: CPU contra CPU y Karameru nunca pierde (sus K.O. se anulan). Para volver a jugarla normal: STORY_TEST = false */
+const STORY_TEST = true;
 function storyLevel() { const n = parseInt(localStorage.getItem('pb_story_lvl') || '1', 10); return Math.max(1, Math.min(STORY.length, n || 1)); }
 function storySave(n) { try { localStorage.setItem('pb_story_lvl', String(Math.max(1, Math.min(STORY.length, n)))); } catch (e) {} }
 function storyStart(n) {
@@ -1930,7 +1932,7 @@ function storyStart(n) {
   let done = false; const go = () => {
     if (done) return; done = true; removeEventListener('keydown', skip, true); el.removeEventListener('pointerdown', skip);
     G.mode = 'story'; G.storyLv = n; G.trials = false; DEVMAP = null;
-    G.p1 = { id: 'kara', ctrl: S.p1.ctrl || 'AUTO', color: 0 };
+    G.p1 = STORY_TEST ? { id: 'kara', ctrl: 'NORMAL', cpu: true, color: 0 } : { id: 'kara', ctrl: S.p1.ctrl || 'AUTO', color: 0 };
     G.p2 = { id: ch.foe, ctrl: 'NORMAL', cpu: true, level: ch.cpu, color: 0 };
     G.stage = ch.stage; enterVS(); setTimeout(() => el.remove(), 600);
   };
