@@ -320,6 +320,7 @@ function optionsMenu(idx = 1, from) {   // por secciones: SONIDO · JUEGO · CON
     { label: 'CONTROLES', head: true, dis: true },
     { label: 'TECLAS J1', value: () => '', act: () => remapMenu('p1', 0, () => optionsMenu(11, from)) },
     { label: 'TECLAS J2', value: () => '', act: () => remapMenu('p2', 0, () => optionsMenu(12, from)) },
+    { label: 'MAPA DE CONTROLES', desc: 'Elige un botón y pulsa la tecla nueva. Muestra también los botones del mando y se enciende al usarlos.', act: () => ctmapOpen(() => optionsMenu(14, from)) },
     { label: 'PRUEBA DE MANDO', desc: 'Comprueba si el navegador ve tu mando PS5 y qué botones pulsas.', act: () => padTest(() => optionsMenu(15, from)) },
     { label: 'RESTABLECER', desc: 'Vuelve a los valores de fábrica.', act: () => { SET = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); saveSettings(); setMusicVol(SET.musicVol); setSfxVol(SET.sfxVol); optionsMenu(16, from); } },
     { label: 'VOLVER', act: () => { saveSettings(); back(); } },
@@ -1257,11 +1258,12 @@ function fightStep() {
   if (FT.talk) { talkStep(); return; }   // presentación de rivales: la pelea espera
   const s = FT.sim;
   // superposiciones: lista de movimientos, pausa, resultados
+  if (FT.view === 'ctest') { ctestStep(); return; }
   if (FT.view === 'moves') { const I = menuInput(-1); if (I.back || I.ok || I.start || pointerJust) { SFX.back(); $('#moves').classList.remove('on'); FT.view = 'pause'; openPause(); } return; }
   if (FT.view === 'pause') {
     const I = menuInput(-1); if (I.start || kjust.KeyN) { if (FT.fpMenu) { closePause(); startFight(); return; } closePause(); return; }
-    if (G.mode === 'training' && (I.tabL || I.tabR)) { SFX.move(); openPause(((FT.ptab || 0) + (I.tabR ? 1 : -1) + PTABS.length) % PTABS.length); return; }
-    if (G.mode === 'training' && FT.ptab === PT_MOVES) { const ml = $('#pause .mlist'); if (I.up) ml.scrollTop -= 90; if (I.down) ml.scrollTop += 90; if (I.back) { SFX.back(); closePause(); } return; }
+    if (FT.tabs && (I.tabL || I.tabR)) { SFX.move(); openPause(((FT.ptab || 0) + (I.tabR ? 1 : -1) + FT.tabs.length) % FT.tabs.length); return; }
+    if (FT.tabs && FT.ptab === FT.tabs.length - 1) { mvNav(I); return; }
     listUpdate(FT.list, I); return;
   }
   if (FT.view === 'results') { const I = menuInput(-1), cur = FT; listUpdate(FT.list, Object.assign(I, { back: false })); if (FT !== cur) return; }
@@ -1370,7 +1372,7 @@ function openPause(tab) {
   const tabsEl = $('#pause .tabs'), ml = $('#pause .mlist');
   let items;
   if (G.mode === 'training') {
-    FT.ptab = tab != null ? tab : (FT.ptab || 0);
+    FT.ptab = tab != null ? tab : (FT.ptab || 0); FT.tabs = PTABS;
     tabsEl.innerHTML = '<i>Q · L1</i>' + PTABS.map((t, i) => `<span class="${i === FT.ptab ? 'on' : ''}" data-i="${i}">${tr(t)}</span>`).join('') + '<i>E · R1</i>';
     tabsEl.querySelectorAll('span').forEach(e => e.addEventListener('pointerdown', ev => { if (ev.button > 0) return; ev.preventDefault(); SFX.move(); openPause(+e.dataset.i); }));
     tabsEl.style.display = '';
@@ -1418,23 +1420,31 @@ function openPause(tab) {
     else if (t === 5) items = [   // tu luchador y tus controles
       { label: 'COLOR J1', value: () => PALETTES[G.p1.color || 0].name, adj: d => { G.p1.color = ((G.p1.color || 0) + d + 4) % 4; setFighterColor(s.p1, G.p1.color); } },
       { label: 'TECLADO J1', value: () => 'WASD · Y U I · H J K · G · O · P', desc: 'Mover WASD · Puños Y U I · Patadas H J K · Sugar Block G · Especial O · Súper P. Se cambian en Opciones > Teclas.' },
+      { label: 'PRUEBA DE CONTROLES', act: ctestOpen, desc: 'Muestra los botones asignados y enciende la palanca y los 6 botones al usarlos (teclado o mando).' },
       { label: 'MANDO', value: () => '□ △ R1 · ✕ ○ R2 · L1 · L2', desc: 'Puños □ △ R1 · Patadas ✕ ○ R2 · Sugar Block L1 · Especial L2 · Súper L3/R3 · OPTIONS pausa.' }];
     else items = [];
     ml.style.display = t === PT_MOVES ? '' : 'none';
-    if (t === PT_MOVES) { ml.innerHTML = movesHTML(); ml.scrollTop = 0; }
+    if (t === PT_MOVES) { ml.innerHTML = movesHTML(); mvBind(ml); }
   } else {
-    tabsEl.style.display = 'none'; ml.style.display = 'none';
+    const NT = ['PAUSA', 'MOVIMIENTOS']; FT.tabs = NT; FT.ptab = tab != null ? tab : 0;
+    tabsEl.innerHTML = '<i>Q · L1</i>' + NT.map((t, i) => `<span class="${i === FT.ptab ? 'on' : ''}" data-i="${i}">${tr(t)}</span>`).join('') + '<i>E · R1</i>';
+    tabsEl.querySelectorAll('span').forEach(e => e.addEventListener('pointerdown', ev => { if (ev.button > 0) return; ev.preventDefault(); SFX.move(); openPause(+e.dataset.i); }));
+    tabsEl.style.display = ''; ml.style.display = FT.ptab === 1 ? '' : 'none';
+    items = [];
+    if (FT.ptab === 1) { ml.innerHTML = movesHTML(); mvBind(ml); }
+    else {
     items = [{ label: 'CONTINUAR', act: closePause }];
     if (G.mode === 'tutorial') items.push({ label: 'SALTAR LECCIÓN', act: () => { FT.tut.doneT = 79; closePause(); } });
     if (G.mode !== 'tutorial') items.push({ label: 'REINICIAR COMBATE', act: () => { closePause(); startFight(); } });
     if (G.mode !== 'online' && !FT.replay) items.push({ label: 'CAMBIAR PIÑATA', act: () => { const m = G.mode; closePause(); FT = null; G.mode = m; enterSelect(); } });
-    items.push({ label: 'LISTA DE MOVIMIENTOS', sep: true, act: openMoves }, sound, { label: 'SALIR AL MENÚ', sep: true, act: exitTo });
+    items.push({ label: 'PRUEBA DE CONTROLES', sep: true, act: ctestOpen }, sound, { label: 'SALIR AL MENÚ', sep: true, act: exitTo });
+    }
   }
   FT.list = mkList($('#pause .items'), $('#pause .desc'), items, closePause, true);
   $$('#pause .it').forEach(e => { e.style.padding = '3px 0 2px 9px'; });   // letra y brillo: CSS (estilo PRESS ANY BUTTON)
 }
 function openRetry() {   // fin de la PRÁCTICA FIESTALITY: reintentar
-  FT.paused = true; FT.view = 'pause'; duckMusic(.3); $('#pause').classList.add('on'); $('#pause h2').textContent = '¡FIESTALITY!';
+  FT.paused = true; FT.view = 'pause'; FT.tabs = null; duckMusic(.3); $('#pause').classList.add('on'); $('#pause h2').textContent = '¡FIESTALITY!';
   $('#pause .tabs').style.display = 'none'; $('#pause .mlist').style.display = 'none';
   const exitTo = () => { closePause(); FT = null; mainMenu(); };
   FT.list = mkList($('#pause .items'), $('#pause .desc'), [
@@ -1457,34 +1467,180 @@ function camFocus(s) {   // mientras dura la cámara lenta: acercar la cámara a
 }
 function startRec(slot) { closePause(); if (!FT) return; FT.rec = { cd: 90, data: [], slot }; FT.pi = 0; FT.pcur = -1; FT.sim.resetPositions(G.tset.reset); }
 function stopRec() { if (!FT || !FT.rec) return; const r = FT.rec; if (r.data.length > 10) { G.recSlots[r.slot] = r.data; G.playOn[r.slot] = true; } FT.rec = null; FT.pi = 0; FT.pcur = -1; SFX.ok(); }
-function movesHTML() {
-  const f = FT.sim.p1, auto = f.ctrl === 'AUTO', ch = f.ch, M = f.moves;
-  const row = (a, t) => `<div><span>${a}</span><b>${cmdHTML(t)}</b></div>`;
-  const B = { L: 'LP', M: 'MP', H: 'HP', LK: 'LK', MK: 'MK', HK: 'HK' };
-  let h = `<h4>${ch.name} · ${ch.arche.toUpperCase()}</h4>`;
-  for (const k of ['L', 'M', 'H', 'LK', 'MK', 'HK']) h += row(M['s' + k].name, [B[k]]);
-  for (const k of ['L', 'M', 'H', 'LK', 'MK', 'HK']) h += row(M['c' + k].name + (M['c' + k].kd ? ' (derriba)' : ''), ['2', '+', B[k]]);
-  h += row('Golpes en el aire', ['8', '>', 'P', '/', 'K']) + row(M.grab.name.replace(/ \(.*\)/, ''), ['LP', '+', 'LK']) + row('Agarre hacia atrás', ['4', '+', 'LP', '+', 'LK']);
-  h += `<h4>COMBOS</h4>`;
-  if (auto) h += row('Combo automático', ['LP', '>', 'LP', '>', 'LP', '>', 'LP', '>', 'LP']);
-  const T = TARGETS[ch.id] || [];
-  T.filter(t => !T.some(x => x.from === t.id)).forEach(t => { const path = [t]; let p = t; while ((p = T.find(x => x.id === p.from))) path.unshift(p); const first = B[path[0].from.slice(1)] || 'LP'; const seq = [first]; path.forEach(x => seq.push('>', B[x.btn])); h += row(t.combo || t.name, seq); });   // solo combos completos
-  h += `<h4>ESPECIALES</h4>`;
-  for (const k of ['s1', 's2', 's3']) { h += row(M[k].name, auto ? COMMANDS[k].ia : COMMANDS[k].in); if (M[k + 'k']) h += row(M[k + 'k'].name, COMMANDS[k].in.map(t => t === 'P' ? 'K' : t)); }
-  if (M.s0) h += row(M.s0.name + ' (360°)', auto ? COMMANDS.s0.ia : COMMANDS.s0.in);
-  if (M.s4) h += row(M.s4.name + (M.s4.type === 'counter' ? ' (contraataque)' : ''), auto && M.s4.type === 'counter' ? COMMANDS.s4.ia : COMMANDS.s4.in);
-  if (M.jdive) h += row(M.jdive.name + ' (en el aire)', ['8', '>', '2', '+', 'MK']);
-  h += `<h4>SÚPERS (1 NIVEL, SALVO INDICADO)</h4>`;
-  for (const k of ['su', 'su2', 'su3', 'su4']) if (M[k]) {
-    let ia = COMMANDS[k].ia; const au = ch.autoSu;
-    if (au) { const dir = k === au.fwd ? null : k === au.back ? '4' : k === au.down ? '2' : '8'; ia = dir ? [dir, '+', 'SU'] : ['SU']; }   // Llamato: dirección propia en AUTO
-    h += row(M[k].name + (M[k].cost ? ' (' + M[k].cost / 1000 + ' NIVELES)' : ''), auto ? ia : COMMANDS[k].in);
-  }
-  if (M.su2 && M.su2.type === 'clone' && M.su3 && M.su3.type === 'lotus') h += row('Remate KAGE BUNSHIN → CANDY LOTUS (con el clon, sin barra)', ['LP', '+', 'LK']);
-  h += row('SUGAR PARRY (toca adelante justo antes del golpe; también en el aire)', ['6']);
-  h += `<h4>SISTEMA</h4>` + row('Avance / retroceso rápido', ['6', '6', '/', '4', '4']) + row('Bloqueo alto / bajo', ['4', '/', '1']) + row('Especial EX (½ barra, más daño e invencible al inicio)', ['qcf', '+', 'P', 'P', '/', 'K', 'K']) + row('Agarre (hacia atrás: lanza atrás)', ['LP', '+', 'LK', '/', '4', '+', 'LP', '+', 'LK']) + row('Escapar de agarre', ['LP', '+', 'LK']) + (ch.airThrow ? row('Agarre aéreo (en el aire)', ['8', '>', 'LP', '+', 'LK']) : '') + row('Alpha Counter (al bloquear, 1 nivel)', auto ? ['SP'] : ['4', '1', '2', '+', 'P', '/', 'K']) + (ch.run ? row('Correr', ['6', '6', '>', '6']) : '') + row('Cross-up (saltar por encima)', ['9', '>', 'MK']) + (ch.wallCling ? row('Pegarse a la pared / salto de pared', ['7', '/', '9', '>', '8']) : '') + row('FIESTALITY (en DALE DALE DALE)', fiestaOf(f).cmd);
-  return h;
+/* ---------- LISTA DE MOVIMIENTOS: personaje + secciones + frame data ---------- */
+const MV_SECS = ['DE PIE', 'AGACHADO', 'AIRE', 'COMBOS', 'ESPECIALES', 'SÚPERS', 'SISTEMA'];
+const MV_LVL = { high: 'ALTO', mid: 'MEDIO', low: 'BAJO' };
+const mvChars = () => Object.keys(CHARS).filter(id => CHARS[id].playable);
+function mvCells(m) {
+  const D = '—', sg = v => (v > 0 ? '+' : '') + v, cls = v => (typeof v === 'number' ? (v > 0 ? ' pos' : v < 0 ? ' neg' : '') : '');
+  if (!m || m.dmg == null) return { dmg: D, st: D, ac: D, rc: D, hit: D, blk: D, lvl: D, hc: '', bc: '' };
+  const A = v => Array.isArray(v) ? v.join('/') : v; if ([m.dmg, m.st, m.ac, m.rc, m.hs, m.bs].some(Array.isArray)) { const hasAdv = false; return { dmg: A(m.dmg), st: Array.isArray(m.st) ? m.st.map(x => x + 1).join('/') : m.st != null ? m.st + 1 : D, ac: m.ac != null ? A(m.ac) : D, rc: m.rc != null ? A(m.rc) : D, hit: D, blk: D, lvl: MV_LVL[m.lvl] || D, hc: '', bc: '' }; }
+  const adv = m.ac != null && m.rc != null && !m.proj && m.type !== 'proj' && m.type !== 'barrage' && m.type !== 'grab';
+  const h = adv && m.hs != null ? m.hs - (m.ac - 1) - m.rc : null, b = adv && m.bs != null ? m.bs - (m.ac - 1) - m.rc : null;
+  return { dmg: m.dmg, st: m.st != null ? m.st + 1 : D, ac: m.ac != null ? m.ac : D, rc: m.rc != null ? m.rc : D, hit: h != null ? sg(h) : D, blk: b != null ? sg(b) : D, lvl: MV_LVL[m.lvl] || D, hc: cls(h), bc: cls(b) };
 }
+function movesHTML() {
+  const ids = mvChars(), st = FT.mv || (FT.mv = { c: FT.sim.p1.id, s: 0 });
+  if (!CHARS[st.c] || !CHARS[st.c].playable) st.c = ids[0];
+  st.s = clamp(st.s, 0, MV_SECS.length - 1);
+  const ch = CHARS[st.c], M = buildMoves(ch, 0), auto = FT.sim.p1.ctrl === 'AUTO', fake = { ch, id: st.c };
+  const B = { L: 'LP', M: 'MP', H: 'HP', LK: 'LK', MK: 'MK', HK: 'HK' }, KS = ['L', 'M', 'H', 'LK', 'MK', 'HK'];
+  const rows = [], row = (name, cmd, m) => { const c = mvCells(m); rows.push(`<div class="r"><span class="n">${name}</span><b class="c">${cmd ? cmdHTML(cmd) : ''}</b><i>${c.dmg}</i><i>${c.st}</i><i>${c.ac}</i><i>${c.rc}</i><i class="${c.hc}">${c.hit}</i><i class="${c.bc}">${c.blk}</i><i>${c.lvl}</i></div>`); };
+  const s = st.s;
+  if (s === 0) { for (const k of KS) if (M['s' + k]) row(M['s' + k].name, [B[k]], M['s' + k]); }
+  else if (s === 1) { for (const k of KS) if (M['c' + k]) row(M['c' + k].name + (M['c' + k].kd ? ' (derriba)' : ''), ['2', '+', B[k]], M['c' + k]); }
+  else if (s === 2) {
+    for (const k of KS) if (M['j' + k]) row(M['j' + k].name, ['8', '>', B[k]], M['j' + k]);
+    if (M.jdive) row(M.jdive.name, ['8', '>', '2', '+', 'MK'], M.jdive);
+    if (ch.airThrow) row('Agarre aéreo', ['8', '>', 'LP', '+', 'LK'], M.grab);
+  } else if (s === 3) {
+    if (auto) row('Combo automático', ['LP', '>', 'LP', '>', 'LP', '>', 'LP', '>', 'LP'], null);
+    const T = TARGETS[ch.id] || [];
+    T.filter(t => !T.some(x => x.from === t.id)).forEach(t => {
+      const path = [t]; let p = t; while ((p = T.find(x => x.id === p.from))) path.unshift(p);
+      const first = M[path[0].from], seq = [B[path[0].from.slice(1)] || 'LP']; path.forEach(x => seq.push('>', B[x.btn]));
+      const last = M[t.id] || null; let tot = first && first.dmg || 0; path.forEach(x => { tot += (M[x.id] && M[x.id].dmg) || 0; });
+      row(t.combo || t.name, seq, last ? Object.assign({}, last, { dmg: tot }) : null);
+    });
+    if (!rows.length) rows.push('<div class="r"><span class="n">—</span></div>');
+  } else if (s === 4) {
+    for (const k of ['s1', 's2', 's3']) { if (M[k]) row(M[k].name, auto ? COMMANDS[k].ia : COMMANDS[k].in, M[k]); if (M[k + 'k']) row(M[k + 'k'].name, COMMANDS[k].in.map(t => t === 'P' ? 'K' : t), M[k + 'k']); }
+    if (M.s0) row(M.s0.name + ' (360°)', auto ? COMMANDS.s0.ia : COMMANDS.s0.in, M.s0);
+    if (M.s4) row(M.s4.name + (M.s4.type === 'counter' ? ' (contraataque)' : ''), auto && M.s4.type === 'counter' ? COMMANDS.s4.ia : COMMANDS.s4.in, M.s4);
+    row('Especial EX (½ barra, más daño e invencible al inicio)', ['qcf', '+', 'P', 'P', '/', 'K', 'K'], null);
+  } else if (s === 5) {
+    for (const k of ['su', 'su2', 'su3', 'su4']) if (M[k]) {
+      let ia = COMMANDS[k].ia; const au = ch.autoSu;
+      if (au) { const dir = k === au.fwd ? null : k === au.back ? '4' : k === au.down ? '2' : '8'; ia = dir ? [dir, '+', 'SU'] : ['SU']; }   // dirección propia en AUTO
+      row(M[k].name + (M[k].cost ? ' (' + M[k].cost / 1000 + ' NIVELES)' : ''), auto ? ia : COMMANDS[k].in, M[k]);
+    }
+    if (M.su2 && M.su2.type === 'clone' && M.su3 && M.su3.type === 'lotus') row('Remate KAGE BUNSHIN → CANDY LOTUS (con el clon, sin barra)', ['LP', '+', 'LK'], null);
+  } else {
+    row('Agarre', ['LP', '+', 'LK'], M.grab); row('Agarre hacia atrás', ['4', '+', 'LP', '+', 'LK'], M.grab); row('Escapar de agarre', ['LP', '+', 'LK'], null);
+    row('SUGAR PARRY (adelante justo antes del golpe)', ['6'], null); row('Avance / retroceso rápido', ['6', '6', '/', '4', '4'], null); row('Bloqueo alto / bajo', ['4', '/', '1'], null);
+    row('Alpha Counter (al bloquear, 1 nivel)', auto ? ['SP'] : ['4', '1', '2', '+', 'P', '/', 'K'], M.alpha); row('Cross-up (saltar por encima)', ['9', '>', 'MK'], null);
+    if (ch.run) row('Correr', ['6', '6', '>', '6'], null);
+    if (ch.wallCling) row('Pegarse a la pared / salto de pared', ['7', '/', '9', '>', '8'], null);
+    try { row('FIESTALITY (en DALE DALE DALE)', fiestaOf(fake).cmd, null); } catch (e) {}
+  }
+  const strip = ids.map(id => `<span class="mc${id === st.c ? ' on' : ''}" data-c="${id}"><img src="${SRCX(CHARS[id].icon)}" alt=""></span>`).join('');
+  const secs = MV_SECS.map((n, i) => `<span class="ms${i === s ? ' on' : ''}" data-s="${i}">${tr(n)}</span>`).join('');
+  const head = `<div class="r h"><span class="n"></span><b class="c"></b>${['DAÑO', 'INICIO', 'ACTIVO', 'RECUP.', 'HIT', 'BLOQ.', 'NIVEL'].map(x => `<i>${tr(x)}</i>`).join('')}</div>`;
+  return `<div class="mvtop"><i>↑</i>${strip}<i>↓</i></div><div class="mvname">${ch.name} · ${ch.arche.toUpperCase()}</div><div class="mvsecs"><i>←</i>${secs}<i>→</i></div><div class="mvtab">${head}${rows.join('')}</div>`;
+}
+function mvRender() { const ml = $('#pause .mlist'); if (!ml) return; ml.innerHTML = movesHTML(); mvBind(ml); }
+function mvBind(ml) {
+  ml.onpointerdown = e => {
+    const c = e.target.closest('[data-c]'), s = e.target.closest('[data-s]'); if (!c && !s) return; e.preventDefault();
+    if (c) FT.mv.c = c.dataset.c; if (s) FT.mv.s = +s.dataset.s; SFX.move(); mvRender();
+  };
+}
+function mvNav(I) {   // ↑/↓ personaje · ←/→ sección
+  const st = FT.mv, ids = mvChars();
+  if (I.up || I.down) { const i = ids.indexOf(st.c); st.c = ids[(i + (I.down ? 1 : -1) + ids.length) % ids.length]; SFX.move(); mvRender(); }
+  else if (I.left || I.right) { st.s = (st.s + (I.right ? 1 : -1) + MV_SECS.length) % MV_SECS.length; SFX.move(); mvRender(); }
+  else if (I.back) { SFX.back(); if (G.mode === 'training') closePause(); else openPause(0); }
+}
+
+/* ---------- PRUEBA DE CONTROLES (estilo SF5): lista de botones asignados + palanca y 6 botones que se encienden al usarlos.
+   Con un mando de Xbox se muestra el diagrama del control. ESC / mantener ○ cierra · Q/E cambia de jugador ---------- */
+const CT_ROWS = [['L', 'Puño ligero', ['LP']], ['M', 'Puño medio', ['MP']], ['H', 'Puño fuerte', ['HP']], ['LK', 'Patada ligera', ['LK']], ['MK', 'Patada media', ['MK']], ['HK', 'Patada fuerte', ['HK']], ['GR', 'Agarre', ['LP', 'LK']], ['SB', 'Sugar Block', ['SB']], ['SP', 'Especial', ['SP']], ['SU', 'Súper', ['SU']]];
+const CT_PS = { L: '□', M: '△', H: 'R1', LK: '✕', MK: '○', HK: 'R2', GR: '□ + ✕', SB: 'L1', SP: 'L2', SU: 'L3 / R3' };
+const CT_XB = { L: 'X', M: 'Y', H: 'RB', LK: 'A', MK: 'B', HK: 'RT', GR: 'X + A', SB: 'LB', SP: 'LT', SU: 'LS / RS' };
+const ctXbox = p => !!PADINFO[p].id && !PADINFO[p].ps;
+let CTS = null;
+const CT_EDIT = [['up', 'Arriba', '▲'], ['down', 'Abajo', '▼'], ['left', 'Izquierda', '◀'], ['right', 'Derecha', '▶']];
+function ctKey(p, a) {
+  const s = SET.keys[p ? 'p2' : 'p1'], k = x => keyLabel((s[x] || [])[0] || '');
+  return a === 'GR' ? k('L') + ' + ' + k('LK') : k(a);
+}
+function ctOctagon() {
+  const dirs = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0], ur: [.7, -.7], ul: [-.7, -.7], dr: [.7, .7], dl: [-.7, .7] };
+  const arrows = Object.entries(dirs).map(([k, [x, y]]) => { const a = Math.atan2(y, x) * 180 / Math.PI + 90; return `<polygon data-k="${k}" points="0,-62 14,-44 -14,-44" transform="translate(110 110) rotate(${a}) translate(0 -16)"/>`; }).join('');
+  const btn = k => `<span class="cb" data-k="${k}">${iconButton({ L: 'LP', M: 'MP', H: 'HP', LK: 'LK', MK: 'MK', HK: 'HK' }[k])}</span>`;
+  return `<div class="ctstick"><svg viewBox="0 0 220 220"><circle cx="110" cy="110" r="50" class="ring"/>${arrows}</svg></div><div class="ctb6">${['L', 'M', 'H', 'LK', 'MK', 'HK'].map(btn).join('')}</div>`;
+}
+function ctXboxSVG() {
+  const lab = (x, y, t, an, k) => `<text x="${x}" y="${y}" text-anchor="${an}" ${k ? `data-t="${k}"` : ''}>${t}</text>`;
+  return `<svg class="xbsvg" viewBox="-70 20 740 280">
+    <path class="xbody" d="M170 92 Q200 70 250 70 L350 70 Q400 70 430 92 Q490 140 496 225 Q498 262 466 258 Q438 254 418 218 Q408 202 384 202 L216 202 Q192 202 182 218 Q162 254 134 258 Q102 262 104 225 Q110 140 170 92Z"/>
+    <rect data-k="SP" class="xt" x="170" y="40" width="80" height="16" rx="8"/><rect data-k="SB" class="xt" x="165" y="60" width="90" height="12" rx="6"/>
+    <rect data-k="HK" class="xt" x="350" y="40" width="80" height="16" rx="8"/><rect data-k="H" class="xt" x="345" y="60" width="90" height="12" rx="6"/>
+    <circle class="xring" cx="215" cy="125" r="30"/><circle data-k="SU" id="xbLS" class="xknob" cx="215" cy="125" r="17"/>
+    <path class="xdpad" d="M250 168 h14 v12 h12 v14 h-12 v12 h-14 v-12 h-12 v-14 h12z" transform="translate(-6 -2)"/>
+    <circle class="xring" cx="345" cy="180" r="28"/><circle data-k="SU" class="xknob" cx="345" cy="180" r="16"/>
+    <circle data-k="M" class="xb y" cx="395" cy="100" r="15"/><text class="xl" x="395" y="105" text-anchor="middle">Y</text>
+    <circle data-k="L" class="xb x" cx="366" cy="128" r="15"/><text class="xl" x="366" y="133" text-anchor="middle">X</text>
+    <circle data-k="MK" class="xb b" cx="424" cy="128" r="15"/><text class="xl" x="424" y="133" text-anchor="middle">B</text>
+    <circle data-k="LK" class="xb a" cx="395" cy="156" r="15"/><text class="xl" x="395" y="161" text-anchor="middle">A</text>
+    <g class="xlead"><path d="M170 48 H80"/><path d="M165 66 H80"/><path d="M430 48 H520"/><path d="M435 66 H520"/><path d="M410 100 H520"/><path d="M439 128 H520"/><path d="M410 156 H520"/><path d="M366 143 V215 H520"/><path d="M215 155 V240 H80"/><path d="M345 208 V250 H80"/></g>
+    <g class="xtx"><text x="76" y="53" text-anchor="end">ESPECIAL · LT</text><text x="76" y="71" text-anchor="end">SUGAR BLOCK · LB</text>
+    <text x="524" y="53">PATADA FUERTE · RT</text><text x="524" y="71">PUÑO FUERTE · RB</text><text x="524" y="105">PUÑO MEDIO · Y</text><text x="524" y="133">PATADA MEDIA · B</text><text x="524" y="161">PATADA LIGERA · A</text><text x="524" y="220">PUÑO LIGERO · X</text>
+    <text x="76" y="245" text-anchor="end">MOVER · LS</text><text x="76" y="255" text-anchor="end" class="sm">SÚPER: PRESIONAR LS / RS</text></g></svg>`;
+}
+function ctestBuild() {
+  const c = CTS, p = c.pi, xb = ctXbox(p), lab = PADINFO[p].id ? (PADINFO[p].ps ? CT_PS : CT_XB) : null; c.xb = xb;
+  $('#ctest .cth span').textContent = tr('JUGADOR') + ' ' + (p + 1);
+  const ed = CTS.edit, mk = (a, n, ic, i) => `<div class="crow${CTS.sel === i ? ' sel' : ''}" data-k="${a}" data-i="${i}"><span class="ci2">${ic}</span><span class="cn">${tr(n)}</span><b>${CTS.wait && CTS.sel === i ? '…' : ctKey(p, a)}</b><b>${lab ? lab[a] : '—'}</b></div>`;
+  if (ed) { const rows = [...CT_EDIT.map(([a, n, g]) => [a, n, `<span class="ga">${g}</span>`]), ...CT_ROWS.filter(r => !['GR', 'SP', 'SU'].includes(r[0])).map(([a, n, ic]) => [a, n, ic.map(t => t === 'SB' ? iconAssist(t) : iconButton(t)).join('')])]; CTS.rows = rows.map(r => r[0]);
+    $('#ctest .ctl').innerHTML = `<div class="crow hd"><span></span><span></span><b>${tr('TECLADO')}</b><b>${tr('MANDO')}</b></div>` + rows.map((r, i) => mk(r[0], r[1], r[2], i)).join(''); }
+  else $('#ctest .ctl').innerHTML = `<div class="crow hd"><span></span><span></span><b>${tr('TECLADO')}</b><b>${tr('MANDO')}</b></div>` + CT_ROWS.map(([a, n, ic]) =>
+    `<div class="crow" data-k="${a}"><span class="ci2">${ic.map(t => (t === 'SB' || t === 'SP' || t === 'SU') ? iconAssist(t) : iconButton(t)).join('')}</span><span class="cn">${tr(n)}</span><b>${ctKey(p, a)}</b><b>${lab ? lab[a] : '—'}</b></div>`).join('');
+  $('#ctest .ctb').innerHTML = xb ? ctXboxSVG() : ctOctagon();
+  $('#ctest .ctb').classList.toggle('xbox', xb);
+}
+function ctestOpen() {
+  FT.view = 'ctest'; CTS = { pi: 0, hold: 0 }; $('#pause').classList.remove('on'); $('#ctest').classList.add('on'); ctestBuild();
+  const sw = e => { e.preventDefault(); CTS.pi ^= 1; SFX.move(); ctestBuild(); };
+  $$$('#ctest .cth b').forEach(b => { b.onpointerdown = sw; });
+  $('#ctest .cclose').onpointerdown = e => { e.preventDefault(); ctestClose(); };
+}
+function ctestClose() { $('#ctest').classList.remove('on'); if (!FT) return; FT.view = 'pause'; SFX.back(); openPause(FT.ptab); }
+/* Mapa de controles (Opciones): el mismo diseño, pero eligiendo una fila y pulsando la tecla nueva. Los mandos usan su distribución fija. */
+function ctmapOpen(back) {
+  CTS = { pi: 0, hold: 0, edit: true, sel: 0, back, wait: false }; $('#ctest').classList.add('on'); $('#ctest .cclose').textContent = 'ENTER / ✕ cambia la tecla · ESC vuelve';
+  const sw = e => { e.preventDefault(); CTS.pi ^= 1; SFX.move(); ctestBuild(); };
+  $$('#ctest .cth b').forEach(b => { b.onpointerdown = sw; });
+  $('#ctest .cclose').onpointerdown = e => { e.preventDefault(); ctmapClose(); };
+  $('#ctest .ctl').onpointerdown = e => { const r = e.target.closest('[data-i]'); if (!r || CTS.wait) return; e.preventDefault(); CTS.sel = +r.dataset.i; ctmapBind(); };
+  ctestBuild();
+}
+function ctmapClose() { $('#ctest').classList.remove('on'); const b = CTS && CTS.back; CTS = null; saveSettings(); SFX.back(); if (b) b(); }
+function ctmapBind() {
+  const c = CTS, a = c.rows[c.sel], set = SET.keys[c.pi ? 'p2' : 'p1']; c.wait = true; SFX.ok(); ctestBuild(); $('#remap').classList.add('on');
+  remapCapture = code => { $('#remap').classList.remove('on'); c.wait = false; if (code !== 'Escape') { set[a] = [code]; saveSettings(); SFX.ok(); } ctestBuild(); };
+}
+function ctmapStep() {
+  const c = CTS; if (!c || !c.edit) return false;
+  if (c.wait) return true;
+  const I = menuInput(-1);
+  if (ctXbox(c.pi) !== c.xb) ctestBuild();
+  if (I.up || I.down) { c.sel = (c.sel + (I.down ? 1 : -1) + c.rows.length) % c.rows.length; SFX.move(); ctestBuild(); }
+  else if (I.ok) ctmapBind();
+  else if (I.back || I.start) ctmapClose();
+  else if (I.tabL || I.tabR) { c.pi ^= 1; SFX.move(); ctestBuild(); }
+  const set = SET.keys[c.pi ? 'p2' : 'p1'], pd = pads[c.pi] || {}, held = a => (set[a] || []).some(k => keys[k]) || !!pd[a];
+  const H = { up: held('up'), down: held('down'), left: held('left'), right: held('right') }, on = { up: H.up, down: H.down, left: H.left, right: H.right, ur: H.up && H.right, ul: H.up && H.left, dr: H.down && H.right, dl: H.down && H.left };
+  for (const a of ['L', 'M', 'H', 'LK', 'MK', 'HK', 'SB']) on[a] = held(a);
+  $$('#ctest .ctb [data-k]').forEach(e => e.classList.toggle('on', !!on[e.dataset.k]));
+  return true;
+}
+function ctestStep() {
+  const c = CTS, p = c.pi, set = SET.keys[p ? 'p2' : 'p1'], pd = pads[p] || {};
+  if (ctXbox(p) !== c.xb) ctestBuild();
+  const held = a => (set[a] || []).some(k => keys[k]) || !!pd[a] || (p === 0 && !!TOUCH.held[a]);
+  const H = { up: held('up'), down: held('down'), left: held('left'), right: held('right') };
+  const on = { up: H.up, down: H.down, left: H.left, right: H.right, ur: H.up && H.right, ul: H.up && H.left, dr: H.down && H.right, dl: H.down && H.left };
+  for (const a of ['L', 'M', 'H', 'LK', 'MK', 'HK', 'SP', 'SU', 'SB']) on[a] = held(a);
+  on.GR = on.L && on.LK;
+  $$('#ctest [data-k]').forEach(e => e.classList.toggle('on', !!on[e.dataset.k]));
+  const kn = $('#xbLS'); if (kn) kn.style.transform = `translate(${(H.right - H.left) * 9}px,${(H.down - H.up) * 9}px)`;
+  const held2 = pads[0].back || pads[1].back; c.hold = held2 ? c.hold + 1 : 0;   // mantener ○ para cerrar
+  $('#ctest .chold i').style.width = Math.min(100, c.hold * 100 / 40) + '%';
+  if (kjust.Escape || kjust.Backspace || TOUCH.backJust || c.hold >= 40) { ctestClose(); return; }
+  if (kjust.KeyQ || kjust.KeyE || kjust.Tab) { c.pi ^= 1; SFX.move(); ctestBuild(); }
+}
+
 function openMoves() {
   const h = movesHTML();
   $('#moves .list').innerHTML = h; $('#pause').classList.remove('on'); $('#moves').classList.add('on'); FT.view = 'moves';
@@ -1751,6 +1907,7 @@ function titleStep() {
 function panelStep() {
   if (typeof galStep === 'function' && galStep()) return;   // visor de la GALERÍA encima del menú
   if (!(NETBOX && $('#netbox')) && typeof rankStep === 'function' && rankStep()) return;
+  if (CTS && CTS.edit) { ctmapStep(); return; }
   if (lockT || !PANEL) return;
   if (NETBOX && $('#netbox')) { const I = menuInput(-1); if (I.back && NETBOX.close) NETBOX.close(); else if (I.ok && NETBOX.retry) NETBOX.retry(); return; }   // ventana de conexión encima: el menú de atrás no se mueve
   if ($('#panel .scroll').classList.contains('on') && !PADTEST) { credY -= .8; const inn = $('#panel .scroll .in'); inn.style.top = (460 + credY) + 'px'; if (460 + credY < -inn.offsetHeight) credY = 0; }

@@ -898,7 +898,59 @@ img.rkword{background:none!important;display:block;max-width:none}
 </style><style>
 #homeArt #homeK,#homeArt #homeT{display:none!important}
 #homeArt #homePose{inset:0;left:0;bottom:0;width:100%;height:100%;opacity:1;object-fit:contain;object-position:center;-webkit-mask-image:radial-gradient(ellipse 58% 62% at 50% 52%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 58% 62% at 50% 52%,#000 62%,transparent 100%)}
-</style><style>#homeArt #homePose{-webkit-mask-image:none!important;mask-image:none!important;filter:drop-shadow(0 8px 16px rgba(0,0,0,.5))}</style><style>#homeArt #homePose{object-fit:cover!important;filter:none!important}#panel.home #rankCard{bottom:auto!important;top:14px!important;right:96px!important}</style><style>#panel.home #rankCard .rkb .em{display:none!important}#panel.home #rankCard .rkb{--s:64px!important}#panel.home #rankCard{top:16px!important;right:84px!important}</style></head>
+</style><style>#homeArt #homePose{-webkit-mask-image:none!important;mask-image:none!important;filter:drop-shadow(0 8px 16px rgba(0,0,0,.5))}</style><style>#homeArt #homePose{object-fit:cover!important;filter:none!important}#panel.home #rankCard{bottom:auto!important;top:14px!important;right:96px!important}</style><style>#panel.home #rankCard .rkb .em{display:none!important}#panel.home #rankCard .rkb{--s:64px!important}#panel.home #rankCard{top:16px!important;right:84px!important}</style><style id="mvctCss">
+/* LISTA DE MOVIMIENTOS (dentro de PAUSA): misma letra que el menú de pausa */
+html body #root #pause .mlist{columns:auto!important;display:block;left:120px!important;right:120px!important;top:160px!important;bottom:26px!important;padding:8px 18px!important;overflow:hidden!important;font:italic 800 21px/1.1 'Barlow Condensed','DotGothic16',sans-serif!important;letter-spacing:2px;color:#e8d4ff}
+html body #root #pause .mlist .mvtop{display:flex;justify-content:center;align-items:center;gap:8px;margin:0 0 2px}
+html body #root #pause .mlist .mvtop i,html body #root #pause .mlist .mvsecs i{font:italic 800 18px 'Barlow Condensed',sans-serif;color:#8fe3ff;opacity:.8;border:0;padding:0 8px}
+html body #root #pause .mlist .mc{width:52px;height:52px;border:3px solid rgba(255,255,255,.28);border-radius:8px;overflow:hidden;opacity:.55;cursor:pointer;background:#1a0630;display:block}
+html body #root #pause .mlist .mc.on{border-color:#ffd21a;opacity:1;box-shadow:0 0 16px #ffd21a;transform:scale(1.1)}
+html body #root #pause .mlist .mc img{width:100%;height:100%;object-fit:cover;display:block}
+html body #root #pause .mlist .mvtab,html body #root #pause .mlist .mvname{display:block!important;border:0!important}
+html body #root #pause .mlist .mvname{text-align:center;font-size:34px;letter-spacing:8px;color:#fff;text-shadow:0 0 16px rgba(255,63,192,.8)}
+html body #root #pause .mlist .mvsecs{display:flex;justify-content:center;align-items:center;gap:8px;margin:2px 0 6px}
+html body #root #pause .mlist .ms{display:block;padding:2px 14px;border:2px solid rgba(255,255,255,.18);border-radius:6px;background:rgba(26,6,48,.6);color:#b9a2e6;font-size:19px;cursor:pointer;letter-spacing:3px}
+html body #root #pause .mlist .ms.on{color:#1a0630;background:#ffe14d;border-color:#fff;box-shadow:0 0 12px #ffb21a}
+html body #root #pause .mlist .r{display:grid!important;grid-template-columns:2.4fr 2fr repeat(7,.62fr);align-items:center;gap:6px;padding:3px 4px;border-bottom:1px solid rgba(255,255,255,.12);font-size:20px}
+html body #root #pause .mlist .r.h{font-size:15px;color:#8fe3ff;letter-spacing:3px;border-bottom:2px solid rgba(255,255,255,.35)}
+html body #root #pause .mlist .r i{font-style:italic;text-align:center;color:#fff}
+html body #root #pause .mlist .r .c{margin:0;justify-self:start;color:#ffe14d;font-weight:400}
+html body #root #pause .mlist .r i.pos{color:#7dffb0}html body #root #pause .mlist .r i.neg{color:#ff7a8a}
+html body #root #pause .mlist .r .n{color:#fff}
+/* PRUEBA DE CONTROLES */
+#ctest{background:rgba(8,2,20,.9)}
+#ctest .ctp{position:absolute;left:50%;top:14px;width:760px;margin-left:-380px;background:#05030d;border:2px solid rgba(255,255,255,.3);border-radius:10px;overflow:hidden;font:italic 800 21px 'Barlow Condensed','DotGothic16',sans-serif;letter-spacing:3px;color:#fff}
+#ctest .cth{background:linear-gradient(90deg,#c9c3ee,#fff 50%,#c9c3ee);color:#241044;text-align:center;font-size:30px;letter-spacing:8px;padding:2px 0;display:flex;justify-content:center;gap:24px}
+#ctest .cth b{cursor:pointer;color:#6a3cbf}
+#ctest .crow{display:grid;grid-template-columns:90px 1fr 170px 130px;align-items:center;padding:0 26px;height:27px}
+#ctest .crow.hd{height:22px;font-size:15px;color:#8fe3ff}#ctest .crow.hd b{text-align:center}
+#ctest .crow b{text-align:center;font-weight:800;color:#ffd21a}#ctest .crow b:last-child{color:#fff}
+#ctest .crow .ci2{display:flex;gap:2px}#ctest .crow .ci2 .ci{width:24px;height:24px}
+#ctest .crow.sel{background:linear-gradient(90deg,#b13cff,#3a1a99);box-shadow:inset 0 0 0 2px #fff}#ctest .ga{font-size:20px;color:#ddd;width:24px;text-align:center}
+#ctest .crow.on{background:linear-gradient(90deg,rgba(53,211,255,.55),rgba(255,63,192,.4))}
+#ctest .ctb{display:flex;align-items:center;justify-content:center;gap:60px;height:262px;margin:6px;border:2px solid rgba(255,255,255,.35);border-radius:8px;background:#000}
+#ctest .ctb.xbox{gap:0}
+#ctest .ctstick svg{width:230px;height:230px}
+#ctest .ctstick .ring{fill:none;stroke:#f1d4dc;stroke-width:22}
+#ctest .ctstick polygon{fill:#c9a7b3;opacity:.55}#ctest .ctstick polygon.on{fill:#35d3ff;opacity:1;filter:drop-shadow(0 0 8px #35d3ff)}
+#ctest .ctb6{display:grid;grid-template-columns:repeat(3,76px);gap:22px}
+#ctest .cb{width:76px;height:76px;border-radius:50%;background:#e8c4cf;display:flex;align-items:center;justify-content:center;opacity:.65}
+#ctest .cb .ci{width:50px;height:50px}#ctest .cb.on{background:#35d3ff;opacity:1;box-shadow:0 0 22px #35d3ff}
+#ctest .xbsvg{width:720px;height:262px}
+#ctest .xbody{fill:#1a2236;stroke:#8fa0c8;stroke-width:3}
+#ctest .xt{fill:#2a3552;stroke:#8fa0c8;stroke-width:2}#ctest .xt.on{fill:#35d3ff;filter:drop-shadow(0 0 8px #35d3ff)}
+#ctest .xring{fill:none;stroke:#8fa0c8;stroke-width:3}#ctest .xknob{fill:#2a3552;stroke:#8fa0c8;stroke-width:3;transition:transform .05s}#ctest .xknob.on{fill:#ffd21a}
+#ctest .xdpad{fill:#2a3552;stroke:#8fa0c8;stroke-width:2}
+#ctest .xb{stroke:#fff;stroke-width:3;fill:#111}#ctest .xb.x{fill:#2d6bff}#ctest .xb.y{fill:#e6b800}#ctest .xb.b{fill:#e0344b}#ctest .xb.a{fill:#2fb45a}
+#ctest .xb.on{filter:drop-shadow(0 0 10px #fff) brightness(1.6)}
+#ctest .xl{font:900 16px Arial,sans-serif;fill:#fff;pointer-events:none}
+#ctest .xlead path{fill:none;stroke:#cfd8ff;stroke-width:1.5;opacity:.7}
+#ctest .xtx text{font:italic 800 15px 'Barlow Condensed',sans-serif;letter-spacing:2px;fill:#fff}#ctest .xtx .sm{font-size:11px;fill:#8fe3ff}
+#ctest .cfoot{position:relative;text-align:center;font-size:17px;padding:6px 0 8px;color:#fff}
+#ctest .cclose{cursor:pointer;color:#8fe3ff}
+#ctest .chold{height:4px;margin:0 60px 6px;background:rgba(255,255,255,.2)}#ctest .chold i{display:block;height:100%;width:0;background:#ffd21a}
+</style>
+</head>
 <body>
 <div id="root">
   <div id="loading"></div>
@@ -995,7 +1047,7 @@ img.rkword{background:none!important;display:block;max-width:none}
       <b id="tpause">II</b>
     </div>
     <div id="pause" class="ovl"><h2>PAUSA</h2><div class="tabs"></div><div class="items"></div><div class="mlist"></div><div class="desc"></div></div>
-    <div id="moves" class="ovl"><h2>MOVIMIENTOS</h2><div class="list"></div><div class="hint"><b>ESC / ○ / ENTER</b> volver</div></div>
+        <div id="moves" class="ovl"><h2>MOVIMIENTOS</h2><div class="list"></div><div class="hint"><b>ESC / ○ / ENTER</b> volver</div></div>
     <div id="results" class="ovl"><h2></h2><div class="stats"></div><div class="verify"></div><div class="items"></div></div>
   </div>
 
@@ -1004,6 +1056,7 @@ img.rkword{background:none!important;display:block;max-width:none}
   <div id="toast"></div>
   <a id="padOpen" target="_blank" rel="noopener">🎮 ¿TU MANDO PS5 NO RESPONDE? ABRE EL JUEGO EN UNA PESTAÑA PROPIA</a>
   <div id="tback">◀ VOLVER</div>
+  <div id="ctest" class="ovl"><div class="ctp"><div class="cth"><b>◀</b><span>JUGADOR 1</span><b>▶</b></div><div class="ctl"></div><div class="ctb"></div><div class="chold"><i></i></div><div class="cfoot"><span class="cclose">ESC · mantener ○ para cerrar</span> · Q / E cambia de jugador</div></div></div>
   <div id="remap">PULSA UNA TECLA…</div>
   <div id="flash"></div>
 </div>
