@@ -1709,7 +1709,7 @@ function strokeText(t, x, y, size, fill, stroke, sw, align = 'center', font) {
 }
 function octPath(cx, cy, r, c) { ctx.beginPath(); ctx.moveTo(cx - r + c, cy - r); ctx.lineTo(cx + r - c, cy - r); ctx.lineTo(cx + r, cy - r + c); ctx.lineTo(cx + r, cy + r - c); ctx.lineTo(cx + r - c, cy + r); ctx.lineTo(cx - r + c, cy + r); ctx.lineTo(cx - r, cy + r - c); ctx.lineTo(cx - r, cy - r + c); ctx.closePath(); }
 /* Cara en la barra de vida: se usa el retrato grande, centrado en la cabeza y a una escala que la deja entera */
-const PORT_FOCUS = { llama: [.54, .3, .7], yogetta: [.46, .34, .68], gator: [.48, .22, .6], kara: [.42, .36, .58], kat: [.53, .36, .6], skull: [.6, .4, .45], pig: [.6, .3, .72] };
+const PORT_FOCUS = { llama: [.54, .3, .7], yogetta: [.46, .34, .68], gator: [.48, .22, .6], kara: [.42, .36, .58], kat: [.45, .36, .6], skull: [.6, .4, .45], pig: [.6, .3, .72] };
 function drawPortrait(f, cx, cy, mirror) {
   const sk2 = SKIN2[f.id] && f.alt, big = IMG[sk2 ? 't_big_sel2' : f.ch.big], useBig = big && big.width, img = useBig ? big : IMG[f.ch.icon]; if (!img || !img.width) return;
   const [x, y] = hp_(cx, cy), r = 104 * HS;
