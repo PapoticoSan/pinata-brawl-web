@@ -441,23 +441,23 @@ const GCOLS = 3;
 const S = { p1: { cur: 3, done: false, step: 0, color: 0, ctrl: 'AUTO' }, p2: { cur: 5, done: false, human: false, step: 0, color: 0, ctrl: 'AUTO' } };
 /* Colores de cada luchador: 0 original · 1 alterno (en caché) · 2 y 3 se tiñen al dibujar */
 const PALETTES = [{ hue: 0, name: 'ORIGINAL' }, { hue: 160, name: 'COLOR 2' }, { hue: 95, name: 'COLOR 3' }, { hue: 255, name: 'COLOR 4' }];
-function setFighterColor(f, c) { f.alt = c === 1; f.hue = [0, 0, 95, 255][c] || 0; }
+function setFighterColor(f, c) { if (SKIN2[f.id]) { f.hue = [0, 160, 95, 255][c] || 0; return; } f.alt = c === 1; f.hue = [0, 0, 95, 255][c] || 0; }
 const SKIN2 = { kat: 'kat2' };   // personajes con SKIN 2 ya DESBLOQUEADA: usa el índice de color 1 y su propio retrato en SEL_FRAME. Los demás la muestran como silueta bloqueada
 const hasSkinRow = id => !!(CHARS[id] && CHARS[id].playable);   // todos los jugables tienen la fila SKIN
 const SKIN2_DARK = 'brightness(0)';   // SKIN 2 bloqueada: silueta negra del personaje
 
-const nextColor = (id, cur, d) => { let n = SKIN2[id] && cur === 1 ? 0 : cur; do n = (n + d + PALETTES.length) % PALETTES.length; while (SKIN2[id] && n === 1); return n; };   // los colores no incluyen la SKIN (índice 1)
-const frameKey = (id, color) => color === 1 && SKIN2[id] || id;
-const palFilter = (c, id) => c && !(c === 1 && SKIN2[id]) ? `hue-rotate(${PALETTES[c].hue}deg) saturate(1.15)` : '';
+const nextColor = (id, cur, d) => (cur + d + PALETTES.length) % PALETTES.length;   // la SKIN va aparte: cada skin tiene sus 4 colores
+const frameKey = (id, skin) => skin && SKIN2[id] || id;   // skin = 1 → retrato de la SKIN 2
+const palFilter = (c, id) => c ? `hue-rotate(${PALETTES[c].hue}deg) saturate(1.15)` : '';
 function renderOpts(p) {   // panel de color y control de cada jugador en la selección
   const o = $('.side.' + p + ' .opts'), st = S[p]; if (!o) return;
   o.classList.toggle('on', st.step > 0 || st.done);
   o.classList.toggle('s1', st.step === 1 && !st.done); o.classList.toggle('s2', st.step === 2 && !st.done); o.classList.toggle('fin', st.done);   // cada paso muestra solo lo suyo
-  const sk = hasSkinRow(GRID[st.cur]), un = !!SKIN2[GRID[st.cur]], sw = PALETTES.map((q, i) => un && i === 1 ? '' : `<i data-c="${i}" class="${i === st.color && !(un && st.color === 1) ? 'on' : ''}" style="filter:${palFilter(i)};--c1:${CHARS[GRID[st.cur]].col};--c2:${CHARS[GRID[st.cur]].col2}"></i>`).join('');
+  const sk = hasSkinRow(GRID[st.cur]), un = !!SKIN2[GRID[st.cur]], sw = PALETTES.map((q, i) => `<i data-c="${i}" class="${i === st.color ? 'on' : ''}" style="filter:${palFilter(i)};--c1:${CHARS[GRID[st.cur]].col};--c2:${CHARS[GRID[st.cur]].col2}"></i>`).join('');
   const btns = '';   // sin botones ATRÁS/ACEPTAR: se usa teclado, mando o tocar la muestra de color
   o.onpointerdown = e => optsClick(p, e);
   // pasar el ratón por un color lo muestra en el retrato y el cuerpo; al salir vuelve el color elegido
-  const preview = c => { const id = GRID[st.cur], pk = !SKIN2[id] && st.peek && st.peekId === id; for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = pk ? SKIN2_DARK : palFilter(c, id) || ''; if (SKIN2[id]) { const bi = $('.side.' + p + ' .big img'); if (bi) frameBig(bi, id, p === 'p1' ? 1 : -1, c); } };
+  const preview = c => { const id = GRID[st.cur], pk = !SKIN2[id] && st.peek && st.peekId === id; for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = pk ? SKIN2_DARK : palFilter(c, id) || ''; if (SKIN2[id]) { const bi = $('.side.' + p + ' .big img'); if (bi) frameBig(bi, id, p === 'p1' ? 1 : -1, st.skin || 0); } };
   o.onpointerover = e => { const sw = e.target.closest('[data-c]'); if (sw && !st.done && scene === 'select') preview(+sw.dataset.c); };
   o.onpointerout = e => { const sw = e.target.closest('[data-c]'); if (sw && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('[data-c]'))) preview(st.color); };
   if (p === 'p2' && cpuPick()) {   // rival CPU: elige el nivel; el control es siempre NORMAL
@@ -465,14 +465,14 @@ function renderOpts(p) {   // panel de color y control de cada jugador en la sel
     if (SKIN2[GRID[st.cur]] || st.peek) preview(st.color);
     o.innerHTML = `<div class="row${act(0)}" data-r="lvl"><span>NIVEL</span><b data-d="-1">◀</b><em class="t">${cpuLvName(SET.cpuLevel)}</em><b data-d="1">▶</b></div>` +
       `<div class="row keep${act(1)}" data-r="color"><span>COLOR</span><b data-d="-1">◀</b><em>${sw}</em><b data-d="1">▶</b></div>` +
-      (sk ? `<div class="row skin${act(2)}${un && st.color === 1 ? ' sk2' : ''}" data-r="skin"><span>SKIN</span><b data-d="-1">◀</b><em class="t">${un ? (st.color === 1 ? 'SKIN 2' : 'SKIN 1') : st.peek && st.peekId === GRID[st.cur] ? 'SKIN 2 🔒' : 'SKIN 1'}</em><b data-d="1">▶</b></div>` : '') +
+      (sk ? `<div class="row skin${act(2)}${un && st.skin ? ' sk2' : ''}" data-r="skin"><span>SKIN</span><b data-d="-1">◀</b><em class="t">${un ? (st.skin ? 'SKIN 2' : 'SKIN 1') : st.peek && st.peekId === GRID[st.cur] ? 'SKIN 2 🔒' : 'SKIN 1'}</em><b data-d="1">▶</b></div>` : '') +
       `<div class="tip">${st.done ? `<img class="rdy" src="assets/ready_${p}.png" alt="READY">` : ''}</div>`;
     preview(st.color);
     return;
   }
   if (SKIN2[GRID[st.cur]] || st.peek) preview(st.color);
   o.innerHTML = `<div class="row${st.step === 1 && !st.done ? ' act' : ''}" data-r="color"><span>COLOR</span><b data-d="-1">◀</b><em>${sw}</em><b data-d="1">▶</b></div>` +
-    (sk ? `<div class="row skin${un && st.color === 1 ? ' sk2' : ''}" data-r="skin"><span>SKIN</span><b data-d="-1">◀</b><em class="t">${un ? (st.color === 1 ? 'SKIN 2' : 'SKIN 1') : st.peek && st.peekId === GRID[st.cur] ? 'SKIN 2 🔒' : 'SKIN 1'}</em><b data-d="1">▶</b></div>` : '') +
+    (sk ? `<div class="row skin${un && st.skin ? ' sk2' : ''}" data-r="skin"><span>SKIN</span><b data-d="-1">◀</b><em class="t">${un ? (st.skin ? 'SKIN 2' : 'SKIN 1') : st.peek && st.peekId === GRID[st.cur] ? 'SKIN 2 🔒' : 'SKIN 1'}</em><b data-d="1">▶</b></div>` : '') +
     `<div class="tip">${st.done ? `<img class="rdy" src="assets/ready_${p}.png" alt="READY">` : ''}</div>` + btns;
   preview(st.color);
 }
@@ -492,7 +492,7 @@ function optsClick(p, e) {
     if (st.step !== 1) st.step = 1;
     if (sw) { confirmSel(p); return; }   // tocar un color lo elige y pasa al control
   } else if (r === 'skin') {
-    if (SKIN2[GRID[st.cur]]) { st.color = st.color === 1 ? 0 : 1; SFX.move(); if (st.step !== 1) st.step = 1; }
+    if (SKIN2[GRID[st.cur]]) { st.skin = st.skin ? 0 : 1; SFX.move(); if (st.step !== 1) st.step = 1; }
     else { st.color = 0; st.peek = !st.peek; st.peekId = GRID[st.cur]; SFX.deny(); renderOpts(p); return; }   // bloqueada: solo se ve la silueta
   } else if (r === 'ctrl') {
     st.ctrl = st.ctrl === 'AUTO' ? 'NORMAL' : 'AUTO';
@@ -577,7 +577,7 @@ function refreshSel(p, anim) {
   const id = GRID[S[p].cur], ch = CHARS[id], side = $('.side.' + p), face = p === 'p1' ? 1 : -1;
   const big = side.querySelector('.big'), bi = big.querySelector('img'), body = side.querySelector('.body');
   if (S[p].peek && S[p].peekId !== id) S[p].peek = false;   // al cambiar de personaje se quita la vista previa de la skin bloqueada
-  frameBig(bi, id, face, S[p].color);
+  frameBig(bi, id, face, S[p].skin || 0);
   big.style.filter = S[p].peek ? SKIN2_DARK : (palFilter(S[p].color, id) || '');
   const li = big.querySelector('.lid'); li.src = (SEL_FRAME[id] && SEL_FRAME[id].noLid) ? '' : lidURL(id) || ''; li.style.scale = bi.style.scale; big.classList.remove('blink');   // noLid: retrato nuevo sin párpados calibrados
   const idl = idleSelURL(id, face);   // idle principal propio (ya orientado a cada lado) o, si no hay, el modelo de siempre
@@ -679,11 +679,11 @@ function selectStep() {
       else if (I.left || I.right) {
         if (st.cr === 0) SET.cpuLevel = clamp(SET.cpuLevel + (I.right ? 1 : -1), 1, CPU_MAX);
         else if (st.cr === 1) st.color = nextColor(GRID[st.cur], st.color, I.right ? 1 : -1);
-        else if (SKIN2[GRID[st.cur]]) st.color = st.color === 1 ? 0 : 1;
+        else if (SKIN2[GRID[st.cur]]) st.skin = st.skin ? 0 : 1;
         else { st.color = 0; st.peek = !st.peek; st.peekId = GRID[st.cur]; SFX.deny(); renderOpts(p); refreshSel(p, false); return; }
         SFX.move(); renderOpts(p); refreshSel(p, false);
       } else if (I.ok) confirmSel(p); return; }
-    if (st.step === 1) { if (I.left || I.right) { st.color = nextColor(GRID[st.cur], st.color, I.right ? 1 : -1); SFX.move(); renderOpts(p); refreshSel(p, false); } else if ((I.up || I.down) && hasSkinRow(GRID[st.cur])) { if (!SKIN2[GRID[st.cur]]) { st.color = 0; st.peek = !st.peek; st.peekId = GRID[st.cur]; SFX.deny(); renderOpts(p); refreshSel(p, false); return; } st.color = st.color === 1 ? 0 : 1; SFX.move(); renderOpts(p); refreshSel(p, false); } else if (I.ok) confirmSel(p); return; }
+    if (st.step === 1) { if (I.left || I.right) { st.color = nextColor(GRID[st.cur], st.color, I.right ? 1 : -1); SFX.move(); renderOpts(p); refreshSel(p, false); } else if ((I.up || I.down) && hasSkinRow(GRID[st.cur])) { if (!SKIN2[GRID[st.cur]]) { st.color = 0; st.peek = !st.peek; st.peekId = GRID[st.cur]; SFX.deny(); renderOpts(p); refreshSel(p, false); return; } st.skin = st.skin ? 0 : 1; SFX.move(); renderOpts(p); refreshSel(p, false); } else if (I.ok) confirmSel(p); return; }
     if (st.step === 2) { if (I.left || I.right || I.up || I.down) { st.ctrl = st.ctrl === 'AUTO' ? 'NORMAL' : 'AUTO'; SFX.move(); renderOpts(p); } else if (I.ok) confirmSel(p); return; }
     if (I.left) moveCur(p, -1, 0); else if (I.right) moveCur(p, 1, 0); else if (I.up) moveCur(p, 0, -1); else if (I.down) moveCur(p, 0, 1); else if (I.ok) confirmSel(p);
   };
@@ -709,7 +709,7 @@ function enterArts() {
   if (!soloPick()) G.p2.id = GRID[S.p2.cur];
   G.p2.cpu = !S.p2.human; G.p1.cpu = false;
   G.p1.sa = G.p2.sa = 0;   // ya no se elige: los 3 súpers están disponibles con comandos distintos
-  G.p1.color = S.p1.color; G.p2.color = S.p2.color;
+  G.p1.color = S.p1.color; G.p2.color = S.p2.color; G.p1.skin = SKIN2[G.p1.id] ? (S.p1.skin || 0) : 0; G.p2.skin = SKIN2[G.p2.id] ? (S.p2.skin || 0) : 0;
   if (G.mode === 'cpucpu') { G.p1.ctrl = 'NORMAL'; G.p2.ctrl = 'NORMAL'; G.p2.level = CPU_MAX; return enterStages(); }
   // color y control ya se eligieron en la selección de personaje
   CT.p1 = { v: S.p1.ctrl, done: true }; CT.p2 = { v: S.p2.ctrl, done: true, human: S.p2.human };
@@ -942,8 +942,8 @@ function enterVS() {
     const F = SEL_FRAME[frameKey(ch.id, color)], own = F && face === 1 && F.imgR;
     img.src = SRCX(own || (F && F.img) || ch.big); img.style.scale = !own && ch.bigFace !== face ? '-1 1' : '1 1';
   };
-  portrait(li, a, 1, G.p1.color); portrait(ri, b, -1, G.p2.color);
-  ri.style.filter = a.id === b.id && frameKey(a.id, G.p1.color) === frameKey(b.id, G.p2.color) ? 'hue-rotate(160deg) saturate(1.2)' : '';
+  portrait(li, a, 1, G.p1.skin); portrait(ri, b, -1, G.p2.skin);
+  ri.style.filter = a.id === b.id && (G.p1.skin || 0) === (G.p2.skin || 0) && (G.p1.color || 0) === (G.p2.color || 0) ? 'hue-rotate(160deg) saturate(1.2)' : (G.p2.color ? `hue-rotate(${PALETTES[G.p2.color].hue}deg) saturate(1.15)` : '');
   v.querySelector('.l .nm').innerHTML = '<small>' + (G.p1.cpu ? 'CPU' : 'PLAYER 1') + '</small>' + a.name; v.querySelector('.r .nm').innerHTML = '<small>' + (G.p2.cpu ? 'CPU' : 'PLAYER 2') + '</small>' + b.name;
   const st = STAGES.find(s => s.id === G.stage);
   v.querySelector('.stg').textContent = '— ' + st.name + ' —';
@@ -962,7 +962,7 @@ function startFight() {
   const tr = G.mode === 'training' ? (G.trials ? { dummy: 'stand', block: 'none', refill: true, meter: 'inf', boxes: false, reset: 'center' } : Object.assign({}, G.tset)) : G.mode === 'tutorial' ? { dummy: 'stand', block: 'none', refill: true, meter: 'inf', boxes: false } : undefined;
   const cfg = {
     mode: G.mode === 'cpu' || G.mode === 'cpucpu' || G.mode === 'fiesta' ? 'versus' : G.mode, noFiesta: G.mode === 'story', immortal1: G.mode === 'story' && STORY_TEST, seed: (Math.random() * 2 ** 31) | 0, training: tr, geo: STAGE_GEO[G.stage],
-    p1: { id: G.p1.id, ctrl: G.p1.ctrl, sa: G.p1.sa || 0, cpu: G.mode === 'cpucpu' || !!G.p1.cpu, level: G.mode === 'cpucpu' || (G.mode === 'story' && G.p1.cpu) ? CPU_MAX : SET.cpuLevel, color: G.p1.color || 0 }, p2: { id: G.p2.id, ctrl: G.p2.cpu ? (G.mode === 'tutorial' ? 'NORMAL' : G.mode === 'training' ? (G.p2.ctrl || 'NORMAL') : (G.p2.ctrl || 'AUTO')) : G.p2.ctrl, cpu: G.p2.cpu, level: G.mode === 'cpucpu' ? CPU_MAX : G.p2.level, sa: G.p2.sa || 0, color: G.p2.id === G.p1.id && (G.p2.color || 0) === (G.p1.color || 0) ? ((G.p1.color || 0) + 1) % 4 : (G.p2.color || 0) },
+    p1: { id: G.p1.id, ctrl: G.p1.ctrl, sa: G.p1.sa || 0, cpu: G.mode === 'cpucpu' || !!G.p1.cpu, level: G.mode === 'cpucpu' || (G.mode === 'story' && G.p1.cpu) ? CPU_MAX : SET.cpuLevel, color: G.p1.color || 0, skin2: SKIN2[G.p1.id] ? (G.p1.skin ? 1 : 0) : undefined }, p2: { id: G.p2.id, ctrl: G.p2.cpu ? (G.mode === 'tutorial' ? 'NORMAL' : G.mode === 'training' ? (G.p2.ctrl || 'NORMAL') : (G.p2.ctrl || 'AUTO')) : G.p2.ctrl, cpu: G.p2.cpu, level: G.mode === 'cpucpu' ? CPU_MAX : G.p2.level, sa: G.p2.sa || 0, color: G.p2.id === G.p1.id && (G.p2.skin || 0) === (G.p1.skin || 0) && (G.p2.color || 0) === (G.p1.color || 0) ? ((G.p1.color || 0) + 1) % 4 : (G.p2.color || 0), skin2: SKIN2[G.p2.id] ? (G.p2.skin ? 1 : 0) : undefined },
   };
   beginSim(cfg, null);
 }

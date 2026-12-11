@@ -1715,7 +1715,7 @@ function drawPortrait(f, cx, cy, mirror) {
   const [x, y] = hp_(cx, cy), r = 104 * HS;
   ctx.save(); octPath(x, y, r, r * .42); ctx.fillStyle = '#1a0630'; ctx.fill(); ctx.clip();
   ctx.translate(x, y); if (mirror) ctx.scale(-1, 1);
-  if ((f.alt || f.hue) && !sk2) { try { ctx.filter = `hue-rotate(${f.hue || 160}deg)`; } catch (e) {} }
+  { const hh = SKIN2[f.id] ? f.hue : (f.alt || f.hue) ? (f.hue || 160) : 0; if (hh) { try { ctx.filter = `hue-rotate(${hh}deg)`; } catch (e) {} } }
   if (useBig) {
     const [fx, fy, fw] = sk2 ? [.49, .36, .6] : PORT_FOCUS[f.id] || [.5, .38, .62], s = 2 * r / (img.width * fw);
     ctx.drawImage(img, -fx * img.width * s, -fy * img.height * s, img.width * s, img.height * s);
@@ -1933,7 +1933,7 @@ function vbPortrait(f, side) {   // en coordenadas del dibujo; se dibuja ANTES q
     const flipS = own ? false : (ch.bigFace || 1) !== face, lx = (flipS ? -1 : 1) * (side === 2 ? -1 : 1);   // la barra de J2 ya va en espejo
     const [zm, up] = HUD_ZOOM[f.id] || [1, 0];
     g.translate(cx, cy - up); g.scale(lx, 1);
-    if ((f.alt || f.hue) && !(SKIN2[f.id] && f.alt)) { try { g.filter = `hue-rotate(${f.hue || 160}deg)`; } catch (e) {} }
+    { const hh = SKIN2[f.id] ? f.hue : (f.alt || f.hue) ? (f.hue || 160) : 0; if (hh) { try { g.filter = `hue-rotate(${hh}deg)`; } catch (e) {} } }
     if (F) {
       const k = 1.0 * F.s * (F.w / img.width) * zm, fx = own ? F.w - F.fx : F.fx;   // misma cabeza que en la selección, más grande
       g.scale(k, k); g.drawImage(img, -fx * img.width / F.w, -F.fy * img.height / F.h);

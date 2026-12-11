@@ -50,7 +50,7 @@ class Fighter {
   constructor(id, side, opt) {
     this.id = id; this.ch = CHARS[id]; this.side = side; this.sa = opt.sa || 0; this.moves = buildMoves(this.ch, this.sa);
     this.meterMax = 3000;   // 3 niveles de barra; cada súper gasta 1
-    this.ctrl = 'NORMAL'; this.cpu = !!opt.cpu; this.level = opt.level || 2; this.alt = opt.color != null ? opt.color === 1 : !!opt.alt; this.hue = [0, 0, 95, 255][opt.color || 0] || 0;
+    this.ctrl = 'NORMAL'; this.cpu = !!opt.cpu; this.level = opt.level || 2; this.alt = opt.skin2 != null ? !!opt.skin2 : opt.color != null ? opt.color === 1 : !!opt.alt; this.hue = [0, opt.skin2 != null ? 160 : 0, 95, 255][opt.color || 0] || 0;   // skin2: personajes con SKIN 2 propia (la skin es aparte del color)
     this.h = this.ch.h; this.hw = HALF_W[id] || 60; this.gap = Math.max(0, (VIS_W[id] || this.hw) * .97 - this.hw);
     this.wins = 0; this.stats = { dmg: 0, maxCombo: 0, supers: 0, counters: 0, punishes: 0, throws: 0, specials: 0, blocks: 0 };
     this.reset(midX() + (side === 1 ? -320 : 320));
