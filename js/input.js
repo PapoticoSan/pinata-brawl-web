@@ -50,12 +50,29 @@ let padHint = null, padBlocked = false, padEverSeen = false, padNote = null;
 let LAST_DEV = 'xbox';   // barra de botones de los menús: 'xbox' por defecto · 'kb' al usar el teclado · 'ps' / 'xbox' al usar un mando
 const PADCACHE = {};   // algunos navegadores solo entregan el mando por el evento
 addEventListener('gamepadconnected', e => { PADCACHE[e.gamepad.index] = e.gamepad; padEverSeen = true; LAST_DEV = isPS(e.gamepad.id) ? 'ps' : 'xbox'; padNote = '🎮 MANDO CONECTADO: ' + (isPS(e.gamepad.id) ? 'PLAYSTATION' : e.gamepad.id.slice(0, 28)); });
-addEventListener('gamepaddisconnected', e => { delete PADCACHE[e.gamepad.index]; padNote = '🎮 MANDO DESCONECTADO'; });
+addEventListener('gamepaddisconnected', e => { delete PADCACHE[e.gamepad.index]; delete PADSEEN[e.gamepad.index]; padNote = '🎮 MANDO DESCONECTADO'; });
 const isPS = id => /054c|dualsense|dualshock|wireless controller|playstation|ps5|ps4/i.test(id || '');
 function hatDir(v) {
   if (v === undefined || v > 1.05 || v < -1.05) return {};
   const d = Math.round((v + 1) * 3.5);
   return { up: d === 0 || d === 1 || d === 7, right: d >= 1 && d <= 3, down: d >= 3 && d <= 5, left: d >= 5 && d <= 7 };
+}
+/* STEAM (Steam Input) abierto: el mando físico queda oculto/inerte y Steam crea uno virtual, o aparecen los dos con los mismos botones.
+   - Los mandos se ordenan por QUIEN HA DADO SEÑAL primero (un mando muerto nunca se queda con el lugar del J1).
+   - Si dos mandos reportan exactamente lo mismo mientras se usan, el segundo es un espejo del primero y se ignora. */
+const PADSEEN = {}; let padSeenN = 0;
+const padLive = g => !!(g && g.buttons && (g.buttons.some(x => x && (x.pressed || x.value > .5)) || (g.axes || []).some((v, i) => i < 4 && Math.abs(v) > .6)));
+const padSig = g => (g.buttons || []).map(x => x && (x.pressed || x.value > .5) ? 1 : 0).join('') + '|' + (g.axes || []).slice(0, 4).map(v => Math.round(v * 2)).join(',');
+function orderPads(gp) {
+  const list = gp.filter(g => g && g.connected !== false && g.buttons);
+  for (const g of list) if (padLive(g) && PADSEEN[g.index] == null) PADSEEN[g.index] = ++padSeenN;
+  list.sort((a, b) => (PADSEEN[a.index] != null ? PADSEEN[a.index] : 1e6 + a.index) - (PADSEEN[b.index] != null ? PADSEEN[b.index] : 1e6 + b.index));
+  const out = [];
+  for (const g of list) {
+    if (padLive(g) && out.some(o => padLive(o) && padSig(o) === padSig(g))) continue;   // espejo de otro mando
+    out.push(g);
+  }
+  return out;
 }
 function pollPads() {
   padsPrev = pads; pads = [{}, {}];
@@ -72,6 +89,7 @@ function pollPads() {
     } catch (e) {}
   }
   let idx = 0; padHint = null; setTimeout(() => { for (const p of pads) for (const k in p) if (p[k] === true && !(padsPrev[0][k] || padsPrev[1][k])) return mouseOff(); }, 0);
+  gp = orderPads(gp);
   for (const g of gp) {
     if (!g || g.connected === false || idx > 1 || !g.buttons) continue;
     const b = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)); const ax = g.axes || [];
