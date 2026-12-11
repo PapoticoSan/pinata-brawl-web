@@ -542,7 +542,7 @@ const diffStars = d => { const n = { 'Baja': 2, 'Media': 3, 'Media-alta': 4, 'Al
 /* Retratos de la selección: cabezas de un tamaño parecido y mirando siempre hacia el rival.
    Altura según estatura (h en data.js): ojos en y ≈ 240 - 0,75·(h - 400). w/h: tamaño de la imagen · fx/fy: centro de la cabeza y ojos dentro de ella · s: escala · y: altura de los ojos en pantalla */
 const SEL_FRAME = {
-  kara: { img: 'k_big_sel', imgR: 'k_big_sel_r', noLid: 1, w: 1254, h: 1254, fx: 495, fy: 490, s: .6, y: 305 },   // imgR: ya volteada, con el kanji 菓 sin espejar
+  kara: { img: 'k_big_sel', imgR: 'k_big_sel_r', noLid: 1, w: 1254, h: 1254, fx: 435, fy: 490, s: .6, y: 305 },   // imgR: ya volteada, con el kanji 菓 sin espejar
   llama: { img: 'l_big_sel', noLid: 1, w: 1254, h: 1254, fx: 560, fy: 420, s: .6, y: 240 },
   kat: { img: 't_big_sel', noLid: 1, w: 1199, h: 1312, fx: 610, fy: 440, s: .675, y: 310 },   // busto nuevo (OUTFIT 1)
   kat2: { img: 't_big_sel2', noLid: 1, w: 1088, h: 1445, fx: 480, fy: 480, s: .64, y: 306 },   // SKIN 2 de Minty (desbloqueada): retrato propio, sin tinte
