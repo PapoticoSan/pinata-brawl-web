@@ -5,7 +5,7 @@
    online y HUD. Visor de una foto a la vez: ← → para pasar, atrás cierra.
    ===================================================================== */
 const GAL_ORDER = ['kara', 'kat', 'llama', 'pig', 'yogetta', 'gator', 'skull'];
-const GAL_SEL = { kara: 'k_big_sel.webp', kat: 't_big_sel.png', llama: 'l_big_sel.webp', pig: 'p_jabaru.webp', yogetta: 'y_big_sel.jpg', gator: 'g_big_sel2.webp', skull: 's_big_sel.webp' };   // arte de la selección de personaje
+const GAL_SEL = { kara: 'k_big_sel.webp', kat: 't_big_sel.webp', llama: 'l_big_sel.webp', pig: 'p_jabaru.webp', yogetta: 'y_big_sel.jpg', gator: 'g_big_sel2.webp', skull: 's_big_sel.webp' };   // arte de la selección de personaje
 const galChar = id => CHARS[id] || { name: id.toUpperCase() };
 const galSrc = key => (SRC[key] || ('assets/' + key));   // clave de IMG → archivo
 const GAL_CATS = {

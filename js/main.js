@@ -442,8 +442,9 @@ const S = { p1: { cur: 3, done: false, step: 0, color: 0, ctrl: 'AUTO' }, p2: { 
 /* Colores de cada luchador: 0 original · 1 alterno (en caché) · 2 y 3 se tiñen al dibujar */
 const PALETTES = [{ hue: 0, name: 'ORIGINAL' }, { hue: 160, name: 'COLOR 2' }, { hue: 95, name: 'COLOR 3' }, { hue: 255, name: 'COLOR 4' }];
 function setFighterColor(f, c) { f.alt = c === 1; f.hue = [0, 0, 95, 255][c] || 0; }
-const SKIN2 = { kat: 'kat2' };
-const SKIN2_DARK = 'brightness(.42) saturate(.7)';   // aspecto de la skin bloqueada
+const SKIN2 = {};   // (reservado) personajes con arte propio de SKIN 2 ya disponible: { id: 'clave-en-SEL_FRAME' }
+const hasSkinRow = id => !!(CHARS[id] && CHARS[id].playable);   // todos los jugables tienen la fila SKIN
+const SKIN2_DARK = 'brightness(0)';   // SKIN 2 bloqueada: silueta negra del personaje
 const SKIN2_LOCKED = true;   // la SKIN 2 existe (retrato t_big_sel2) pero aún no se puede elegir   // personajes con skin secundaria propia: el COLOR 2 usa su retrato en vez de girar el tono
 const nextColor = (id, cur, d) => { let n = SKIN2[id] && cur === 1 ? 0 : cur; do n = (n + d + PALETTES.length) % PALETTES.length; while (SKIN2[id] && n === 1); return n; };   // los colores no incluyen la SKIN (índice 1)
 const frameKey = (id, color) => color === 1 && SKIN2[id] || id;
@@ -452,11 +453,11 @@ function renderOpts(p) {   // panel de color y control de cada jugador en la sel
   const o = $('.side.' + p + ' .opts'), st = S[p]; if (!o) return;
   o.classList.toggle('on', st.step > 0 || st.done);
   o.classList.toggle('s1', st.step === 1 && !st.done); o.classList.toggle('s2', st.step === 2 && !st.done); o.classList.toggle('fin', st.done);   // cada paso muestra solo lo suyo
-  const sk = SKIN2[GRID[st.cur]], sw = PALETTES.map((q, i) => sk && i === 1 ? '' : `<i data-c="${i}" class="${i === st.color && !(sk && st.color === 1) ? 'on' : ''}" style="filter:${palFilter(i)};--c1:${CHARS[GRID[st.cur]].col};--c2:${CHARS[GRID[st.cur]].col2}"></i>`).join('');
+  const sk = hasSkinRow(GRID[st.cur]), sw = PALETTES.map((q, i) => `<i data-c="${i}" class="${i === st.color ? 'on' : ''}" style="filter:${palFilter(i)};--c1:${CHARS[GRID[st.cur]].col};--c2:${CHARS[GRID[st.cur]].col2}"></i>`).join('');
   const btns = st.done ? '' : `<div class="btns"><u class="bk" data-a="back">${tr('ATRÁS')}</u><u data-a="ok">${tr('ACEPTAR')}</u></div>`;
   o.onpointerdown = e => optsClick(p, e);
   // pasar el ratón por un color lo muestra en el retrato y el cuerpo; al salir vuelve el color elegido
-  const preview = c => { const id = GRID[st.cur], pk = st.peek && st.peekId === id && SKIN2[id]; for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = pk ? SKIN2_DARK : palFilter(c, id) || ''; if (SKIN2[id]) { const bi = $('.side.' + p + ' .big img'); if (bi) frameBig(bi, id, p === 'p1' ? 1 : -1, pk ? 1 : c); } };
+  const preview = c => { const id = GRID[st.cur], pk = st.peek && st.peekId === id; for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = pk ? SKIN2_DARK : palFilter(c, id) || ''; if (SKIN2[id]) { const bi = $('.side.' + p + ' .big img'); if (bi) frameBig(bi, id, p === 'p1' ? 1 : -1, c); } };
   o.onpointerover = e => { const sw = e.target.closest('[data-c]'); if (sw && !st.done && scene === 'select') preview(+sw.dataset.c); };
   o.onpointerout = e => { const sw = e.target.closest('[data-c]'); if (sw && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('[data-c]'))) preview(st.color); };
   if (p === 'p2' && cpuPick()) {   // rival CPU: elige el nivel; el control es siempre NORMAL
@@ -466,9 +467,9 @@ function renderOpts(p) {   // panel de color y control de cada jugador en la sel
     preview(st.color);
     return;
   }
-  if (SKIN2[GRID[st.cur]]) preview(st.color);
+  if (SKIN2[GRID[st.cur]] || st.peek) preview(st.color);
   o.innerHTML = `<div class="row${st.step === 1 && !st.done ? ' act' : ''}" data-r="color"><span>COLOR</span><b data-d="-1">◀</b><em>${sw}</em><b data-d="1">▶</b></div>` +
-    (sk ? `<div class="row skin${st.color === 1 ? ' sk2' : ''}" data-r="skin"><span>SKIN</span><b data-d="-1">◀</b><em class="t">${SKIN2_LOCKED ? 'SKIN 2 🔒' : st.color === 1 ? 'SKIN 2' : 'ORIGINAL'}</em><b data-d="1">▶</b></div>` : '') +
+    (sk ? `<div class="row skin" data-r="skin"><span>SKIN</span><b data-d="-1">◀</b><em class="t">${st.peek && st.peekId === GRID[st.cur] ? 'SKIN 2 🔒' : 'SKIN 1'}</em><b data-d="1">▶</b></div>` : '') +
     `<div class="tip">${st.done ? `<img class="rdy" src="assets/ready_${p}.png" alt="READY">` : st.step === 1 ? (sk ? '←/→ COLOR · ↑/↓ SKIN · ACEPTAR' : '←/→ COLOR · ACEPTAR') : st.step === 2 ? (st.ctrl === 'AUTO' ? 'ESPECIALES CON UN BOTÓN' : 'COMANDOS CLÁSICOS') : ''}</div>` + btns;
   preview(st.color);
 }
@@ -539,7 +540,7 @@ const diffStars = d => { const n = { 'Baja': 2, 'Media': 3, 'Media-alta': 4, 'Al
 const SEL_FRAME = {
   kara: { img: 'k_big_sel', imgR: 'k_big_sel_r', noLid: 1, w: 1254, h: 1254, fx: 545, fy: 490, s: .6, y: 247 },   // imgR: ya volteada, con el kanji 菓 sin espejar
   llama: { img: 'l_big_sel', noLid: 1, w: 1254, h: 1254, fx: 560, fy: 420, s: .6, y: 240 },
-  kat: { img: 't_big_sel', noLid: 1, w: 1199, h: 1312, fx: 610, fy: 410, s: .55, y: 240 },   // busto nuevo (skin 1): mira a la derecha
+  kat: { img: 't_big_sel', noLid: 1, w: 1199, h: 1312, fx: 640, fy: 470, s: .66, y: 310 },   // busto nuevo (OUTFIT 1)
   kat2: { img: 't_big_sel2', noLid: 1, w: 1199, h: 1312, fx: 545, fy: 495, s: .61, y: 240 },   // SKIN 2 de Minty (COLOR 2): retrato propio, sin tinte
   yogetta: { img: 'y_big_sel', w: 437, h: 580, fx: 260, fy: 218, s: 1.17, y: 270 },
   pig: { noLid: 1, w: 1122, h: 1402, fx: 640, fy: 330, s: .52, y: 172 },   // JABARU (más arriba: las orejas tocan el borde)
@@ -572,7 +573,7 @@ function refreshSel(p, anim) {
   const id = GRID[S[p].cur], ch = CHARS[id], side = $('.side.' + p), face = p === 'p1' ? 1 : -1;
   const big = side.querySelector('.big'), bi = big.querySelector('img'), body = side.querySelector('.body');
   if (S[p].peek && S[p].peekId !== id) S[p].peek = false;   // al cambiar de personaje se quita la vista previa de la skin bloqueada
-  frameBig(bi, id, face, S[p].peek ? 1 : S[p].color);
+  frameBig(bi, id, face, S[p].color);
   big.style.filter = S[p].peek ? SKIN2_DARK : (palFilter(S[p].color, id) || '');
   const li = big.querySelector('.lid'); li.src = (SEL_FRAME[id] && SEL_FRAME[id].noLid) ? '' : lidURL(id) || ''; li.style.scale = bi.style.scale; big.classList.remove('blink');   // noLid: retrato nuevo sin párpados calibrados
   const idl = idleSelURL(id, face);   // idle principal propio (ya orientado a cada lado) o, si no hay, el modelo de siempre
@@ -669,7 +670,7 @@ function selectStep() {
   const drive = (p, I) => {
     const st = S[p];
     if (st.step === 1 && p === 'p2' && cpuPick()) { if (I.left || I.right || I.up || I.down) { SET.cpuLevel = clamp(SET.cpuLevel + (I.right || I.up ? 1 : -1), 1, CPU_MAX); SFX.move(); renderOpts(p); } else if (I.ok) confirmSel(p); return; }
-    if (st.step === 1) { if (I.left || I.right) { st.color = nextColor(GRID[st.cur], st.color, I.right ? 1 : -1); SFX.move(); renderOpts(p); refreshSel(p, false); } else if ((I.up || I.down) && SKIN2[GRID[st.cur]]) { if (SKIN2_LOCKED) { st.color = 0; st.peek = !st.peek; st.peekId = GRID[st.cur]; SFX.deny(); renderOpts(p); refreshSel(p, false); return; } st.color = st.color === 1 ? 0 : 1; SFX.move(); renderOpts(p); refreshSel(p, false); } else if (I.ok) confirmSel(p); return; }
+    if (st.step === 1) { if (I.left || I.right) { st.color = nextColor(GRID[st.cur], st.color, I.right ? 1 : -1); SFX.move(); renderOpts(p); refreshSel(p, false); } else if ((I.up || I.down) && hasSkinRow(GRID[st.cur])) { if (SKIN2_LOCKED) { st.color = 0; st.peek = !st.peek; st.peekId = GRID[st.cur]; SFX.deny(); renderOpts(p); refreshSel(p, false); return; } st.color = st.color === 1 ? 0 : 1; SFX.move(); renderOpts(p); refreshSel(p, false); } else if (I.ok) confirmSel(p); return; }
     if (st.step === 2) { if (I.left || I.right || I.up || I.down) { st.ctrl = st.ctrl === 'AUTO' ? 'NORMAL' : 'AUTO'; SFX.move(); renderOpts(p); } else if (I.ok) confirmSel(p); return; }
     if (I.left) moveCur(p, -1, 0); else if (I.right) moveCur(p, 1, 0); else if (I.up) moveCur(p, 0, -1); else if (I.down) moveCur(p, 0, 1); else if (I.ok) confirmSel(p);
   };
@@ -803,9 +804,24 @@ const SEL_BG = {};
 const RANDOM_STG = { id: 'random', name: 'ALEATORIO', desc: 'Un escenario distinto al azar en cada combate.' };
 const STG_LIST = [...STAGES, RANDOM_STG];
 function resolveStage() { if (G.stage === 'random') { const p = STAGES.filter(s => s.id !== 'training'); G.stage = p[(Math.random() * p.length) | 0].id; } }
+/* ESCENARIO ALEATORIO: muestra todos los escenarios pasando muy rápido (fondo de la selección y miniatura de la cuadrícula) */
+let RC_T = null, RC_I = 0;
+function randomCycle(on) {
+  if (!on) { if (RC_T) { clearInterval(RC_T); RC_T = null; } return; }
+  if (RC_T) return;
+  const ids = STAGES.filter(s => s.id !== 'training').map(s => s.id);
+  const tick = () => {
+    if (G.stage !== 'random' && !(scene === 'stages' && STG_LIST[STG_I] && STG_LIST[STG_I].id === 'random')) { randomCycle(false); return; }
+    const id = ids[RC_I++ % ids.length];
+    const cv = $('#selStage'); if (cv && G.stage === 'random' && scene === 'select') { if (!SEL_BG[id]) { try { SEL_BG[id] = stageThumb(id, 1280, 720); } catch (e) { return; } } const x = cv.getContext('2d'); x.clearRect(0, 0, 1280, 720); x.drawImage(SEL_BG[id], 0, 0); }
+    const rc = $('#sgrid .sc.rnd canvas'); if (rc && THUMBS[id]) { const x = rc.getContext('2d'); x.drawImage(THUMBS[id], 0, 0, rc.width, rc.height); }
+  };
+  RC_T = setInterval(tick, 90); tick();
+}
 function selStageBg() {
   const cv0 = $('#selStage');
-  if (G.stage === 'random' && cv0) { const x = cv0.getContext('2d'); x.clearRect(0, 0, 1280, 720); x.fillStyle = '#14102a'; x.fillRect(0, 0, 1280, 720); x.fillStyle = '#ffd24a'; x.font = 'bold 320px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 640, 380); return; }
+  if (G.stage === 'random' && cv0) { randomCycle(true); return; }
+  randomCycle(false);
   const id = G.stage && STAGES.some(s => s.id === G.stage) ? G.stage : STAGES[0].id, cv = $('#selStage'); if (!cv) return;
   if (!SEL_BG[id]) { try { SEL_BG[id] = stageThumb(id, 1280, 720); } catch (e) { return; } }
   const x = cv.getContext('2d'); x.clearRect(0, 0, 1280, 720); x.drawImage(SEL_BG[id], 0, 0);
@@ -831,6 +847,7 @@ function enterStages() {
   STG_LIST.forEach((s, i) => {
     const d = document.createElement('div'); d.className = 'sc' + (s.id === 'training' ? ' tr' : '');
     if (THUMBS[s.id]) d.appendChild(THUMBS[s.id]);
+    else if (s.id === 'random') { d.classList.add('rnd'); const rc = mkCanvas(320, 180); d.appendChild(rc); }   // miniatura que cambia de escenario rápido
     d.insertAdjacentHTML('beforeend', `<span>${s.name}</span>`);
     d.addEventListener('pointerenter', () => { if (MOUSE_ON && STG_I !== i) { STG_I = i; SFX.move(); refreshStages(); } });
     d.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); ac(); STG_I = i; confirmStage(); });
@@ -838,7 +855,7 @@ function enterStages() {
   });
   refreshStages();
 }
-function refreshStages() { $$('#sgrid .sc').forEach((d, i) => d.classList.toggle('sel', i === STG_I)); const s = STG_LIST[STG_I]; $('#stages .desc').textContent = s.name + ' — ' + s.desc; }
+function refreshStages() { $$('#sgrid .sc').forEach((d, i) => d.classList.toggle('sel', i === STG_I)); randomCycle(true); const s = STG_LIST[STG_I]; $('#stages .desc').textContent = s.name + ' — ' + s.desc; }
 function confirmStage() { G.stage = STG_LIST[STG_I].id; resolveStage(); SFX.confirm(); enterVS(); }
 function stagesStep() {
   if (lockT) return; const I = menuInput(-1), n = STG_LIST.length;

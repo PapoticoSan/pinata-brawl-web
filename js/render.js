@@ -226,7 +226,7 @@ function buildSprites() {
     const img = pixelate(img0, CHARS[id].pixH || PIX_H);
     const norm = mkCanvas(img.width, img.height); norm.getContext('2d').drawImage(img, 0, 0);
     const white = mkCanvas(img.width, img.height), w = white.getContext('2d'); w.drawImage(img, 0, 0); w.globalCompositeOperation = 'source-atop'; w.fillStyle = '#fff'; w.fillRect(0, 0, white.width, white.height);
-    const alt = mkCanvas(img.width, img.height), a = alt.getContext('2d'); try { a.filter = id === 'kat' ? 'hue-rotate(-12deg) saturate(1.08) brightness(1.04)' : 'hue-rotate(160deg) saturate(1.2)'; } catch (e) {} a.drawImage(img, 0, 0); a.filter = 'none';
+    const alt = mkCanvas(img.width, img.height), a = alt.getContext('2d'); try { a.filter = 'hue-rotate(160deg) saturate(1.2)'; } catch (e) {} a.drawImage(img, 0, 0); a.filter = 'none';
     SPR[id] = { norm, white, alt, w: img.width, h: img.height, legC: legCenter(norm) };
     for (const [sfx, key, face] of [['#L', 'bodyL', -1], ['#R', 'bodyR', 1]]) {   // modelos propios por lado (espada, kanji y correa siempre del mismo lado)
     const iL = CHARS[id][key] && IMG[CHARS[id][key]];
@@ -1709,7 +1709,7 @@ function strokeText(t, x, y, size, fill, stroke, sw, align = 'center', font) {
 }
 function octPath(cx, cy, r, c) { ctx.beginPath(); ctx.moveTo(cx - r + c, cy - r); ctx.lineTo(cx + r - c, cy - r); ctx.lineTo(cx + r, cy - r + c); ctx.lineTo(cx + r, cy + r - c); ctx.lineTo(cx + r - c, cy + r); ctx.lineTo(cx - r + c, cy + r); ctx.lineTo(cx - r, cy + r - c); ctx.lineTo(cx - r, cy - r + c); ctx.closePath(); }
 /* Cara en la barra de vida: se usa el retrato grande, centrado en la cabeza y a una escala que la deja entera */
-const PORT_FOCUS = { llama: [.54, .3, .7], yogetta: [.46, .34, .68], gator: [.48, .22, .6], kara: [.42, .36, .58], kat: [.59, .36, .6], skull: [.6, .4, .45], pig: [.6, .3, .72] };
+const PORT_FOCUS = { llama: [.54, .3, .7], yogetta: [.46, .34, .68], gator: [.48, .22, .6], kara: [.42, .36, .58], kat: [.53, .36, .6], skull: [.6, .4, .45], pig: [.6, .3, .72] };
 function drawPortrait(f, cx, cy, mirror) {
   const sk2 = SKIN2[f.id] && f.alt, big = IMG[sk2 ? 't_big_sel2' : f.ch.big], useBig = big && big.width, img = useBig ? big : IMG[f.ch.icon]; if (!img || !img.width) return;
   const [x, y] = hp_(cx, cy), r = 104 * HS;

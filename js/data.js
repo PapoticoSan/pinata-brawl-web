@@ -143,7 +143,7 @@ const CHARS = {
   },
   kat: {
     id: 'kat', name: 'MINTY', arche: 'Rushdown', archeGdd: 'Rushdown', diff: 'Media', body: 't_body', big: 't_big_sel', icon: 't_iconM', cut: 't_cut',
-    bodyFace: 1, bigFace: 1, iconFace: -1, h: 400, speed: 5.26, back: 3.8, jumpV: -22, jumpX: 5, dash: 11, atk: .95, def: 1,
+    bodyFace: 1, bigFace: -1, iconFace: -1, h: 400, speed: 5.26, back: 3.8, jumpV: -22, jumpX: 5, dash: 11, atk: .95, def: 1,
     col: '#5fd14a', col2: '#ff3a4a', candy: 'wrap', playable: true,
     clawFx: { s1: 0, s2k: 0, s4: 1, su3: 1, s3: 2, s3k: 2, s2: 3, su2: 3, su: [0, 1] },   // fila de la hoja t_fx por movimiento
     normals: { sL: { name: 'Zarpazo' }, sM: { name: 'Garra de zorro' }, sH: { name: 'Latigazo de trenza', st: 10, rx: [20, 200], ry: [.45, .95] },
