@@ -1954,7 +1954,7 @@ const FPSC = { n: 0, t0: performance.now(), el: null };
 function fpsTick(now) {
   FPSC.n++;
   if (now - FPSC.t0 < 500) return;
-  if (!FPSC.el) { FPSC.el = document.createElement('div'); FPSC.el.id = 'fps'; FPSC.el.style.cssText = 'position:fixed;right:8px;top:6px;z-index:9999;font:bold 14px monospace;color:#9dff5a;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:4px;pointer-events:none'; document.body.appendChild(FPSC.el); }
+  if (!FPSC.el) { FPSC.el = document.createElement('div'); FPSC.el.id = 'fps'; FPSC.el.style.cssText = 'position:fixed;right:8px;top:6px;z-index:9999;font:italic 800 20px 'Barlow Condensed','DotGothic16',sans-serif;letter-spacing:3px;color:#fff;text-shadow:0 0 10px rgba(255,63,192,.8),2px 2px 0 rgba(20,4,35,.9);background:rgba(10,2,24,.6);padding:1px 12px;border-radius:2px;pointer-events:none'; document.body.appendChild(FPSC.el); }
   FPSC.el.textContent = Math.round(FPSC.n * 1000 / (now - FPSC.t0)) + ' FPS'; FPSC.el.style.display = SET.showFps ? 'block' : 'none';
   FPSC.n = 0; FPSC.t0 = now;
 }
