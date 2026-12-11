@@ -1495,14 +1495,6 @@ function candyBurst(x, y, n, dir, power, group) {
   SFX.candy();
 }
 /* Zarpazos rojos de Minty (hoja 8×4: fila = tipo de corte, 7 cuadros + 1 de remate) */
-function clawFX(f, x, y, onHit) { return;   // efecto viejo de garras apagado: ahora Minty usa los zarpazos rojos (clawX)
-  const map = f && f.ch.clawFx, m = f && f.move; if (!map || !m || !(m.special || m.isSuper)) return;
-  let row = map[f.moveId]; if (row == null) return;
-  if (Array.isArray(row)) row = row[(f.hitsDone || 0) % row.length];
-  const sup = !!m.isSuper, sc = (sup ? 1.5 : 1.1) * (onHit ? 1 : .9);
-  FX.push({ k: 'claw', x, y, vx: f.facing * (onHit ? 1.5 : 3), row, life: 24, max: 24, sc, flip: f.facing, rot: onHit ? (Math.random() - .5) * .5 : 0 });
-  if (FX.length > 260) FX.splice(0, FX.length - 260);
-}
 function burstSprite(x, y, big) { if (BURSTS.length) FX.push({ k: 'burst', x, y, spr: BURSTS[(Math.random() * BURSTS.length) | 0], life: 16, rot: (Math.random() - .5) * .6, big }); }
 function notice(text, side, color) { NOTICES.push({ text, side, color: color || '#ffd21a', t: 0 }); if (NOTICES.length > 4) NOTICES.shift(); }
 function explodeFX(sim, ev) {
@@ -1544,7 +1536,6 @@ function updFX() {
     else if (p.k === 'sugar') { p.x += p.vx; p.y += p.vy; p.vy += .12; p.vx *= .96; }
     else if (p.k === 'dust') { p.x += p.vx; p.y += p.vy; p.r += .6; }
     else if (p.k === 'burst') p.y -= .6;
-    else if (p.k === 'claw') { p.x += p.vx; p.vx *= .9; }
     else if (p.k === 'shield' || p.k === 'hitfx' || p.k === 'sbfade' || p.k === 'chomp' || p.k === 'puff' || p.k === 'pring' || p.k === 'clawx') p.age++;
     else if (p.k === 'doll') {   // cae desde media pantalla dejando un rastro de vapor
       p.age++; if (p.stay && p.life < 30) p.life = 30;
@@ -1670,12 +1661,6 @@ function drawFX() {
       const cw = im.width / 12, k = 1 - p.life / p.max, fr = Math.min(p.f1, p.f0 + Math.floor(k * (p.f1 - p.f0 + 1)));
       ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.dir * p.sc, p.sc); ctx.globalAlpha = Math.min(1, p.life / 5);
       ctx.drawImage(im, fr * cw, 0, cw, im.height, -cw / 2, -im.height / 2 - (p.f0 ? 20 : 0), cw, im.height); ctx.restore();
-    }
-    else if (p.k === 'claw') {
-      const im = IMG.t_fx; if (!im || !im.width) continue;
-      const cw = im.width / 8, chh = im.height / 4, k = 1 - p.life / p.max, fr = Math.min(6, Math.floor(k * 7.5));
-      ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.flip * p.sc, p.sc); ctx.rotate(p.rot); ctx.globalAlpha = Math.min(1, p.life / 6);
-      ctx.drawImage(im, fr * cw, p.row * chh, cw, chh, -cw / 2, -chh / 2, cw, chh); ctx.restore();
     }
     else if (p.k === 'burst') { const k = 1 - p.life / 16, sc = (p.big ? .75 : .55) * (.6 + .5 * k); ctx.save(); ctx.globalAlpha = Math.min(1, p.life / 8); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.drawImage(p.spr, -p.spr.width * sc / 2, -p.spr.height * sc / 2, p.spr.width * sc, p.spr.height * sc); ctx.restore(); }
   }
