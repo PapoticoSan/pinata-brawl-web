@@ -5,14 +5,13 @@
    online y HUD. Visor de una foto a la vez: ← → para pasar, atrás cierra.
    ===================================================================== */
 const GAL_ORDER = ['kara', 'kat', 'llama', 'pig', 'yogetta', 'gator', 'skull'];
-const GAL_SEL = { kara: 'k_big_sel.webp', kat: 't_big_sel.webp', llama: 'l_big_sel.webp', pig: 'p_jabaru.webp', yogetta: 'y_big_sel.jpg', gator: 'g_big_sel2.webp', skull: 's_big_sel.webp' };   // arte de la selección de personaje
+const GAL_SEL = { kara: 'k_big_sel.webp', kat: 't_big_sel.png', llama: 'l_big_sel.webp', pig: 'p_jabaru.webp', yogetta: 'y_big_sel.jpg', gator: 'g_big_sel2.webp', skull: 's_big_sel.webp' };   // arte de la selección de personaje
 const galChar = id => CHARS[id] || { name: id.toUpperCase() };
 const galSrc = key => (SRC[key] || ('assets/' + key));   // clave de IMG → archivo
 const GAL_CATS = {
   chars: { title: 'PERSONAJES', items: () => GAL_ORDER.map(id => { const c = galChar(id); return { src: 'assets/' + GAL_SEL[id], name: c.name, desc: [c.arche, c.intro].filter(Boolean).join(' · ') }; }) },
   portraits: { title: 'RETRATOS', items: () => [
     ...GAL_ORDER.map(id => { const c = galChar(id); return { src: galSrc(c.big), name: c.name, desc: 'Retrato de la barra de vida.' }; }),
-    { src: 'assets/t_big_sel2.webp', name: 'MINTY · SKIN 2', desc: 'Retrato de la skin secundaria (COLOR 2).' },
     ...GAL_ORDER.map(id => { const c = galChar(id); return { src: galSrc(c.cut), name: c.name, desc: 'Retrato del súper (corte en pantalla).', wide: true }; }),
   ] },
   stages: { title: 'ESCENARIOS', items: () => [
