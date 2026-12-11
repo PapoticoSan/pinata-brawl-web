@@ -442,7 +442,8 @@ const S = { p1: { cur: 3, done: false, step: 0, color: 0, ctrl: 'AUTO' }, p2: { 
 /* Colores de cada luchador: 0 original · 1 alterno (en caché) · 2 y 3 se tiñen al dibujar */
 const PALETTES = [{ hue: 0, name: 'ORIGINAL' }, { hue: 160, name: 'COLOR 2' }, { hue: 95, name: 'COLOR 3' }, { hue: 255, name: 'COLOR 4' }];
 function setFighterColor(f, c) { if (SKIN2[f.id]) { f.hue = [0, 160, 95, 255][c] || 0; return; } f.alt = c === 1; f.hue = [0, 0, 95, 255][c] || 0; }
-const SKIN2 = { kat: 'kat2' };   // personajes con SKIN 2 ya DESBLOQUEADA: usa el índice de color 1 y su propio retrato en SEL_FRAME. Los demás la muestran como silueta bloqueada
+const SKIN2_READY = { kat: 'kat2' };   // arte de SKIN 2 ya hecho (Minty), guardado pero BLOQUEADO por ahora: para desbloquearla, pasar esta tabla a SKIN2
+const SKIN2 = {};   // personajes con SKIN 2 ya DESBLOQUEADA: usa el índice de color 1 y su propio retrato en SEL_FRAME. Los demás la muestran como silueta bloqueada
 const hasSkinRow = id => !!(CHARS[id] && CHARS[id].playable);   // todos los jugables tienen la fila SKIN
 const SKIN2_DARK = 'brightness(0)';   // SKIN 2 bloqueada: silueta negra del personaje
 
