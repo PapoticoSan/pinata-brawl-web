@@ -442,7 +442,9 @@ const S = { p1: { cur: 3, done: false, step: 0, color: 0, ctrl: 'AUTO' }, p2: { 
 /* Colores de cada luchador: 0 original · 1 alterno (en caché) · 2 y 3 se tiñen al dibujar */
 const PALETTES = [{ hue: 0, name: 'ORIGINAL' }, { hue: 160, name: 'COLOR 2' }, { hue: 95, name: 'COLOR 3' }, { hue: 255, name: 'COLOR 4' }];
 function setFighterColor(f, c) { f.alt = c === 1; f.hue = [0, 0, 95, 255][c] || 0; }
-const palFilter = c => c ? `hue-rotate(${PALETTES[c].hue}deg) saturate(1.15)` : '';
+const SKIN2 = { kat: 'kat2' };   // personajes con skin secundaria propia: el COLOR 2 usa su retrato en vez de girar el tono
+const frameKey = (id, color) => color === 1 && SKIN2[id] || id;
+const palFilter = (c, id) => c && !(c === 1 && SKIN2[id]) ? `hue-rotate(${PALETTES[c].hue}deg) saturate(1.15)` : '';
 function renderOpts(p) {   // panel de color y control de cada jugador en la selección
   const o = $('.side.' + p + ' .opts'), st = S[p]; if (!o) return;
   o.classList.toggle('on', st.step > 0 || st.done);
@@ -451,19 +453,20 @@ function renderOpts(p) {   // panel de color y control de cada jugador en la sel
   const btns = st.done ? '' : `<div class="btns"><u class="bk" data-a="back">${tr('ATRÁS')}</u><u data-a="ok">${tr('ACEPTAR')}</u></div>`;
   o.onpointerdown = e => optsClick(p, e);
   // pasar el ratón por un color lo muestra en el retrato y el cuerpo; al salir vuelve el color elegido
-  const preview = c => { for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = palFilter(c) || ''; };
+  const preview = c => { const id = GRID[st.cur]; for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = palFilter(c, id) || ''; if (SKIN2[id]) { const bi = $('.side.' + p + ' .big img'); if (bi) frameBig(bi, id, p === 'p1' ? 1 : -1, c); } };
   o.onpointerover = e => { const sw = e.target.closest('[data-c]'); if (sw && !st.done && scene === 'select') preview(+sw.dataset.c); };
   o.onpointerout = e => { const sw = e.target.closest('[data-c]'); if (sw && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('[data-c]'))) preview(st.color); };
   if (p === 'p2' && cpuPick()) {   // rival CPU: elige el nivel; el control es siempre NORMAL
     o.innerHTML = `<div class="row${st.step === 1 && !st.done ? ' act' : ''}" data-r="lvl"><span>NIVEL</span><b data-d="-1">◀</b><em class="t">${cpuLvName(SET.cpuLevel)}</em><b data-d="1">▶</b></div>` +
       `<div class="row"><span>CONTROL</span><b></b><em class="t">NORMAL</em><b></b></div>` +
       `<div class="tip">${st.done ? `<img class="rdy" src="assets/ready_${p}.png" alt="READY">` : st.step === 1 ? '←/→ DIFICULTAD · ACEPTAR' : ''}</div>` + btns;
-    for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = palFilter(st.color) || '';
+    for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = palFilter(st.color, GRID[st.cur]) || '';
     return;
   }
+  if (SKIN2[GRID[st.cur]]) preview(st.color);
   o.innerHTML = `<div class="row${st.step === 1 && !st.done ? ' act' : ''}" data-r="color"><span>COLOR</span><b data-d="-1">◀</b><em>${sw}</em><b data-d="1">▶</b></div>` +
     `<div class="tip">${st.done ? `<img class="rdy" src="assets/ready_${p}.png" alt="READY">` : st.step === 1 ? '←/→ COLOR · ACEPTAR' : st.step === 2 ? (st.ctrl === 'AUTO' ? 'ESPECIALES CON UN BOTÓN' : 'COMANDOS CLÁSICOS') : ''}</div>` + btns;
-  for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = palFilter(st.color) || '';
+  for (const el of $$('.side.' + p + ' .body, .side.' + p + ' .big')) el.style.filter = palFilter(st.color, GRID[st.cur]) || '';
 }
 /* clic o toque en el panel: flechas, muestras de color, control, ACEPTAR y ATRÁS (sin teclado) */
 function optsClick(p, e) {
@@ -530,13 +533,14 @@ const SEL_FRAME = {
   kara: { img: 'k_big_sel', imgR: 'k_big_sel_r', noLid: 1, w: 1254, h: 1254, fx: 545, fy: 490, s: .6, y: 247 },   // imgR: ya volteada, con el kanji 菓 sin espejar
   llama: { img: 'l_big_sel', noLid: 1, w: 1254, h: 1254, fx: 560, fy: 420, s: .6, y: 240 },
   kat: { img: 't_big_sel', noLid: 1, w: 1254, h: 1254, fx: 510, fy: 430, s: .6, y: 240 },
+  kat2: { img: 't_big_sel2', noLid: 1, w: 1199, h: 1312, fx: 545, fy: 495, s: .61, y: 240 },   // SKIN 2 de Minty (COLOR 2): retrato propio, sin tinte
   yogetta: { img: 'y_big_sel', w: 437, h: 580, fx: 260, fy: 218, s: 1.17, y: 270 },
   pig: { noLid: 1, w: 1122, h: 1402, fx: 640, fy: 330, s: .52, y: 172 },   // JABARU (más arriba: las orejas tocan el borde)
   gator: { img: 'g_big_sel2', noLid: 1, w: 1254, h: 1254, fx: 760, fy: 200, s: .6, y: 135 },   // más alto que la fórmula: la cresta casi toca el borde de arriba
   skull: { img: 's_big_sel', noLid: 1, w: 1254, h: 1254, fx: 620, fy: 460, s: .58, y: 180 },
 };
-function frameBig(bi, id, face) {
-  const ch = CHARS[id], F = SEL_FRAME[id], own = F && face === 1 && F.imgR, flip = !own && ch.bigFace !== face;
+function frameBig(bi, id, face, color) {
+  const ch = CHARS[id], F = SEL_FRAME[frameKey(id, color)], own = F && face === 1 && F.imgR, flip = !own && ch.bigFace !== face;
   bi.src = SRCX(own || (F && F.img) || ch.big); bi.style.cssText = ''; bi.style.scale = flip ? '-1 1' : '1 1';
   if (!F) return;
   const W = 480, H = 690, w = F.w * F.s, h = F.h * F.s, x = F.x || 265;
@@ -560,7 +564,7 @@ function refreshSel(p, anim) {
   autoSelColors();
   const id = GRID[S[p].cur], ch = CHARS[id], side = $('.side.' + p), face = p === 'p1' ? 1 : -1;
   const big = side.querySelector('.big'), bi = big.querySelector('img'), body = side.querySelector('.body');
-  frameBig(bi, id, face);
+  frameBig(bi, id, face, S[p].color);
   const li = big.querySelector('.lid'); li.src = (SEL_FRAME[id] && SEL_FRAME[id].noLid) ? '' : lidURL(id) || ''; li.style.scale = bi.style.scale; big.classList.remove('blink');   // noLid: retrato nuevo sin párpados calibrados
   const idl = idleSelURL(id, face);   // idle principal propio (ya orientado a cada lado) o, si no hay, el modelo de siempre
   body.src = ch.lockImg ? SRCX(ch.big) : idl || pixURL(id); body.style.scale = idl || ch.bodyFace === face ? '1 1' : '-1 1'; body.style.height = Math.round(420 * ch.h / 400) + 'px';
@@ -895,12 +899,12 @@ function enterVS() {
   v.querySelector('.l').style.setProperty('--c', a.col); v.querySelector('.r').style.setProperty('--c', b.col);
   const li = v.querySelector('.l img'), ri = v.querySelector('.r img'); li.style.display = ri.style.display = ''; v.querySelector('.stg').style.display = v.querySelector('.mode').style.display = '';
   // los mismos retratos que la selección; a la izquierda, la versión ya volteada si existe (el kanji 菓 de Karameru nunca se espeja)
-  const portrait = (img, ch, face) => {
-    const F = SEL_FRAME[ch.id], own = F && face === 1 && F.imgR;
+  const portrait = (img, ch, face, color) => {
+    const F = SEL_FRAME[frameKey(ch.id, color)], own = F && face === 1 && F.imgR;
     img.src = SRCX(own || (F && F.img) || ch.big); img.style.scale = !own && ch.bigFace !== face ? '-1 1' : '1 1';
   };
-  portrait(li, a, 1); portrait(ri, b, -1);
-  ri.style.filter = a.id === b.id ? 'hue-rotate(160deg) saturate(1.2)' : '';
+  portrait(li, a, 1, G.p1.color); portrait(ri, b, -1, G.p2.color);
+  ri.style.filter = a.id === b.id && frameKey(a.id, G.p1.color) === frameKey(b.id, G.p2.color) ? 'hue-rotate(160deg) saturate(1.2)' : '';
   v.querySelector('.l .nm').innerHTML = '<small>' + (G.p1.cpu ? 'CPU' : 'PLAYER 1') + '</small>' + a.name; v.querySelector('.r .nm').innerHTML = '<small>' + (G.p2.cpu ? 'CPU' : 'PLAYER 2') + '</small>' + b.name;
   const st = STAGES.find(s => s.id === G.stage);
   v.querySelector('.stg').textContent = '— ' + st.name + ' —';

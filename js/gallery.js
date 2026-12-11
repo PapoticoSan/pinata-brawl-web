@@ -12,6 +12,7 @@ const GAL_CATS = {
   chars: { title: 'PERSONAJES', items: () => GAL_ORDER.map(id => { const c = galChar(id); return { src: 'assets/' + GAL_SEL[id], name: c.name, desc: [c.arche, c.intro].filter(Boolean).join(' · ') }; }) },
   portraits: { title: 'RETRATOS', items: () => [
     ...GAL_ORDER.map(id => { const c = galChar(id); return { src: galSrc(c.big), name: c.name, desc: 'Retrato de la barra de vida.' }; }),
+    { src: 'assets/t_big_sel2.webp', name: 'MINTY · SKIN 2', desc: 'Retrato de la skin secundaria (COLOR 2).' },
     ...GAL_ORDER.map(id => { const c = galChar(id); return { src: galSrc(c.cut), name: c.name, desc: 'Retrato del súper (corte en pantalla).', wide: true }; }),
   ] },
   stages: { title: 'ESCENARIOS', items: () => [

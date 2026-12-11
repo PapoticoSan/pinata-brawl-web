@@ -226,7 +226,7 @@ function buildSprites() {
     const img = pixelate(img0, CHARS[id].pixH || PIX_H);
     const norm = mkCanvas(img.width, img.height); norm.getContext('2d').drawImage(img, 0, 0);
     const white = mkCanvas(img.width, img.height), w = white.getContext('2d'); w.drawImage(img, 0, 0); w.globalCompositeOperation = 'source-atop'; w.fillStyle = '#fff'; w.fillRect(0, 0, white.width, white.height);
-    const alt = mkCanvas(img.width, img.height), a = alt.getContext('2d'); try { a.filter = 'hue-rotate(160deg) saturate(1.2)'; } catch (e) {} a.drawImage(img, 0, 0); a.filter = 'none';
+    const alt = mkCanvas(img.width, img.height), a = alt.getContext('2d'); try { a.filter = id === 'kat' ? 'hue-rotate(-12deg) saturate(1.08) brightness(1.04)' : 'hue-rotate(160deg) saturate(1.2)'; } catch (e) {} a.drawImage(img, 0, 0); a.filter = 'none';
     SPR[id] = { norm, white, alt, w: img.width, h: img.height, legC: legCenter(norm) };
     for (const [sfx, key, face] of [['#L', 'bodyL', -1], ['#R', 'bodyR', 1]]) {   // modelos propios por lado (espada, kanji y correa siempre del mismo lado)
     const iL = CHARS[id][key] && IMG[CHARS[id][key]];
@@ -466,6 +466,12 @@ function pose(f) {
   switch (f.state) {
     case 'dizzy': rot = Math.sin(t * .12) * .1; dx = Math.sin(t * .12) * 10; def = DEF.breathe(.03 * Math.sin(t * .24)); break;
     case 'idle':
+      if (f.id === 'kat') {   // MINTY, estilo JEET KUNE DO: guardia que rebota sobre las puntas de los pies (rodillas flexionadas y pequeño brinco)
+        const hop = Math.max(0, Math.sin(t * .2)), c = 1 - hop;
+        dy = -hop * 8; rot = .02 * Math.sin(t * .1); dx = 3 * Math.sin(t * .1);
+        def = yN => yN > .5 ? { sy: 1 - .06 * c, dx: (yN - .5) * -10 * c } : { sy: 1 - .01 * c, dx: (.5 - yN) * 6 * c };
+        break;
+      }
       if (!f.ch.gun) break;   // sin respiración (solo Laka Laka la conserva)
       if (f.ch.idleCurve) {   // respiración de guardia (animación de referencia: 16 cuadros a 130 ms)
         const C = f.ch.idleCurve, u = (t / 7.8) % C.length, i0 = Math.floor(u), c = C[i0] + (C[(i0 + 1) % C.length] - C[i0]) * (u - i0);
@@ -1705,13 +1711,13 @@ function octPath(cx, cy, r, c) { ctx.beginPath(); ctx.moveTo(cx - r + c, cy - r)
 /* Cara en la barra de vida: se usa el retrato grande, centrado en la cabeza y a una escala que la deja entera */
 const PORT_FOCUS = { llama: [.54, .3, .7], yogetta: [.46, .34, .68], gator: [.48, .22, .6], kara: [.42, .36, .58], kat: [.5, .4, .62], skull: [.6, .4, .45], pig: [.6, .3, .72] };
 function drawPortrait(f, cx, cy, mirror) {
-  const big = IMG[f.ch.big], useBig = big && big.width, img = useBig ? big : IMG[f.ch.icon]; if (!img || !img.width) return;
+  const sk2 = SKIN2[f.id] && f.alt, big = IMG[sk2 ? 't_big_sel2' : f.ch.big], useBig = big && big.width, img = useBig ? big : IMG[f.ch.icon]; if (!img || !img.width) return;
   const [x, y] = hp_(cx, cy), r = 104 * HS;
   ctx.save(); octPath(x, y, r, r * .42); ctx.fillStyle = '#1a0630'; ctx.fill(); ctx.clip();
   ctx.translate(x, y); if (mirror) ctx.scale(-1, 1);
-  if (f.alt || f.hue) { try { ctx.filter = `hue-rotate(${f.hue || 160}deg)`; } catch (e) {} }
+  if ((f.alt || f.hue) && !sk2) { try { ctx.filter = `hue-rotate(${f.hue || 160}deg)`; } catch (e) {} }
   if (useBig) {
-    const [fx, fy, fw] = PORT_FOCUS[f.id] || [.5, .38, .62], s = 2 * r / (img.width * fw);
+    const [fx, fy, fw] = sk2 ? [.455, .4, .6] : PORT_FOCUS[f.id] || [.5, .38, .62], s = 2 * r / (img.width * fw);
     ctx.drawImage(img, -fx * img.width * s, -fy * img.height * s, img.width * s, img.height * s);
   } else { const s = Math.max(2 * r / img.height, 2 * r / img.width); ctx.drawImage(img, -img.width * s / 2, -img.height * s / 2, img.width * s, img.height * s); }
   ctx.filter = 'none';
@@ -1921,13 +1927,13 @@ function vbPortrait(f, side) {   // en coordenadas del dibujo; se dibuja ANTES q
     g.restore(); g.save(); if (side === 2) { g.translate(OW, 0); g.scale(-1, 1); }   // la barra de J2 se dibuja en espejo: se compensa
     g.drawImage(hurtImg, 0, 0, OW, OH); g.restore(); g.save();
   } else {
-  const ch = f.ch, F = SEL_FRAME[f.id], face = side === 1 ? 1 : -1, own = F && face === 1 && F.imgR && IMG[F.imgR] && IMG[F.imgR].width;
-  const key = own ? F.imgR : (HUD_PORT[f.id] && HUD_PORT[f.id].img) || (F && F.img) || ch.big, img = IMG[key];
+  const ch = f.ch, F = SEL_FRAME[frameKey(f.id, f.alt ? 1 : 0)], face = side === 1 ? 1 : -1, own = F && face === 1 && F.imgR && IMG[F.imgR] && IMG[F.imgR].width;
+  const key = own ? F.imgR : (SKIN2[f.id] && f.alt ? F.img : (HUD_PORT[f.id] && HUD_PORT[f.id].img) || (F && F.img)) || ch.big, img = IMG[key];
   if (img && img.width) {
     const flipS = own ? false : (ch.bigFace || 1) !== face, lx = (flipS ? -1 : 1) * (side === 2 ? -1 : 1);   // la barra de J2 ya va en espejo
     const [zm, up] = HUD_ZOOM[f.id] || [1, 0];
     g.translate(cx, cy - up); g.scale(lx, 1);
-    if (f.alt || f.hue) { try { g.filter = `hue-rotate(${f.hue || 160}deg)`; } catch (e) {} }
+    if ((f.alt || f.hue) && !(SKIN2[f.id] && f.alt)) { try { g.filter = `hue-rotate(${f.hue || 160}deg)`; } catch (e) {} }
     if (F) {
       const k = 1.0 * F.s * (F.w / img.width) * zm, fx = own ? F.w - F.fx : F.fx;   // misma cabeza que en la selección, más grande
       g.scale(k, k); g.drawImage(img, -fx * img.width / F.w, -F.fy * img.height / F.h);
