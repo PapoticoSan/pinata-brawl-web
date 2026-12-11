@@ -88,16 +88,16 @@ const SPECIALS = {
     su: { name: 'FINAL FIESTA DRIVER', type: 'cmdgrab', cg: true, st: 2, ac: 4, rc: 40, dmg: 350, range: [175, 175, 175], lvl: 'grab', isSuper: true, inv: [1, 6] },
   },
   skull: {   // Laka Laka: pistolero. Balas invisibles (solo se ve el fogonazo y el impacto), todas de frente; recuperación corta como un sonic boom
-    s1: { name: 'QUICK DRAW', type: 'proj', st: 9, rc: 15, dmg: 75, hs: 14, bs: 9, speed: [300, 300, 300], proj: 'bullet', w: 90, h: 34, yOff: .44, lvl: 'mid' },
-    s1k: { name: 'BACKSTEP SHOT', type: 'hopshot', st: 4, ac: 40, rc: 10, dmg: 50, hs: 14, bs: 9, speed: [300, 300, 300], proj: 'bullet', w: 90, h: 34, yOff: .45, shots: 3, lvl: 'mid' },
+    s1: { name: 'QUICK DRAW', type: 'proj', st: 9, rc: 15, dmg: 75, hs: 14, bs: 9, speed: [300, 300, 300], proj: 'bullet', w: 90, h: 34, yOff: .72, lvl: 'mid' },
+    s1k: { name: 'BACKSTEP SHOT', type: 'hopshot', st: 4, ac: 40, rc: 10, dmg: 50, hs: 14, bs: 9, speed: [300, 300, 300], proj: 'bullet', w: 90, h: 34, yOff: .72, shots: 3, lvl: 'mid' },
     s2k: { name: 'GRENADE DROP', type: 'proj', st: 10, rc: 22, dmg: 80, hs: 20, bs: 10, speed: [2.5, 3.5, 4.5], vy: -14, proj: 'grenade', w: 44, h: 44, bounces: 0, yOff: .6, lvl: 'mid', kd: true },
     s3k: { name: 'GUNSLINGER STANCE', type: 'stance', st: 5, rc: 10, dur: 70 },
     stK: { name: 'GRENADE TOSS', type: 'hopgren', st: 4, ac: 40, rc: 12, dmg: 80, hs: 20, bs: 10, speed: [7, 12, 0], vy: -10, proj: 'grenade', w: 44, h: 44, bounces: 0, yOff: .6, lvl: 'mid', kd: true },
-    stP: { name: 'STANCE SHOT', type: 'proj', st: 4, rc: 12, dmg: 75, hs: 14, bs: 9, speed: [300, 300, 300], proj: 'bullet', w: 90, h: 34, yOff: .44, lvl: 'mid' },
+    stP: { name: 'STANCE SHOT', type: 'proj', st: 4, rc: 12, dmg: 75, hs: 14, bs: 9, speed: [300, 300, 300], proj: 'bullet', w: 90, h: 34, yOff: .72, lvl: 'mid' },
     s4: { name: 'RELOAD', type: 'reload', st: 1, rc: 0, dmg: 0 },
-    s2: { name: 'HIGH NOON', type: 'proj', st: 13, rc: 22, dmg: 100, hs: 22, bs: 10, speed: [300, 300, 300], proj: 'bullet', w: 90, h: 34, yOff: .7, lvl: 'mid', kd: true },
+    s2: { name: 'HIGH NOON', type: 'proj', st: 13, rc: 22, dmg: 100, hs: 22, bs: 10, speed: [300, 300, 300], proj: 'bullet', w: 90, h: 34, yOff: .72, lvl: 'mid', kd: true },
     s3: { name: 'SKY SHOT', type: 'proj', st: 8, rc: 16, dmg: 80, hs: 18, bs: 9, speed: [190, 155, 93], vy: [-110, -155, -200], ricochet: true, proj: 'bullet', w: 70, h: 70, yOff: .78, lvl: 'mid', kd: true },
-    su: { name: 'SWEET SHOWDOWN', type: 'barrage', free: true, st: 6, rc: 30, dmg: 300, hits: 6, hs: 16, bs: 6, speed: [300, 300, 300], proj: 'bullet', w: 90, h: 34, yOff: .44, lvl: 'mid', isSuper: true, inv: [1, 10] },
+    su: { name: 'SWEET SHOWDOWN', type: 'barrage', free: true, st: 6, rc: 30, dmg: 300, hits: 6, hs: 16, bs: 6, speed: [300, 300, 300], proj: 'bullet', w: 90, h: 34, yOff: .72, lvl: 'mid', isSuper: true, inv: [1, 10] },
   },
 };
 
@@ -187,7 +187,7 @@ const CHARS = {
   skull: {
     id: 'skull', name: 'LAKA LAKA', arche: 'Zoner', archeGdd: 'Zoner', diff: 'Media-alta', body: 's_body', big: 's_big2', icon: 's_iconF', cut: 's_cut', pixH: 470, gun: true, ammo: 12, bdash: { st: 22, v: 28.6, fr: .9, inv: 6 },
     // idleSheet antiguo (s_idle) quitado: era del diseño anterior de Laka Laka
-    bodyFace: 1, bigFace: 1, iconFace: 1, h: 520, stretchW: 1.05, speed: 4.1, back: 3.6, jumpV: -21, jumpX: 4.7, dash: 10, atk: .9, def: 1.3,   // def 1.3: recibe un 30 % más de daño = ~23 % menos vida efectiva que el resto
+    bodyFace: 1, bigFace: 1, iconFace: 1, h: 480, stretchW: 1.05, speed: 4.1, back: 3.6, jumpV: -21, jumpX: 4.7, dash: 10, atk: .9, def: 1.3,   // def 1.3: recibe un 30 % más de daño = ~23 % menos vida efectiva que el resto
     col: '#ff4a4a', col2: '#ffd21a', candy: 'lolli', playable: true,
     normals: { sH: { rx: [20, 175] }, cHK: { name: 'Disparo al piso (derriba)', noAmmo: true, type: 'proj', rx: null, st: 9, rc: 22, dmg: 75, proj: 'bullet', speed: [135, 135, 135], w: 70, h: 40, yOff: .06, life: 3, lvl: 'low', kd: true, hs: 16, bs: 9 } },
     rating: { mov: 3, alc: 5, pres: 2, dano: 3, def: 2 },

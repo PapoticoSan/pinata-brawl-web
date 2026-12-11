@@ -980,6 +980,11 @@ class Sim {
     // PRIORIDAD (durabilidad, en enteros): normal 6 · EX 12 · súper 18 (+6 si pega varias veces) · balas del fantasma 18.
     // Una ráfaga (3 shurikens) reparte su 6 entre todos. El más fuerte gana y pierde lo que tenía el otro; si empatan, chocan los dos.
     if (e.pw == null) { const mv = f.move; e.pw = e.prio ? 18 : e.isSuper ? 18 + (e.hitsMax > 1 ? 6 : 0) : e.ex ? 12 : (mv && mv.burst > 1 && !o.ghost ? Math.max(1, Math.round(6 / mv.burst)) : 6); }
+    // LAKA LAKA: dispara desde el hombro y la bala sale en diagonal hacia la CABEZA del rival (no los tiros al piso ni el SKY SHOT, que ya llevan su propia trayectoria)
+    if (e.kind === 'bullet' && f.id === 'skull' && !o.vy && e.lvl !== 'low') {
+      const t = this.other(f), dx = (t.x - e.x) * f.facing;
+      if (dx > 40 && !t.gone) { const ty = t.y - t.h * .88, vy = (ty - e.y) * Math.abs(e.vx) / dx; e.vy = clamp(vy, -Math.abs(e.vx) * .6, Math.abs(e.vx) * .6); }
+    }
     this.ents.push(e);
     if (f.phantom > 0 && !o.ghost && (e.kind === 'bullet' || e.kind === 'grenade')) {   // el fantasma (detrás de él) repite el disparo
       const g = Object.assign({}, e, { id: ++this.entId, ghost: true, x: e.x - f.facing * 90, y: e.y - 10 }); this.ents.push(g);
