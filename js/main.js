@@ -17,7 +17,7 @@ function homeArtSync() {
 function homeArtPick(L) {   // menú principal: siempre Karameru y Minty (las otras imágenes quedan sin usar)
   const a = $('#homeArc'), b = $('#homeVs'), c = $('#homeLl'); if (!a || !b || !c || !$('#panel').classList.contains('home') || L.box !== $('#panel .items')) return;
   { const k = $('#homeK'), t = $('#homeT'); try { if (k && !k.src && typeof idleSelURL === 'function') k.src = idleSelURL('kara', 1) || pixURL('kara'); if (t && !t.src) t.src = pixURL('kat'); } catch (e) {} }   // personajes del menú: sprites con fondo transparente
-  { const st = $('#homeStory'), bo = $('#homeBolt'); if (STORY_IN) { if (st) st.classList.add('on'); if (bo) bo.classList.add('on'); } else { const main = PANEL_TITLE === 'PIÑATA BRAWL'; if (st) st.classList.toggle('on', main && L.idx === 1); if (bo && !BOLT_T && (!main || L.idx !== 1)) bo.classList.remove('on'); } }   // Shin Cinamura solo en HISTORIA (nunca en VERSUS, ENTRENAMIENTO…)   // HISTORIA: silueta; el rayo de Shin Cinamura solo vive dentro de HISTORIA y sus submenús   // HISTORIA: imagen oscura
+  { const st = $('#homeStory'), bo = $('#homeBolt'); if (STORY_IN) { if (st) st.classList.add('on'); if (bo) bo.classList.add('on'); } else { const main = PANEL_TITLE === 'PIÑATA BRAWL'; if (st) st.classList.toggle('on', main && L.idx === 1); if (bo && !BOLT_T && (!main || L.idx !== 1)) bo.classList.remove('on'); } }   // el rayo solo vive dentro de HISTORIA y sus submenús   // HISTORIA: imagen oscura
   const art = 'vs'; a.classList.toggle('on', art === 'arc'); b.classList.toggle('on', art === 'vs'); c.classList.toggle('on', art === 'llama');
 }
 const PLAYABLE = Object.keys(CHARS).filter(k => CHARS[k].playable);
@@ -127,7 +127,7 @@ const menuMusic = () => { if (curTrack !== 'menu') setTrack('menu').catch(() => 
 function arcadeMenu(idx = 0) {
   menuMusic();
   openPanel('ARCADE', [
-    { label: 'ARCADE', desc: 'Elige una piñata y vence a cinco rivales para ganar el Golden Candy.', act: () => { G.mode = 'arcade'; enterSelect(); } },
+    { label: 'ARCADE', desc: 'Elige una piñata y vence a cinco rivales para llegar a campeón.', act: () => { G.mode = 'arcade'; enterSelect(); } },
     { label: 'SUPERVIVENCIA', desc: 'Pelea contra rivales sin fin con una sola barra de vida. (Próximamente)', act: soonMsg },
     { label: 'MINIJUEGOS', desc: 'Juegos extra de Piñata Brawl. El primero: PIÑATA STREETS, un beat \'em up de 8 bits.', act: () => minigamesMenu() },
     { label: 'VOLVER', act: () => mainMenu(0) },
@@ -158,7 +158,7 @@ function versusHub(idx = 0) {
 function minigamesMenu(idx = 0) {
   if (curTrack !== 'title') setTrack('title').catch(() => {});
   openPanel('MINIJUEGOS', [
-    { label: '1 · PIÑATA STREETS', desc: 'Beat \'em up de 8 bits: recorre la Calle Dulce a golpes y recupera el Golden Candy que robó la Banda Gomita.', act: () => buEnter() },
+    { label: '1 · PIÑATA STREETS', desc: 'Beat \'em up de 8 bits: recorre la Calle Dulce a golpes y detén a la Banda Gomita.', act: () => buEnter() },
     { label: 'VOLVER', act: () => arcadeMenu(2) },
   ], () => arcadeMenu(2), { logo: true, sub: 0 });
   PANEL.idx = idx; listRender(PANEL);
@@ -900,7 +900,7 @@ function startArcade() {
   for (let i = others.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [others[i], others[j]] = [others[j], others[i]]; }
   const stg = STAGES.filter(s => s.id !== 'training').map(s => s.id).sort(() => Math.random() - .5);
   G.arc = { ladder: others.slice(0, 5), stages: stg, idx: 0 };
-  showStory(G.p1.id, CHARS[G.p1.id].name, CHARS[G.p1.id].intro + '  El torneo del Golden Candy está por comenzar: cinco rivales te esperan.', nextArcade);
+  showStory(G.p1.id, CHARS[G.p1.id].name, CHARS[G.p1.id].intro + '  El torneo está por comenzar: cinco rivales te esperan.', nextArcade);
 }
 function nextArcade() {
   const A = G.arc; G.p2 = { id: A.ladder[A.idx], ctrl: 'NORMAL', cpu: true, level: clamp(SET.cpuLevel - 1 + A.idx, 1, Math.max(3, SET.cpuLevel)), sa: (Math.random() * 3) | 0 };
@@ -1271,13 +1271,14 @@ const PRO_END = ['¡Lo lograste, Karameru! Ya sabes lo básico. Entrénalo duran
 function proRemove() { const e = $('#tmaster'); if (e) e.remove(); }
 function proOverlay() {
   const T = FT.tut, L = LESSONS[T.i], es = LANG === 'es'; let el = $('#tmaster');
-  if (!el) { el = document.createElement('div'); el.id = 'tmaster'; el.innerHTML = '<div class="box"><div class="hd"><img src="' + SRCX(CHARS.llama.icon) + '" alt=""><div><b class="nm">LLAMATO</b><small></small></div></div><p class="m"></p><p class="pr"></p></div>'; $('#fight').appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'tmaster'; el.innerHTML = '<div class="box"><div class="hd"><b class="nm">MINTY</b><small></small></div><p class="m"></p><p class="pr"></p></div>'; $('#fight').appendChild(el); }
   el.style.visibility = FT.talk ? 'hidden' : '';
   const key = T.endT ? 'end' : T.i;
   if (el._k !== key) {
     el._k = key; const q = (T.endT || !L) ? PRO_END : PRO_LINES[L.id], auto = FT.sim.p1.ctrl === 'AUTO' && q && q.length > 2;
     el.querySelector('small').textContent = T.endT || !L ? (es ? 'PRÓLOGO · COMPLETO' : 'PROLOGUE · COMPLETE') : (es ? 'LECCIÓN ' : 'LESSON ') + (T.i + 1) + '/' + LESSONS.length + ' · ' + tr(L.title);
-    el.querySelector('.m').textContent = q ? (auto ? (es ? q[2] : q[3]) : (es ? q[0] : q[1])) : '';
+    const mm = el.querySelector('.m'); mm.textContent = q ? (auto ? (es ? q[2] : q[3]) : (es ? q[0] : q[1])) : '';
+    let fz = 46; mm.style.fontSize = fz + 'px'; while (mm.scrollWidth > mm.clientWidth + 1 && fz > 24) { fz -= 2; mm.style.fontSize = fz + 'px'; }
   }
   const pr = el.querySelector('.pr'), p = T.endT ? '' : T.doneT ? 'CLEAR!' : tutProgressText(); if (pr._p !== p) { pr._p = p; pr.textContent = p; pr.classList.toggle('ok', p === 'CLEAR!'); }
 }
@@ -2081,7 +2082,7 @@ Promise.all([loadImages(), fontsReady]).then(() => {
 });
 
 /* ---------- PRESENTACIÓN DE RIVALES (antes del combate, se puede saltar) ----------
-   Diálogo provisional inventado: Minty conoce el camino hasta Shin Cinamura y pone a prueba a Karameru antes de ayudarlo. No es definitivo. */
+   Diálogo provisional inventado: Diálogos de la HISTORIA. No es definitivo. */
 const RIVAL_TALK = {
   'kara|kat': [   // capítulo 1: seis meses después del prólogo, Karameru se enfrenta a su maestra
     ['kat', 'Han pasado seis meses, Karameru. Ya no eres el novato que tropezaba con su propia espada.', 'Six months have passed, Karameru. You\'re no longer the rookie who tripped over his own sword.'],

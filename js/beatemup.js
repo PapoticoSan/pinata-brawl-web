@@ -1,7 +1,7 @@
 'use strict';
 /* =====================================================================
    MINIJUEGO 1 · PIÑATA STREETS — beat 'em up de 8 bits con scroll lateral.
-   La Banda Gomita robó el Golden Candy: recorre la Calle Dulce a golpes hasta la plaza
+   La Banda Gomita tomó la Calle Dulce: recórrela a golpes hasta la plaza
    y vence a DON MAZAPÁN. Independiente del combate (no usa la simulación de peleas):
    lienzo propio de 320×180 escalado ×4 sin suavizado, paleta reducida, fuente de píxeles
    propia y música chiptune sintetizada.
@@ -14,10 +14,10 @@ const BU_PAP = ['#f878f8', '#3cbcfc', '#f8b800', '#b8f818', '#fc7460', '#9878f8'
 /* ---------- Textos (la fuente de 8 bits solo tiene letras latinas: japonés usa inglés) ---------- */
 const BU_EN = {
   'MINIJUEGO 1': 'MINIGAME 1', 'ELIGE TU LUCHADOR': 'CHOOSE YOUR FIGHTER', '←→ ELEGIR · ACEPTAR · ESC VOLVER': '←→ CHOOSE · ACCEPT · ESC BACK',
-  'LA BANDA GOMITA SE ROBÓ EL GOLDEN CANDY.': 'THE GUMMY GANG STOLE THE GOLDEN CANDY.', 'RECORRE LA CALLE DULCE Y RECUPÉRALO.': 'FIGHT DOWN SWEET STREET AND GET IT BACK.',
+  'LA BANDA GOMITA SE ADUEÑÓ DE LA CALLE DULCE.': 'THE GUMMY GANG TOOK OVER SWEET STREET.', 'ABRE CAMINO A GOLPES HASTA LA PLAZA.': 'FIGHT YOUR WAY TO THE PLAZA.',
   'PUÑO': 'PUNCH', 'SALTO': 'JUMP', 'ESPECIAL: PUÑO + SALTO': 'SPECIAL: PUNCH + JUMP', 'AGARRE: CAMINA HACIA EL RIVAL': 'GRAB: WALK INTO AN ENEMY',
   'PULSA ACEPTAR': 'PRESS ACCEPT', '¡ADELANTE!': 'GO GET THEM!', 'PAUSA': 'PAUSE', 'CONTINUAR': 'CONTINUE', 'SALIR': 'QUIT', 'PUNTOS': 'SCORE',
-  '¿CONTINUAR?': 'CONTINUE?', 'FIN DEL JUEGO': 'GAME OVER', '¡GOLDEN CANDY RECUPERADO!': 'GOLDEN CANDY RECOVERED!', 'GRACIAS POR JUGAR': 'THANKS FOR PLAYING',
+  '¿CONTINUAR?': 'CONTINUE?', 'FIN DEL JUEGO': 'GAME OVER', '¡CALLE DULCE LIBRE!': 'SWEET STREET IS FREE!', 'GRACIAS POR JUGAR': 'THANKS FOR PLAYING',
   'CALLE DULCE': 'SWEET STREET', 'PLAZA DEL KIOSCO': 'BANDSTAND PLAZA', '¡VIDA!': 'HEALTH!', 'DULCERÍA': 'CANDY SHOP', 'PANADERÍA': 'BAKERY', 'PIÑATAS': 'PINATAS', 'TACOS': 'TACOS', 'PAPELERÍA': 'PAPER SHOP', 'NIEVES': 'ICE CREAM',
 };
 const bt = s => LANG === 'es' ? s : (BU_EN[s] || s);
@@ -712,8 +712,8 @@ function buDrawHud(c) {
 function buKey(a) { return keyLabel((SET.keys.p1[a] || [])[0]); }
 function buDrawIntro(c) {
   c.fillStyle = 'rgba(0,0,0,.72)'; c.fillRect(0, 24, BU_W, BU_H - 24);
-  buText(c, bt('LA BANDA GOMITA SE ROBÓ EL GOLDEN CANDY.'), 160, 44, '#fcfcfc', 1, 'c');
-  buText(c, bt('RECORRE LA CALLE DULCE Y RECUPÉRALO.'), 160, 54, '#fcfcfc', 1, 'c');
+  buText(c, bt('LA BANDA GOMITA SE ADUEÑÓ DE LA CALLE DULCE.'), 160, 44, '#fcfcfc', 1, 'c');
+  buText(c, bt('ABRE CAMINO A GOLPES HASTA LA PLAZA.'), 160, 54, '#fcfcfc', 1, 'c');
   const g = BU.spr.golden; c.drawImage(g.r, 160 - (g.w >> 1), 66 + Math.round(Math.sin(BU.t / 10) * 2));
   buText(c, bt('PUÑO') + ': ' + buKey('L') + ' / ' + buKey('M') + ' / ' + buKey('H'), 160, 94, '#f8b800', 1, 'c');
   buText(c, bt('SALTO') + ': ' + buKey('LK') + ' / ' + buKey('MK') + ' / ' + buKey('HK'), 160, 104, '#f8b800', 1, 'c');
@@ -723,7 +723,7 @@ function buDrawIntro(c) {
 }
 function buDrawWin(c) {
   c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, 24, BU_W, BU_H - 24);
-  buText(c, bt('¡GOLDEN CANDY RECUPERADO!'), 160, 50, '#f8b800', 2, 'c');
+  buText(c, bt('¡CALLE DULCE LIBRE!'), 160, 50, '#f8b800', 2, 'c');
   const g = BU.spr.golden; c.drawImage(g.r, 160 - (g.w >> 1), 72 + Math.round(Math.sin(BU.t / 8) * 2));
   buText(c, bt('PUNTOS') + ' ' + String(BU.score).padStart(7, '0'), 160, 96, '#fcfcfc', 1, 'c');
   buText(c, bt('GRACIAS POR JUGAR'), 160, 110, '#3cbcfc', 1, 'c');

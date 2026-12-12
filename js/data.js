@@ -110,9 +110,9 @@ const CHARS = {
     autoSu: { fwd: 'su', back: 'su2', down: 'su3', up: 'su4' },   // AUTO: SÚPER = Shoryureppa · atrás = Tatsumaki · ↓ = nivel 2 · ↑ = nivel 4
     rating: { mov: 3, alc: 3, pres: 3, dano: 3, def: 4 },
     desc: 'Artista marcial versátil. Pelea a cualquier distancia sin dominar ninguna. Gran antiaéreo.',
-    quote: '¡El Golden Candy será para quien entrene más!',
+    quote: '¡La victoria será para quien entrene más!',
     intro: 'Llamato entrenó todo el año en el Sugar Dojo con una sola meta: demostrar que la disciplina vence al azúcar.',
-    ending: 'Llamato alza el Golden Candy… y lo parte en pedazos para compartirlo con todos sus rivales. "El verdadero premio es la fiesta", dice. Nadie le cree, pero todos comen.',
+    ending: 'Llamato alza el trofeo… y lo parte en pedazos para compartirlo con todos sus rivales. "El verdadero premio es la fiesta", dice. Nadie le cree, pero todos comen.',
   },
   yogetta: {
     id: 'yogetta', name: 'YOGETTA', arche: 'Rushdown', archeGdd: 'Rushdown', diff: 'Media', body: 'y_body', big: 'y_big', icon: 'y_iconM', cut: 'y_cut',
@@ -123,7 +123,7 @@ const CHARS = {
     desc: 'Velocidad y combos cortos para mantener la iniciativa. Menos alcance y daño por golpe.',
     quote: '¡No vas a ver venir ni un solo dulce!',
     intro: 'Yogetta llega desde el carnaval del sur, con su bufanda de papel de china y prisa por ganar antes de que acabe la canción.',
-    ending: 'Yogetta gana tan rápido que el jurado tarda tres canciones en darse cuenta. Usa el Golden Candy como pisapapeles para su colección de bufandas.',
+    ending: 'Yogetta gana tan rápido que el jurado tarda tres canciones en darse cuenta. Usa el trofeo como pisapapeles para su colección de bufandas.',
   },
   gator: {
     id: 'gator', name: 'GATOR-8', arche: 'Brawler / Grappler', archeGdd: 'Grappler', diff: 'Media', body: 'g_body', big: 'g_big', icon: 'g_iconM', cut: 'g_cut',
@@ -139,7 +139,7 @@ const CHARS = {
     desc: 'Peleador de MMA: golpea fuerte de cerca y derriba con agarres y llaves. Le cuesta atravesar proyectiles.',
     quote: '¡Entra al octágono y sales hecho confeti!',
     intro: 'Gator-8, campeón invicto del octágono del pantano, entra al torneo para probar que derribos y puños valen más que cualquier truco.',
-    ending: 'Gator-8 levanta el Golden Candy como un cinturón de campeón y se lo ata a la cintura. No le queda, pero nadie se atreve a decírselo.',
+    ending: 'Gator-8 levanta el trofeo como un cinturón de campeón y se lo ata a la cintura. No le queda, pero nadie se atreve a decírselo.',
   },
   kat: {
     id: 'kat', name: 'MINTY', arche: 'Rushdown', archeGdd: 'Rushdown', diff: 'Media', body: 't_body', big: 't_big_sel', icon: 't_iconM', cut: 't_cut',
@@ -152,8 +152,8 @@ const CHARS = {
     rating: { mov: 4, alc: 4, pres: 4, dano: 3, def: 3 },
     desc: 'Artista marcial con máscara kitsune: zarpazos rápidos, la trenza de papel como látigo y fuego zorro de menta.',
     quote: 'Detrás de la máscara solo hay una sonrisa… y tu derrota.',
-    intro: 'Minty guarda el santuario de los zorros de menta. Dicen que el Golden Candy fue robado de su altar, y viene a recuperarlo.',
-    ending: 'Minty devuelve el Golden Candy al santuario. Por primera vez se quita la máscara… y debajo hay otra máscara, igual de sonriente.',
+    intro: 'Minty guarda el santuario de los zorros de menta y entrena a quienes se atreven a cruzar su puerta.',
+    ending: 'Minty cierra las puertas del santuario. Por primera vez se quita la máscara… y debajo hay otra máscara, igual de sonriente.',
   },
   kara: {
     id: 'kara', name: 'KARAMERU', arche: 'Tricky', archeGdd: 'Tricky', diff: 'Media', body: 'k_body', bodyL: 'k_bodyL', bodyR: 'k_bodyR', seals: ['k_seal1', 'k_seal2', 'k_seal3'], big: 'k_big', icon: 'k_iconM', cut: 'k_cut', wallCling: true, airThrow: true, bdash: { st: 30, v: 24, fr: .94, inv: 8 }, idleCurve: [.15, .45, .45, .2, .05, 0, .1, .25, .5, .7, .85, .9, 1, .8, .7, .4], blockFx: 'barrier',     bodyFace: -1, bigFace: -1, iconFace: -1, h: 390, speed: 4.8, back: 3.9, jumpV: -22.5, jumpX: 5.2, dash: 16, atk: .86, def: 1.12,
@@ -166,8 +166,8 @@ const CHARS = {
     rating: { mov: 5, alc: 4, pres: 4, dano: 3, def: 2 },
     desc: 'Ninja de caramelo: espadazos de largo alcance, shurikens de dulce y se pega a las paredes para atacar desde arriba.',
     quote: 'Ni me viste llegar… ni me verás irme.',
-    intro: 'Karameru, último ninja del clan Kashi (菓子), busca el Golden Candy para devolverle el dulce a su aldea.',
-    ending: 'Karameru deja el Golden Candy en el altar de su aldea y desaparece en una nube de azúcar glas. Solo queda una nota: "Gracias por la fiesta."',
+    intro: 'Karameru, último ninja del clan Kashi (菓子), entrena sin descanso para devolverle la alegría a su aldea.',
+    ending: 'Karameru vuelve a su aldea y desaparece en una nube de azúcar glas. Solo queda una nota: "Gracias por la fiesta."',
   },
   pig: {
     id: 'pig', name: 'JABARU', arche: 'Grappler', archeGdd: 'Grappler', diff: 'Alta', body: 'p_body', big: 'p_big', icon: 'p_iconM', cut: 'p_cut',
@@ -182,7 +182,7 @@ const CHARS = {
     desc: 'Luchador gigante: lento y difícil de mover, pero cada agarre quita media vida. Su arma es el PIÑATA DRIVER (→ ↓ ← + puño).',
     quote: '¡Aquí no hay cuerdas que te salven, cerdito!',
     intro: 'Jabaru, el campeón del cuadrilátero de las fiestas patronales, defiende su cinturón contra cualquiera que se atreva a subir.',
-    ending: 'Jabaru suma el Golden Candy a su cinturón de campeón y da una vuelta al ring. Al final de la noche, lo rompe sobre su rodilla y reparte dulces a todo el público.',
+    ending: 'Jabaru suma el trofeo a su cinturón de campeón y da una vuelta al ring. Al final de la noche, lo rompe sobre su rodilla y reparte dulces a todo el público.',
   },
   skull: {
     id: 'skull', name: 'LAKA LAKA', arche: 'Zoner', archeGdd: 'Zoner', diff: 'Media-alta', body: 's_body', big: 's_big2', icon: 's_iconF', cut: 's_cut', pixH: 470, gun: true, ammo: 12, bdash: { st: 22, v: 28.6, fr: .9, inv: 6 },
@@ -194,7 +194,7 @@ const CHARS = {
     desc: 'Dos lanzadores de dulces para controlar el espacio. Sufre bajo presión cercana. (Modelo provisional)',
     quote: 'Un paso más y te lleno de gomitas, compadre.',
     intro: 'Laka Laka viene del Día de Muertos con su sombrero, su abrigo dorado y dos lanzadores cargados de gomitas.',
-    ending: 'Laka Laka coloca el Golden Candy en su ofrenda, entre flores de cempasúchil. "Para los que ya no pueden venir a la fiesta", susurra.',
+    ending: 'Laka Laka coloca el trofeo en su ofrenda, entre flores de cempasúchil. "Para los que ya no pueden venir a la fiesta", susurra.',
   },
   /* POWL: personaje BLOQUEADO (solo aparece en la selección, oscuro; no se puede elegir) */
   powl: {
