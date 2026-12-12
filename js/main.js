@@ -2130,7 +2130,7 @@ function talkStart() {
   const port = (f, face) => {
     const ch = f.ch; let src = SRCX(ch.big), bf = ch.bigFace || 1, kara = false;
     if (inStory && f.id === 'kara') { kara = true; src = KARA_TALK.url || 'assets/k_big_story.webp'; bf = KARA_TALK.url ? 1 : -1; }   // arte nuevo de Karameru al hablar
-    if (inStory && f.id === 'kat') { src = 'assets/t_big_sel2.webp'; bf = -1; }   // Minty siempre con su SKIN CLÁSICA en la historia
+    if (G.storyTut && f.id === 'kat') { src = 'assets/t_big_sel2.webp'; bf = -1; }   // PRÓLOGO: Minty narra con su SKIN CLÁSICA; a los 6 meses (capítulo 1) usa la skin por defecto
     const flip = bf !== face; return `<div class="tp ${face === 1 ? 'l' : 'r'}" data-id="${f.id}" style="--c:${ch.col || '#ff3fc0'}"><img ${kara ? 'data-kara="1" ' : ''}src="${src}" style="${flip ? 'transform:scaleX(-1)' : ''}" alt=""></div>`;
   };
   el.innerHTML = port(s.p1, 1) + port(sp2, -1) + '<div class="box"><b class="nm"></b><p></p></div><div class="skip">' + (LANG === 'es' ? 'ENTER: SIGUIENTE · START / ESC: SALTAR' : 'ENTER: NEXT · START / ESC: SKIP') + '</div>';
@@ -2224,7 +2224,7 @@ function storyStart(n) {
     }
     G.mode = 'story';
     G.p1 = STORY_TEST ? { id: 'kara', ctrl: 'NORMAL', cpu: true, color: 0 } : { id: 'kara', ctrl: S.p1.ctrl || 'AUTO', color: 0 };
-    G.p2 = { id: ch.foe, ctrl: 'NORMAL', cpu: true, level: ch.cpu, color: 0, skin: ch.foe === 'kat' ? 1 : 0 };
+    G.p2 = { id: ch.foe, ctrl: 'NORMAL', cpu: true, level: ch.cpu, color: 0, skin: 0 };   // a los 6 meses Minty lleva su skin por defecto
     G.stage = ch.stage; enterVS(); setTimeout(() => el.remove(), 600);
   };
   const skip = e => { if (e.type === 'keydown' && e.repeat) return; e.preventDefault(); go(); };
