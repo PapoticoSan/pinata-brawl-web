@@ -1205,7 +1205,7 @@ function tutorIntent(s) {
 }
 function tutClear(ann) {   // lección superada: en el PRÓLOGO dice CLEAR y suena el PRESS ANY BUTTON de la portada
   const T = FT.tut; T.doneT = 1;
-  if (G.storyTut) { notice('CLEAR!', 0, '#8be22a'); try { SFX.press(); } catch (e) {} return; }
+  if (G.storyTut) { try { SFX.press(); } catch (e) {} return; }
   SFX.ok(); notice('¡BIEN HECHO!', 0, '#8be22a'); if (ann) announce('Great!');
 }
 function tutEvent(s, e) {
@@ -1271,7 +1271,7 @@ const PRO_END = ['¡Lo lograste, Karameru! Ya sabes lo básico. Entrénalo duran
 function proRemove() { const e = $('#tmaster'); if (e) e.remove(); }
 function proOverlay() {
   const T = FT.tut, L = LESSONS[T.i], es = LANG === 'es'; let el = $('#tmaster');
-  if (!el) { el = document.createElement('div'); el.id = 'tmaster'; el.innerHTML = '<div class="box"><b class="nm">MINTY</b><small></small><p class="m"></p><p class="pr"></p></div>'; $('#fight').appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'tmaster'; el.innerHTML = '<div class="box"><div class="hd"><img src="' + SRCX(CHARS.llama.icon) + '" alt=""><div><b class="nm">LLAMATO</b><small></small></div></div><p class="m"></p><p class="pr"></p></div>'; $('#fight').appendChild(el); }
   el.style.visibility = FT.talk ? 'hidden' : '';
   const key = T.endT ? 'end' : T.i;
   if (el._k !== key) {
@@ -2190,11 +2190,10 @@ function storyBolt(next) {
 }
 
 /* ---------- MODO HISTORIA: pantalla negra «Una producción de Kombora Studios» + tarjeta del capítulo según el nivel, y su combate ---------- */
-const STORY_INTRO = [   // reseña que se lee al empezar la HISTORIA
-  ['El Golden Candy: el torneo donde nacen las leyendas de las piñatas.', 'The Golden Candy: the tournament where piñata legends are born.'],
-  ['Su campeón eterno, el Gran Maestro Shin Cinamura, lleva décadas sin ser vencido.', 'Its eternal champion, Grand Master Shin Cinamura, has gone unbeaten for decades.'],
-  ['Karameru, un joven discípulo, sueña con alcanzarlo.', 'Karameru, a young disciple, dreams of reaching him.'],
-  ['Pero primero deberá levantarse, aprender de su maestra Minty... y vencer a Llamato, el hijo del Gran Maestro.', 'But first he must rise, learn from his master Minty... and defeat Llamato, the Grand Master\'s son.'],
+const STORY_INTRO = [   // reseña que se lee al empezar la HISTORIA (provisional: el lore definitivo vendrá después)
+  ['Karameru despierta tras una semana en cama.', 'Karameru wakes up after a week in bed.'],
+  ['Su maestra Minty lo obliga a volver a entrenar: el camino será largo.', 'His master Minty makes him train again: the road will be long.'],
+  ['Y en cada paso lo espera Llamato, el hijo del Gran Maestro: su rival.', 'And at every step Llamato awaits, the Grand Master\'s son: his rival.'],
 ];
 const STORY = [   // provisional: el rival, el escenario y la dificultad suben con cada capítulo
   { pro: true, foe: 'llama', stage: 'training', cpu: 1, es: 'APRENDE LO BÁSICO', en: 'LEARN THE BASICS' },   // PRÓLOGO: Minty, la maestra, enseña lo básico (tutorial)
@@ -2231,8 +2230,8 @@ function storyStart(n) {
   const intro = n === 1;   // NUEVA PARTIDA: tras el sello del estudio, una breve reseña de la historia que aparece poco a poco
   setTimeout(() => { if (done) return; el.classList.add('s1'); addEventListener('keydown', skip, true); el.addEventListener('pointerdown', skip); }, 500);
   if (intro) setTimeout(() => { if (!done) el.classList.add('s0'); }, 3600);
-  setTimeout(() => { if (!done) { el.classList.remove('s0'); el.classList.add('s2'); } }, intro ? 20500 : 3600);
-  setTimeout(go, intro ? 24000 : 7000);
+  setTimeout(() => { if (!done) { el.classList.remove('s0'); el.classList.add('s2'); } }, intro ? 16500 : 3600);
+  setTimeout(go, intro ? 25000 : 7000);   // el prólogo tarda varios segundos en empezar mientras entra la música
 }
 
 /* Paleta (dulce en espiral, como la del emblema PLATINUM) pintada con los dos colores del personaje */
