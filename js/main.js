@@ -1023,7 +1023,7 @@ function fsActFX(s, e) {
       SFX.dash(); tone(1600, .2, 'sine', .08, -1200); break;
     case 'slash': {   // garrazos de lado a lado: cada pasada deja un tajo cruzado en la dirección en que va
       const L = fighterOf(s, e.l), keep = w.facing; w.facing = e.side || w.facing;
-      SFX.whoosh(); playHit('H', e.n & 1, e.n + 1); clawFX(w, e.x, e.y, true); if (e.big) { w.facing = -w.facing; clawFX(w, e.x, e.y - 30, true); clawFX(w, e.x, e.y + 30, true); }
+      SFX.whoosh(); playHit('H', e.n & 1, e.n + 1); if (e.big) w.facing = -w.facing;
       w.facing = keep; if (w.id === 'kat') clawX(e.x, e.y, e.side || 1, e.big ? 1.5 : 1, !!e.big);   // FIESTALITY de Minty: zarpazo rojo en X
       sparks(e.x, e.y, col, e.big ? 26 : 12); candyBurst(e.x, e.y, e.big ? 14 : 5, e.side || 1, e.big ? 1.6 : 1, L.id);
       FX.push({ k: 'hitfx', x: e.x, y: e.y, dir: e.side || 1, age: 0, life: 20, sc: e.big ? 1.4 : .9 }); L.flash = 4; shake(e.big ? 14 : 6); rumbleSide(e.l, .6, .7, 120);
@@ -1128,7 +1128,7 @@ function handleEvents(s) {
       case 'clash': SFX.block(); sparks(e.x, e.y, '#fff', 14, true); if (!e.eat) notice('¡CHOQUE!', 0, '#fff'); break;   // eat: el proyectil más fuerte se comió al otro y sigue
       case 'hit': { if (typeof PFX !== 'undefined' && PFX[e.f]) { const P = PFX[e.f]; P.last = e.isSuper ? 'super' : 'normal'; P.hurt = FT.tick; P.hurtAmp = SET.reduceMotion ? 0 : e.isSuper ? 22 : e.str === 'H' ? 16 : e.str === 'M' ? 10 : 6; }   // cara de daño y temblor del retrato
         const d = fighterOf(s, e.f), str = e.isSuper ? 'H' : e.str || 'M';
-        d.flash = 6; clawFX(fighterOf(s, e.a), e.x, e.y, true);
+        d.flash = 6;
         { const at = fighterOf(s, e.a); if (at.id === 'kat' && !e.proj && (e.isSuper || e.str === 'H') && !(FT.clawXT > FT.tick - 7)) { FT.clawXT = FT.tick; clawX(contactX(s, e.f, e.x), e.y, e.dir || at.facing, e.isSuper ? 1.15 : .9); } }   // MINTY: marca de garra roja en X en súpers y golpes fuertes
         { const at = fighterOf(s, e.a); if (at.id === 'kat' && at.ch.clawFx && at.move && (at.move.special || at.move.isSuper) && at.ch.clawFx[at.moveId] != null && (at.clawHits = (at.clawHits || 0) + 1) > 1) playClaw(); }   // golpes siguientes del mismo zarpazo: un corte por golpe
         if (e.pkind === 'grenade') { playSample('sfx_boom', 1, SFX.boom); FX.push({ k: 'gun', x: e.x, y: e.y - 20, dir: 1, f0: 2, f1: 11, life: 34, max: 34, sc: 2.3 }); shake(10); }
