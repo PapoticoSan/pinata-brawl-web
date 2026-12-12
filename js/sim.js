@@ -24,12 +24,12 @@ const su4HP = f => f.moves.su4.type === 'demon' ? DEMON_HP : RAGE_HP;   // el su
 const RAGE_HP = 350, RAGE_DMG = 1.2, METER_K = 4.6;   // METER_K: multiplicador de carga de la barra de súper
 // SUGAR COUNTER / SUGAR GUARD (parry): ventana tras el toque, bloqueo contra machacar, y pasos que el atacante queda congelado
 const COUNTER_CD = 300, COUNTER_DMG = 100;   // KAWARIMI: 5 s de espera y quita el 10 % de la vida
-const KARA_ATK = 1.75, KARA_DEF = .47;   // Karameru: TOP TIER: pega un 75 % más fuerte y recibe un 53 % menos
+const KARA_ATK = 1.15, KARA_DEF = .8;   // Karameru: TOP TIER: pega un 75 % más fuerte y recibe un 53 % menos
 const LOTUS_CLONE_K = 1.4;   // CANDY LOTUS con el clon: 40 % más de daño
 const CLONE_DELAY = 14;   // retraso del KAGE BUNSHIN respecto a Karameru
 const SC_COST = 500;   // SPECIAL CANCEL: media barra
 const SUPER_K = 1.25, SUPER_MIN_SCALE = .5, SUPER_CAP_K = 1.35;   // SÚPERS (todos los personajes): +25 % de daño, el escalado del combo nunca los baja de la mitad y pueden pasar el tope de combo
-const DMG_K = .78, COMBO_CAP = 300, CAP_KARA = 380;   // daño general y máximo que quita un combo (de 1000)
+const DMG_K = .78, COMBO_CAP = 300, CAP_KARA = 310;   // daño general y máximo que quita un combo (de 1000)
 const CARRY = 1.6;   // Karameru CPU: empuja más y sigue pegada (lleva al rival a la esquina)
 const BLOCK_PUSH = 1.8, HIT_PUSH = 1.3;   // empuje al bloquear y al recibir un golpe
 const PARRY_WIN = 8, PARRY_LOCK = 22, PARRY_FREEZE = 18;
@@ -517,6 +517,11 @@ class Sim {
     const pick = v => Array.isArray(v) ? v[Math.min(2, s)] : v;
     const pickS = v => Array.isArray(v) ? v[Math.min(2, f.pspd != null ? f.pspd : s)] : v;   // velocidad del proyectil: según el botón (LP/MP/HP), también en los súper
     const inAct = k > m.st && k <= m.st + (m.ac || 1);
+    // CANCELAR (estilo Roman Cancel): SUGAR BLOCK + cualquier golpe cuando el ataque conecta o es bloqueado; gasta 1 nivel y corta la recuperación
+    if (I && I.SB && f.didContact && f.grounded && !f.cineOn && !m.isSuper && (I.pL || I.pM || I.pH || I.pLK || I.pMK || I.pHK || I.pSP || I.L || I.M || I.H || I.LK || I.MK || I.HK || I.SP) && (f.meter >= 1000 || this.tset.meter === 'inf')) {   // el golpe sigue apretado (el hitstop se come el flanco)
+      if (this.tset.meter !== 'inf') f.meter -= 1000;
+      f.state = 'idle'; f.move = null; f.stun = 0; f.vx = 0; f.throwInv = 4; f.inv = Math.max(f.inv, 2); this.ev('rcancel', { f: f.side, x: f.x, y: f.y - f.h * .55 }); return;
+    }
     // SPECIAL CANCEL: una habilidad se cancela en otra (o en súper) desde que sale hasta poco después del golpe; gasta media barra de súper (el súper gasta lo suyo)
     if (I && m.special && !m.isSuper && m.type !== 'counter' && m.type !== 'grab' && !f.cineOn && f.grounded && !f.sCancelled && k >= m.st && k <= m.st + (m.ac || 1) + 16 && this.specialCancel(f, o)) return;
     // invulnerabilidad

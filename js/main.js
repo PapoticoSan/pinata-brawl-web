@@ -447,7 +447,7 @@ const SKIN2_READY = { kat: 'kat2' };   // arte de SKIN 2 ya hecho (Minty), guard
 const SKIN2 = {};
 function skin2Unlocked(id) { try { return localStorage.getItem('pb_skin2_' + id) === '1'; } catch (e) { return false; } }
 function unlockSkin2(id) { if (!SKIN2_READY[id] || SKIN2[id]) return false; SKIN2[id] = SKIN2_READY[id]; try { localStorage.setItem('pb_skin2_' + id, '1'); } catch (e) {} return true; }
-for (const id in SKIN2_READY) if (skin2Unlocked(id)) SKIN2[id] = SKIN2_READY[id];   // personajes con SKIN 2 ya DESBLOQUEADA: usa el índice de color 1 y su propio retrato en SEL_FRAME. Los demás la muestran como silueta bloqueada
+for (const id in SKIN2_READY) { SKIN2[id] = SKIN2_READY[id]; try { localStorage.setItem('pb_skin2_' + id, '1'); } catch (e) {} }   // desbloqueada desde el inicio (pedido del autor);   // personajes con SKIN 2 ya DESBLOQUEADA: usa el índice de color 1 y su propio retrato en SEL_FRAME. Los demás la muestran como silueta bloqueada
 const hasSkinRow = id => !!(CHARS[id] && CHARS[id].playable);   // todos los jugables tienen la fila SKIN
 const SKIN2_DARK = 'brightness(0)';   // SKIN 2 bloqueada: silueta negra del personaje
 
@@ -1062,6 +1062,7 @@ function handleEvents(s) {
         rumbleSide(e.f, .5, 1, 400); paper(f.x, f.y - f.h * .6, 30, f.facing); break; }
       case 'special': SFX.whoosh(); break;
       case 'insulinBlow': RINGS.push({ x: e.x, y: e.y, r: 10, a: 1 }); RINGS.push({ x: e.x, y: e.y, r: 60, a: .8 }); sparks(e.x, e.y, '#ff3fa4', 24); shake(9); SFX.whoosh(); if (SFX.boom) SFX.boom(); break;   // onda del MODO INSULIN
+      case 'rcancel': notice('CANCEL!', e.f, '#c58bff'); sparks(e.x, e.y, '#c58bff', 14); RINGS.push({ x: e.x, y: e.y, r: 10, a: .9 }); SFX.press && SFX.press(); break;
       case 'sCancel': notice('SPECIAL CANCEL!', e.f, '#7ff0ff'); sparks(e.x, e.y, '#7ff0ff', 12); RINGS.push({ x: e.x, y: e.y, r: 10, a: .8 }); break;
       case 'crossup': notice('CROSS-UP!', e.f, '#8fe3ff'); break;
       case 'rage':   // MODO INSULIN (35 % de vida): primer plano en cámara lenta sobre el luchador
