@@ -987,7 +987,7 @@ function beginSim(cfg, replay) {
   if (G.mode === 'training' && G.trials && !replay) { const prev = G.trialSt && G.trialSt.id === G.p1.id ? G.trialSt : null; FT.trial = { list: buildTrials(G.p1.id), i: prev ? prev.i : 0, k: 0, done: 0, drop: 0, tag: '', last: '', cleared: prev ? prev.cleared : {} }; G.trialSt = { id: G.p1.id, i: FT.trial.i, cleared: FT.trial.cleared }; }
   $$('#fight .ovl').forEach(o => o.classList.remove('on'));
   show('fight'); duckMusic(1);
-  const st = STAGES.find(s => s.id === G.stage), mus = G.mode === 'story' ? ((STORY[G.storyLv - 1] || {}).music || 'story') : st.music; setTrack(mus).catch(() => {}); beatMapLoad(mus);   // HISTORIA: sigue su pista donde iba, sin reiniciarla
+  const st = STAGES.find(s => s.id === G.stage), mus = G.mode === 'story' || G.storyTut ? ((STORY[G.storyLv - 1] || {}).music || 'story') : st.music; setTrack(mus).catch(() => {}); beatMapLoad(mus);   // HISTORIA: sigue su pista donde iba, sin reiniciarla
   if (G.mode !== 'story') setTimeout(() => { const ins = TRACKS.insulin; if (ins && ins.preload === 'none' && curTrack !== 'insulin') { ins.preload = 'auto'; ins.load(); } }, 5000);   // deja lista la pista INSULIN sin competir con la del escenario   // ritmo para el aura INSULIN
 }
 const fighterOf = (s, side) => side === 1 ? s.p1 : s.p2;
@@ -1476,6 +1476,7 @@ function openPause(tab) {
     else {
     items = [{ label: 'CONTINUAR', act: closePause }];
     if (G.mode === 'tutorial') items.push({ label: 'SALTAR LECCIÓN', act: () => { FT.tut.doneT = 79; closePause(); } });
+    if (G.storyTut) items.push({ label: 'SALTAR PRÓLOGO', desc: 'Pasa directo al capítulo 1.', act: () => { closePause(); proRemove(); FT = null; G.storyTut = false; storySave(2); storyStart(2); } });
     if (G.mode !== 'tutorial') items.push({ label: 'REINICIAR COMBATE', act: () => { closePause(); startFight(); } });
     if (G.mode !== 'online' && !FT.replay) items.push({ label: 'CAMBIAR PIÑATA', act: () => { const m = G.mode; closePause(); FT = null; G.mode = m; enterSelect(); } });
     items.push({ label: 'PRUEBA DE CONTROLES', sep: true, act: ctestOpen }, sound, { label: 'SALIR AL MENÚ', sep: true, act: exitTo });
@@ -2189,9 +2190,15 @@ function storyBolt(next) {
 }
 
 /* ---------- MODO HISTORIA: pantalla negra «Una producción de Kombora Studios» + tarjeta del capítulo según el nivel, y su combate ---------- */
+const STORY_INTRO = [   // reseña que se lee al empezar la HISTORIA
+  ['El Golden Candy: el torneo donde nacen las leyendas de las piñatas.', 'The Golden Candy: the tournament where piñata legends are born.'],
+  ['Su campeón eterno, el Gran Maestro Shin Cinamura, lleva décadas sin ser vencido.', 'Its eternal champion, Grand Master Shin Cinamura, has gone unbeaten for decades.'],
+  ['Karameru, un joven discípulo, sueña con alcanzarlo.', 'Karameru, a young disciple, dreams of reaching him.'],
+  ['Pero primero deberá levantarse, aprender de su maestra Minty... y vencer a Llamato, el hijo del Gran Maestro.', 'But first he must rise, learn from his master Minty... and defeat Llamato, the Grand Master\'s son.'],
+];
 const STORY = [   // provisional: el rival, el escenario y la dificultad suben con cada capítulo
   { pro: true, foe: 'llama', stage: 'training', cpu: 1, es: 'APRENDE LO BÁSICO', en: 'LEARN THE BASICS' },   // PRÓLOGO: Minty, la maestra, enseña lo básico (tutorial)
-  { music: 'clear', foe: 'kat', stage: 'carnival', cpu: 2, es: 'KARAMERU CONTRA SU MAESTRA', en: 'KARAMERU VS HIS MASTER' },   // capítulo 1: seis meses después, el combate contra Minty
+  { foe: 'kat', stage: 'carnival', cpu: 2, es: 'KARAMERU CONTRA SU MAESTRA', en: 'KARAMERU VS HIS MASTER' },   // capítulo 1: seis meses después, el combate contra Minty
   { foe: 'llama', stage: 'llamadojo', cpu: 3, es: 'LLAMATO, EL HIJO DEL GRAN MAESTRO', en: "LLAMATO, THE GRAND MASTER'S SON" },   // capítulo 2: su rival durante todo el viaje
   { foe: 'pig', stage: 'hall', cpu: 4, es: 'KARAMERU CONTRA JABARU', en: 'KARAMERU VS JABARU' },
   { foe: 'gator', stage: 'factory', cpu: 5, es: 'LA FÁBRICA DE DULCES', en: 'THE CANDY FACTORY' },
@@ -2205,6 +2212,7 @@ function storyStart(n) {
   let el = $('#kombora'); if (el) el.remove();
   el = document.createElement('div'); el.id = 'kombora'; el.className = 'screen';
   el.innerHTML = '<div class="k1"><small>' + (es ? 'UNA PRODUCCIÓN DE' : 'A PRODUCTION BY') + '</small><b>KOMBORA STUDIOS</b></div>' +
+    (n === 1 ? '<div class="k0">' + STORY_INTRO.map(l => '<p>' + (es ? l[0] : l[1]) + '</p>').join('') + '</div>' : '') +
     '<div class="k2"><small>' + (ch.pro ? (es ? 'PRÓLOGO' : 'PROLOGUE') : (es ? 'CAPÍTULO ' : 'CHAPTER ') + (n - 1)) + '</small><b>' + (es ? ch.es : ch.en) + '</b></div>';
   $('#root').appendChild(el); show('kombora'); try { curTrack = null; setTrack(ch.music || 'story').catch(() => {}); } catch (e) {}   // la pista de la HISTORIA empieza aquí y sigue sin cortes hasta el final del combate
   let done = false; const go = () => {
@@ -2220,9 +2228,11 @@ function storyStart(n) {
     G.stage = ch.stage; enterVS(); setTimeout(() => el.remove(), 600);
   };
   const skip = e => { if (e.type === 'keydown' && e.repeat) return; e.preventDefault(); go(); };
+  const intro = n === 1;   // NUEVA PARTIDA: tras el sello del estudio, una breve reseña de la historia que aparece poco a poco
   setTimeout(() => { if (done) return; el.classList.add('s1'); addEventListener('keydown', skip, true); el.addEventListener('pointerdown', skip); }, 500);
-  setTimeout(() => { if (!done) el.classList.add('s2'); }, 3600);
-  setTimeout(go, 7000);
+  if (intro) setTimeout(() => { if (!done) el.classList.add('s0'); }, 3600);
+  setTimeout(() => { if (!done) { el.classList.remove('s0'); el.classList.add('s2'); } }, intro ? 20500 : 3600);
+  setTimeout(go, intro ? 24000 : 7000);
 }
 
 /* Paleta (dulce en espiral, como la del emblema PLATINUM) pintada con los dos colores del personaje */
