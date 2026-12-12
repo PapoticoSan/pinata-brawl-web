@@ -1933,10 +1933,8 @@ function vbPortrait(f, side) {   // en coordenadas del dibujo; se dibuja ANTES q
     g.save(); g.filter = 'grayscale(1) contrast(1.1) brightness(.85)'; g.globalCompositeOperation = 'copy'; g.drawImage(vbOff, 0, 0); g.restore(); g.filter = 'none';
     g.globalCompositeOperation = 'source-atop'; g.lineJoin = 'miter';
     for (const crack of VB_CRACKS) { g.strokeStyle = 'rgba(20,10,20,.9)'; g.lineWidth = 15; vbLine(g, crack, -OX, -OY); g.stroke(); g.strokeStyle = 'rgba(255,250,235,.85)'; g.lineWidth = 6; vbLine(g, crack, -OX + 5, -OY + 4); g.stroke(); }
-  } else if (dz || sv > 0) {   // MAREO: negativo que sube por la cara (lleno y parpadeando al marearse)
-    const h = (bot - top0) * (dz ? 1 : sv), top = bot - h;
-    g.save(); g.beginPath(); g.rect(0, top, OW, h); g.clip(); g.filter = dz && (tk >> 2) & 1 ? 'invert(1) hue-rotate(90deg)' : 'invert(1)'; g.globalCompositeOperation = 'copy'; g.drawImage(vbOff, 0, 0); g.restore(); g.filter = 'none';
-    if (!dz) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = sv > .75 ? '#ff4a3a' : '#ffe14d'; g.fillRect(0, top - 4, OW, 9); g.globalCompositeOperation = 'source-over'; }
+  } else if (dz) {   // MAREADO: la foto parpadea con los colores del modo INSULIN (sin negativo)
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = PINATA_COLS[(tk >> 2) % PINATA_COLS.length]; g.globalAlpha = ((tk >> 2) & 1) ? .62 : .25; g.fillRect(0, 0, OW, OH); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   }
   if (!ko) {
     const ds = tk - (P.sup ?? -99);   // ACTIVACIÓN DEL SÚPER: negativo 3 cuadros y destello blanco
@@ -2009,11 +2007,27 @@ let hudTopCv = null, sbCv = null;
 /* Parte superior: se dibuja entera en un lienzo aparte y se reparte en 3 trozos:
    vida J1 pegada a la esquina izquierda, reloj al centro y vida J2 pegada a la derecha. */
 let hudTopSig = '';
+/* BARRA DE MAREO: debajo de la vida; se llena con los golpes recibidos y, al llenarse, el luchador queda mareado */
+function drawDizzyBars(sim, tick) {
+  if (sim.training) return;
+  for (const [f, side] of [[sim.p1, 'L'], [sim.p2, 'R']]) {
+    if (f.gone) continue;
+    const dz = f.state === 'dizzy', sv = dz ? Math.max(0, Math.min(1, (f.st || 0) / (f.stMax || 120))) : Math.min(1, (f.stunV || 0) / STUN_MAX), W = 394, x0 = side === 'L' ? 168 : 717, y = 126, h = 8;
+    ctx.save(); ctx.fillStyle = 'rgba(10,2,24,.7)'; ctx.fillRect(x0 - 2, y - 2, W + 4, h + 4);
+    if (sv > 0) {
+      const w = W * sv, g = ctx.createLinearGradient(x0, 0, x0 + W, 0); g.addColorStop(0, '#ffe14d'); g.addColorStop(.6, '#ff9a1a'); g.addColorStop(1, '#ff3a2a');
+      ctx.fillStyle = dz ? PINATA_COLS[(tick >> 2) % PINATA_COLS.length] : g; if (side === 'L') ctx.fillRect(x0, y, w, h); else ctx.fillRect(x0 + W - w, y, w, h);
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.strokeRect(x0 - 2, y - 2, W + 4, h + 4);
+    strokeText(dz ? '¡MAREADO!' : 'MAREO', side === 'L' ? x0 + W + 8 : x0 - 8, y + 8, 14, dz ? '#ffe14d' : '#ffffff', '#1a0630', 4, side === 'L' ? 'left' : 'right');
+    ctx.restore();
+  }
+}
 function drawHUDTop(sim, tick) {
   const { p1, p2 } = sim;
   if (!hudTopCv) hudTopCv = mkCanvas(1280, 200);
   // el marco de arriba (retratos, vidas, reloj) solo se vuelve a dibujar cuando cambia algo que muestra: dibujarlo entero en cada cuadro costaba ~25 FPS
-  const fs_ = f => [Math.round(f.hp), Math.round(f.dhp || 0), Math.round((f.stunV || 0) * 4), f.gone ? 1 : 0, f.alt ? 1 : 0, f.hue || 0, f.wins, f.state === 'dizzy' ? 1 : 0].join(',');
+  const fs_ = f => [Math.round(f.hp), Math.round(f.dhp || 0), f.gone ? 1 : 0, f.alt ? 1 : 0, f.hue || 0, f.wins, f.state === 'dizzy' ? 1 + ((tick >> 2) % 6) * 2 + (((tick >> 2) & 1) ? 1 : 0) : 0].join(',');
   const sig = fs_(p1) + '|' + fs_(p2) + '|' + sim.timer + '|' + (sim.timer <= 10 && !sim.training ? sim.phaseT : 0) + '|' + !!sim.training;
   const regen = sig !== hudTopSig; hudTopSig = sig;
   const keep = ctx; if (regen) { ctx = hudTopCv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, 1280, 200); }
@@ -2185,6 +2199,7 @@ function drawSugarBar(f, side, tick) {
 function drawHUD(sim, tick, mode) {
   const { p1, p2 } = sim;
   drawHUDTop(sim, tick);
+  drawDizzyBars(sim, tick);
   drawSuperBar(p1, 1, tick); drawSuperBar(p2, 2, tick);  // contador de combo
   for (const [f, o] of [[p1, p2], [p2, p1]]) if (o.comboHits >= 2 && ['hit', 'air_hit', 'thrown', 'down', 'ko', 'gone'].includes(o.state)) drawComboNum(f, o);
   // avisos breves en los márgenes (Counter, Punish, Tech…)

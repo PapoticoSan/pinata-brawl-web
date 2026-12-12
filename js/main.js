@@ -987,7 +987,7 @@ function beginSim(cfg, replay) {
   if (G.mode === 'training' && G.trials && !replay) { const prev = G.trialSt && G.trialSt.id === G.p1.id ? G.trialSt : null; FT.trial = { list: buildTrials(G.p1.id), i: prev ? prev.i : 0, k: 0, done: 0, drop: 0, tag: '', last: '', cleared: prev ? prev.cleared : {} }; G.trialSt = { id: G.p1.id, i: FT.trial.i, cleared: FT.trial.cleared }; }
   $$('#fight .ovl').forEach(o => o.classList.remove('on'));
   show('fight'); duckMusic(1);
-  const st = STAGES.find(s => s.id === G.stage), mus = G.mode === 'story' ? 'story' : st.music; setTrack(mus).catch(() => {}); beatMapLoad(mus);   // HISTORIA: sigue su pista donde iba, sin reiniciarla
+  const st = STAGES.find(s => s.id === G.stage), mus = G.mode === 'story' ? ((STORY[G.storyLv - 1] || {}).music || 'story') : st.music; setTrack(mus).catch(() => {}); beatMapLoad(mus);   // HISTORIA: sigue su pista donde iba, sin reiniciarla
   if (G.mode !== 'story') setTimeout(() => { const ins = TRACKS.insulin; if (ins && ins.preload === 'none' && curTrack !== 'insulin') { ins.preload = 'auto'; ins.load(); } }, 5000);   // deja lista la pista INSULIN sin competir con la del escenario   // ritmo para el aura INSULIN
 }
 const fighterOf = (s, side) => side === 1 ? s.p1 : s.p2;
@@ -1226,13 +1226,13 @@ function tutEvent(s, e) {
 function tutFrame(s) {
   const T = FT.tut, L = LESSONS[T.i], P = T.prog;
   if (T.endT) {
-    if (G.storyTut) { if (++T.endT > 700 || (T.endT > 200 && pointerJust)) { proRemove(); FT = null; storySave(2); storyStart(2); } return; }   // suena la canción de victoria y sigue el capítulo 1
+    if (G.storyTut) { if (++T.endT > 420 || (T.endT > 150 && pointerJust)) { proRemove(); FT = null; storySave(2); storyStart(2); } return; }   // suena la canción de victoria y sigue el capítulo 1
     if (++T.endT > 200) { FT = null; trainingMenu(3); } return;
   }
   if (T.doneT) {
     if (++T.doneT > 80) {
       T.i++; T.prog = {}; T.doneT = 0; s.resetPositions('center');
-      if (T.i >= LESSONS.length) { T.endT = 1; banner = { t: G.storyTut ? '¡PRÓLOGO COMPLETO!' : '¡TUTORIAL COMPLETO!', big: 80, t0: FT.tick, dur: 0 }; announce('Tutorial complete!'); SFX.start(); confetti(960, 200, 120); if (G.storyTut) { try { curTrack = null; setTrack('clear').catch(() => {}); } catch (e) {} } }
+      if (T.i >= LESSONS.length) { T.endT = 1; banner = { t: G.storyTut ? '¡PRÓLOGO COMPLETO!' : '¡TUTORIAL COMPLETO!', big: 80, t0: FT.tick, dur: 0 }; announce('Tutorial complete!'); SFX.start(); confetti(960, 200, 120); }
     }
     return;
   }
@@ -1254,32 +1254,30 @@ function tutProgressText() {
     default: return L.goal;
   }
 }
-const PRO_LINES = {   // lo que dice Minty, la maestra, en cada lección del PRÓLOGO
-  walk: ['Empecemos: camina hacia Llamato y aléjate. Sin prisa, discípulo.', 'Let\'s begin: walk toward Llamato, then back away. No rush, disciple.'],
-  jump: ['Bien. Ahora salta. Un buen luchador domina el aire antes que el suelo.', 'Good. Now jump. A good fighter masters the air before the ground.'],
-  crouch: ['Agacharte te hace un blanco más pequeño y te deja usar los golpes bajos.', 'Crouching makes you a smaller target and lets you use low attacks.'],
-  dash: ['La distancia lo es todo: dos toques adelante para entrar y dos atrás para salir.', 'Distance is everything: two taps forward to close in, two back to get out.'],
-  normals: ['Prueba tus golpes sobre Llamato: uno ligero, uno medio y uno fuerte. No te contengas, aguanta.', 'Try your strikes on Llamato: one light, one medium, one heavy. Don\'t hold back, he can take it.'],
-  block: ['Ahora ataca Llamato y te defiendes tú. Mantén atrás y no bajes la guardia.', 'Now Llamato attacks and you defend. Hold back and never drop your guard.'],
-  blocklow: ['Cuidado, también barre. Abajo y atrás bloquean los golpes bajos.', 'Careful, he sweeps too. Down and back block low attacks.'],
-  grab: ['Un buen bloqueo se rompe con un agarre. Acércate y pulsa los dos botones ligeros a la vez.', 'A good guard breaks with a throw. Get close and press both light buttons together.'],
-  special: ['Los especiales son tu arma secreta. Haz el movimiento y termina con el puño.', 'Specials are your secret weapon. Do the motion and finish with the punch.'],
-  combo: ['Encadena ligero, medio y fuerte. Un buen combo vale más que mil golpes sueltos.', 'Chain light, medium and heavy. A good combo is worth a thousand single hits.'],
-  super: ['Tu barra de caramelo está llena. Descarga el súper: es tu golpe de gracia.', 'Your candy bar is full. Unleash your super: it\'s your finishing blow.'],
+const PRO_LINES = {   // lo que dice Minty en cada lección del PRÓLOGO: una frase corta
+  walk: ['Camina hacia Llamato y aléjate.', 'Walk toward Llamato, then back away.'],
+  jump: ['Salta tres veces.', 'Jump three times.'],
+  crouch: ['Mantén abajo para agacharte.', 'Hold down to crouch.'],
+  dash: ['Dos toques adelante y dos atrás.', 'Tap forward twice, then back twice.'],
+  normals: ['Un golpe ligero, uno medio y uno fuerte.', 'One light, one medium, one heavy hit.'],
+  block: ['Mantén atrás: bloquea 3 golpes.', 'Hold back: block 3 hits.'],
+  blocklow: ['Abajo + atrás: bloquea 2 barridas.', 'Down + back: block 2 sweeps.'],
+  grab: ['Puño ligero + patada ligera.', 'Light punch + light kick.'],
+  special: ['↓ ↘ → + puño.', '↓ ↘ → + punch.', 'Pulsa el botón ESPECIAL.', 'Press the SPECIAL button.'],
+  combo: ['Ligero → medio → fuerte.', 'Light → medium → heavy.'],
+  super: ['↓ ↘ → ↓ ↘ → + puño.', '↓ ↘ → ↓ ↘ → + punch.', 'Pulsa el botón SÚPER.', 'Press the SUPER button.'],
 };
 const PRO_END = ['¡Lo lograste, Karameru! Ya sabes lo básico. Entrénalo durante seis meses... y entonces nos veremos en combate de verdad.', 'You did it, Karameru! You know the basics. Train for six months... and then we\'ll meet in a real fight.'];
 function proRemove() { const e = $('#tmaster'); if (e) e.remove(); }
 function proOverlay() {
   const T = FT.tut, L = LESSONS[T.i], es = LANG === 'es'; let el = $('#tmaster');
-  if (!el) { el = document.createElement('div'); el.id = 'tmaster'; el.innerHTML = '<div class="box"><b class="nm">MINTY</b><small></small><p class="m"></p><p class="g"></p><p class="pr"></p></div>'; $('#fight').appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'tmaster'; el.innerHTML = '<div class="box"><b class="nm">MINTY</b><small></small><p class="m"></p><p class="pr"></p></div>'; $('#fight').appendChild(el); }
   el.style.visibility = FT.talk ? 'hidden' : '';
   const key = T.endT ? 'end' : T.i;
   if (el._k !== key) {
-    el._k = key; const q = (T.endT || !L) ? PRO_END : PRO_LINES[L.id];
+    el._k = key; const q = (T.endT || !L) ? PRO_END : PRO_LINES[L.id], auto = FT.sim.p1.ctrl === 'AUTO' && q && q.length > 2;
     el.querySelector('small').textContent = T.endT || !L ? (es ? 'PRÓLOGO · COMPLETO' : 'PROLOGUE · COMPLETE') : (es ? 'LECCIÓN ' : 'LESSON ') + (T.i + 1) + '/' + LESSONS.length + ' · ' + tr(L.title);
-    el.querySelector('.m').textContent = q ? (es ? q[0] : q[1]) : '';
-    let txt = L && !T.endT ? L.text : ''; if (L && (L.id === 'special' || L.id === 'super' || L.id === 'combo')) txt = txt.split(/ (?=NORMAL:)/)[FT.sim.p1.ctrl === 'NORMAL' && /NORMAL:/.test(txt) ? 1 : 0] || L.text;
-    el.querySelector('.g').textContent = txt ? tr(txt) : '';
+    el.querySelector('.m').textContent = q ? (auto ? (es ? q[2] : q[3]) : (es ? q[0] : q[1])) : '';
   }
   const pr = el.querySelector('.pr'), p = T.endT ? '' : T.doneT ? 'CLEAR!' : tutProgressText(); if (pr._p !== p) { pr._p = p; pr.textContent = p; pr.classList.toggle('ok', p === 'CLEAR!'); }
 }
@@ -2193,7 +2191,7 @@ function storyBolt(next) {
 /* ---------- MODO HISTORIA: pantalla negra «Una producción de Kombora Studios» + tarjeta del capítulo según el nivel, y su combate ---------- */
 const STORY = [   // provisional: el rival, el escenario y la dificultad suben con cada capítulo
   { pro: true, foe: 'llama', stage: 'training', cpu: 1, es: 'APRENDE LO BÁSICO', en: 'LEARN THE BASICS' },   // PRÓLOGO: Minty, la maestra, enseña lo básico (tutorial)
-  { foe: 'kat', stage: 'carnival', cpu: 2, es: 'KARAMERU CONTRA SU MAESTRA', en: 'KARAMERU VS HIS MASTER' },   // capítulo 1: seis meses después, el combate contra Minty
+  { music: 'clear', foe: 'kat', stage: 'carnival', cpu: 2, es: 'KARAMERU CONTRA SU MAESTRA', en: 'KARAMERU VS HIS MASTER' },   // capítulo 1: seis meses después, el combate contra Minty
   { foe: 'llama', stage: 'llamadojo', cpu: 3, es: 'LLAMATO, EL HIJO DEL GRAN MAESTRO', en: "LLAMATO, THE GRAND MASTER'S SON" },   // capítulo 2: su rival durante todo el viaje
   { foe: 'pig', stage: 'hall', cpu: 4, es: 'KARAMERU CONTRA JABARU', en: 'KARAMERU VS JABARU' },
   { foe: 'gator', stage: 'factory', cpu: 5, es: 'LA FÁBRICA DE DULCES', en: 'THE CANDY FACTORY' },
@@ -2208,7 +2206,7 @@ function storyStart(n) {
   el = document.createElement('div'); el.id = 'kombora'; el.className = 'screen';
   el.innerHTML = '<div class="k1"><small>' + (es ? 'UNA PRODUCCIÓN DE' : 'A PRODUCTION BY') + '</small><b>KOMBORA STUDIOS</b></div>' +
     '<div class="k2"><small>' + (ch.pro ? (es ? 'PRÓLOGO' : 'PROLOGUE') : (es ? 'CAPÍTULO ' : 'CHAPTER ') + (n - 1)) + '</small><b>' + (es ? ch.es : ch.en) + '</b></div>';
-  $('#root').appendChild(el); show('kombora'); try { curTrack = null; setTrack('story').catch(() => {}); } catch (e) {}   // la pista de la HISTORIA empieza aquí y sigue sin cortes hasta el final del combate
+  $('#root').appendChild(el); show('kombora'); try { curTrack = null; setTrack(ch.music || 'story').catch(() => {}); } catch (e) {}   // la pista de la HISTORIA empieza aquí y sigue sin cortes hasta el final del combate
   let done = false; const go = () => {
     if (done) return; done = true; removeEventListener('keydown', skip, true); el.removeEventListener('pointerdown', skip);
     G.storyLv = n; G.trials = false; DEVMAP = null; G.storyTut = !!ch.pro; karaTalkPrep();
