@@ -87,22 +87,25 @@ if (KARA_3D && !KARA_ARTE) {
    elige animExtra (js/pulido.js). Solo cambia lo que se ve: golpes, tiempos y cajas siguen iguales.
    14 dic 2026: ESPADA de piñata (a la espalda; en la mano en el puño fuerte de pie, agachado y en el aire, IAIGIRI y KATANA RISING), acabado de
    hoja de modelo (un sol, sombras violetas) y PARPADEO. Hojas nuevas con scripts/s44_hojas_espada.py; las de antes están en respaldos/antes_espada.
+   14 dic 2026 (2): ACABADO DIBUJADO (la ilustración tal cual, sin luz ni corrección de color), CARRERA con el sello de dos dedos (guía «Sello aéreo»)
+   y PATADA FUERTE de la guía «Patada fuerte aérea» (sHK con un saltito y jHK); KUNAI DIVE (jdive) conserva la patada en picada de antes en su propia hoja.
+   Las hojas de antes están en respaldos/antes_dibujo.
    KARA_ARTE = false vuelve a las hojas kz_* de antes. Copia de este archivo antes del cambio: respaldos/anims_antes_karameru_arte.js */
 if (KARA_ARTE) {
-  const T = {   // clip: [cuadros, ancho, alto, ancla x, ancla y] de cada celda (renders/web_espada/ka_anims.json; 277 px por metro)
+  const T = {   // clip: [cuadros, ancho, alto, ancla x, ancla y] de cada celda (renders/web_dibujo/ka_anims.json; 277 px por metro)
     idle: [15, 365, 518, 180, 504], crouchIn: [3, 365, 518, 180, 504], crouchIdle: [6, 365, 412, 180, 398], crouchOut: [3, 365, 491, 180, 477],
     block: [1, 405, 481, 180, 466], crouchBlock: [1, 365, 412, 180, 398], jumpN: [12, 365, 533, 180, 506], sL: [10, 433, 519, 180, 505],
     sM: [10, 430, 518, 180, 504], sH: [10, 567, 602, 272, 587], cL: [10, 415, 414, 180, 400], cM: [10, 392, 414, 180, 400],
     cH: [10, 566, 703, 341, 688], jL: [10, 383, 528, 167, 503], jM: [10, 342, 528, 167, 503], jH: [12, 598, 673, 299, 648],
-    sLK: [10, 473, 523, 180, 509], sMK: [10, 480, 529, 180, 515], sHK: [10, 471, 616, 180, 588], cLK: [10, 481, 437, 180, 407],
+    sLK: [10, 473, 523, 180, 509], sMK: [10, 480, 529, 180, 515], sHK: [10, 434, 661, 180, 632], cLK: [10, 481, 437, 180, 407],
     cMK: [10, 419, 444, 183, 402], cHK: [10, 518, 432, 214, 402], jLK: [10, 418, 531, 167, 506], jMK: [10, 466, 532, 171, 507],
-    jHK: [10, 375, 533, 167, 508], t1: [10, 428, 518, 180, 504], t2: [10, 436, 520, 180, 504], t3: [10, 511, 520, 186, 504],
-    s2: [10, 375, 744, 190, 713], s3: [10, 481, 522, 180, 504], su: [10, 597, 522, 211, 504], hitHi: [5, 410, 512, 225, 498],
-    hitLo: [5, 371, 504, 186, 490], hitCr: [4, 368, 417, 183, 401], launch: [7, 559, 445, 298, 478], knock: [6, 547, 364, 292, 353],
-    rise: [6, 566, 465, 286, 440], ko: [4, 534, 368, 286, 353], dizzy: [8, 365, 508, 180, 494], wall: [3, 304, 537, 159, 550],
-    walk: [12, 436, 518, 216, 503], run: [8, 427, 499, 227, 488], dash: [4, 425, 485, 199, 480], bdash: [5, 365, 529, 180, 515],
-    win: [8, 365, 584, 180, 570], idleB1: [15, 365, 518, 180, 504], idleB2: [15, 365, 518, 180, 504], crouchIdleB1: [6, 365, 412, 180, 398],
-    crouchIdleB2: [6, 365, 412, 180, 398], walkB1: [12, 436, 518, 216, 503], walkB2: [12, 436, 518, 216, 503],
+    jHK: [10, 419, 563, 196, 538], jdive: [10, 375, 533, 167, 508], t1: [10, 428, 518, 180, 504], t2: [10, 436, 520, 180, 504],
+    t3: [10, 511, 520, 186, 504], s2: [10, 375, 744, 190, 713], s3: [10, 481, 522, 180, 504], su: [10, 597, 522, 211, 504],
+    hitHi: [5, 410, 512, 225, 498], hitLo: [5, 371, 504, 186, 490], hitCr: [4, 368, 417, 183, 401], launch: [7, 559, 445, 298, 478],
+    knock: [6, 547, 364, 292, 353], rise: [6, 566, 465, 286, 440], ko: [4, 534, 368, 286, 353], dizzy: [8, 365, 508, 180, 494],
+    wall: [3, 304, 537, 159, 550], walk: [12, 436, 518, 216, 503], run: [8, 427, 499, 227, 488], dash: [4, 425, 485, 199, 480],
+    bdash: [5, 365, 529, 180, 515], win: [8, 365, 584, 180, 570], idleB1: [15, 365, 518, 180, 504], idleB2: [15, 365, 518, 180, 504],
+    crouchIdleB1: [6, 365, 412, 180, 398], crouchIdleB2: [6, 365, 412, 180, 398], walkB1: [12, 436, 518, 216, 503], walkB2: [12, 436, 518, 216, 503],
   };
   const clip = (nm, extra) => {
     const [n, fw, fh, ax, ay] = T[nm];
@@ -114,9 +117,9 @@ if (KARA_ARTE) {
   A.crouchIn = clip('crouchIn'); A.crouchIdle = clip('crouchIdle', { len: 60 }); A.crouchOut = clip('crouchOut');
   A.block = clip('block'); A.crouchBlock = clip('crouchBlock');
   A.jumpN = A.jumpF = A.jumpB = clip('jumpN');
-  for (const id of ['sL', 'sM', 'sH', 'cL', 'cM', 'cH', 'jL', 'jM', 'sLK', 'sMK', 'sHK', 'cLK', 'cMK', 'cHK', 'jLK', 'jMK', 'jHK', 't1', 't2', 't3', 's2', 's3', 'su']) A[id] = clip(id, HIT);
+  for (const id of ['sL', 'sM', 'sH', 'cL', 'cM', 'cH', 'jL', 'jM', 'sLK', 'sMK', 'sHK', 'cLK', 'cMK', 'cHK', 'jLK', 'jMK', 'jHK', 'jdive', 't1', 't2', 't3', 's2', 's3', 'su']) A[id] = clip(id, HIT);
   A.jH = clip('jH', { hit: [0, 3, 9] });   // remolino de katana: 3 cuadros para sacar la espada, 6 posiciones de la vuelta (las de la estela de drawWhirl) y 3 para guardarla
-  A.s1 = A.sL; A.alpha = A.t2; A.jdive = A.jHK; A.t5 = A.t3;   // sin hoja propia: comparten la del golpe más parecido
+  A.s1 = A.sL; A.alpha = A.t2; A.t5 = A.t3;   // sin hoja propia: comparten la del golpe más parecido
   A.s4 = clip('block', { hit: [0, 1, 1] });   // kawarimi: guardia (un solo cuadro)
   for (const id of ['hitHi', 'hitLo', 'hitCr', 'launch', 'knock', 'rise', 'ko', 'dizzy', 'wall', 'walk', 'run', 'dash', 'bdash', 'win']) A[id] = clip(id);   // reacciones y movimiento (js/pulido.js)
   for (const b of ['B1', 'B2']) { A['idle' + b] = clip('idle' + b, { len: 60 }); A['crouchIdle' + b] = clip('crouchIdle' + b, { len: 60 }); A['walk' + b] = clip('walk' + b); }   // parpadeo: párpados a medias (B1) y cerrados (B2), mismas celdas (blinkClip en js/pulido.js)
