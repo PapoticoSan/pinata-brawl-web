@@ -32,6 +32,11 @@ const SUPER_K = 1.25, SUPER_MIN_SCALE = .5, SUPER_CAP_K = 1.35;   // SÚPERS (to
 const DMG_K = .78, COMBO_CAP = 300, CAP_KARA = 310;   // daño general y máximo que quita un combo (de 1000)
 const CARRY = 1.6;   // Karameru CPU: empuja más y sigue pegada (lleva al rival a la esquina)
 const BLOCK_PUSH = 1.8, HIT_PUSH = 1.3;   // empuje al bloquear y al recibir un golpe
+/* ESQUINA: el rival arrinconado no puede retroceder, así que al 3.er golpe directo seguido que recibe ahí (acertado o bloqueado) el que
+   retrocede es el atacante, con una pausa de impacto más larga; se repite cada 3 golpes. NEAR: a cuánto de la pared cuenta como arrinconado ·
+   WIN: pasos como máximo entre un golpe y el siguiente · PUSH: cuánto retrocede el atacante (px) · STOP: pasos de pausa de impacto. */
+const CORNER_NEAR = 40, CORNER_WIN = 75, CORNER_HITS = 3, CORNER_PUSH = 160, CORNER_STOP = 16;
+const GRAB_TOUCH = 2;   // AGARRES: un agarre siempre alcanza a un rival al que se está tocando, con este margen (px) más allá del contacto
 const PARRY_WIN = 8, PARRY_LOCK = 22, PARRY_FREEZE = 18;
 const WHIFF_RC = 10;   // cuadros extra de recuperación cuando un golpe falla (whiff punish)
 // KAGE BUNSHIN: cuadros que el clon sujeta al rival · distancia mínima entre el rival y el clon (pared invisible)
@@ -43,7 +48,7 @@ const HALF_W = { llama: 60, yogetta: 54, gator: 74, skull: 60, kat: 62, pig: 84 
 /* Ancho visible de cada modelo (px del juego, del centro al borde delantero): el choque entre luchadores empieza
    donde se tocan las figuras. 'gap' = lo que sobresale la figura más allá del cuerpo de juego (hw); los alcances
    de golpes y agarres se miden desde ese borde para que el juego siga igual. */
-const VIS_W = { llama: 130, gator: 131, kat: 165, kara: 154, pig: 199, skull: 127, yogetta: 101 };   // torso y piernas (puños y espuelas pueden encimarse un poco)
+const VIS_W = { llama: 130, gator: 131, kat: 139, kara: 139, pig: 199, skull: 127, yogetta: 110 };   // torso y piernas (puños y espuelas pueden encimarse un poco) · kat y kara medidos otra vez sobre el dibujo (13 dic 2026): con 165 y 154 quedaba aire entre las figuras
 
 /* ---------- Luchador ---------- */
 class Fighter {
@@ -63,7 +68,7 @@ class Fighter {
       buf: [], lastDir: 5, tapF: { 4: -99, 6: -99 }, dashDir: 0, assist: 'none', strength: 1, autoStep: 0, parryF: -99, parryLvl: '', parryStun: 0, pspd: 1, ctrF: -99, airLink: false, heldT: 0,
       grabPartner: null, grabT: 0, grabBack: false, superScale: 1, kdFlag: false, projCount: 0, sbar: SB_MAX, sbT: 0, sbWait: 0, sbBroken: false, sbFlash: 0,
       hardKd: false, wake: null, rollV: 0, splat: false, splatT: 0, splatDir: 0, splatDmg: 0, cineOn: false, cineT: 0, cineEndK: 0, cineGap: 0,
-      gone: false, cdCounter: 0, autoRun: 0, hopT: 0, landRc: 0, holdBack: false, xJump: false, lastInput: 0, blockedHits: 0, frameAdv: null, grey: 0, greyT: 0,
+      gone: false, cdCounter: 0, autoRun: 0, hopT: 0, landRc: 0, holdBack: false, xJump: false, lastInput: 0, blockedHits: 0, frameAdv: null, grey: 0, greyT: 0, cornerHits: 0, cornerF: -999, blowT: 0, blowV: 0,
     });
     this.meter = this.meter || 0;
   }
@@ -805,7 +810,9 @@ class Sim {
     if (!o.grounded || o.throwInv > 0 || o.inv > 0) return;
     if (['hit', 'block', 'air_hit', 'down', 'rise', 'gone', 'ko', 'thrown', 'throwing', 'prejump'].includes(o.state)) return;
     const range = Array.isArray(m.range) ? m.range[Math.min(2, f.strength)] : (m.range || 100);
-    if (this.gx(f, o) > range + o.hw * .3) return;
+    // Pegados siempre alcanza. El alcance suma el 30 % del ancho del rival, pero el choque de cuerpos separa a los dos el 95 % de sus anchos: contra los
+    // más anchos (Gator, Jabaru) el agarre normal no llegaba ni tocándose. Ahora llega como mínimo hasta el contacto más GRAB_TOUCH; lo demás no cambia.
+    if (this.gx(f, o) > Math.max(range + o.hw * .3, (f.hw + o.hw) * .95 + GRAB_TOUCH)) return;
     if (Math.sign(o.x - f.x) !== f.facing) return;
     // agarre contra agarre en el mismo paso → se anulan
     if (o.state === 'attack' && o.move && o.move.type === 'grab' && o.mf > o.move.st && o.mf <= o.move.st + o.move.ac) { this.tech(f, o); return; }
@@ -1213,6 +1220,7 @@ class Sim {
       if (d.blockChain >= 3) { d.blockChain = 0; d.vx = dir * Math.max(10, h.push * 2.4); a.vx = -dir * Math.max(6, h.push * 1.3); this.ev('pushback', { f: d.side, x: d.x, y: d.y - d.h * .5 }); }   // al 3er golpe bloqueado: empuje
       if (this.atWall(d)) a.vx = -dir * h.push * .8;
       if (a.cpu && a.id === 'kara' && !h.fromProj && a.grounded) { d.vx *= CARRY; a.vx = this.atWall(d) ? 0 : d.vx; }   // corner carry
+      this.cornerPush(a, d, h, dir);   // ESQUINA: al 3.er golpe seguido retrocede el atacante
       a.meter = Math.min(a.meterMax, a.meter + (h.isSuper ? 0 : h.dmg * .35 * METER_K)); d.meter = Math.min(d.meterMax, d.meter + h.dmg * .3 * METER_K);
       this.hitstop = Math.max(this.hitstop, Math.round((h.hitstop || 8) * .7));
       this.ev('block', { f: d.side, x: h.x, y: h.y, str: h.str, special: !!h.special, isSuper: !!h.isSuper });
@@ -1256,6 +1264,7 @@ class Sim {
       // golpe fuerte en el aire: al caer, el rival sigue aturdido lo justo para enlazar un golpe fuerte en el piso (plus on hit)
       if (!h.fromProj && !a.grounded && a.move && a.move.air && h.str === 'H') { a.airLink = true; d.vx = dir * Math.min(3, h.push); }
     }
+    this.cornerPush(a, d, h, dir);   // ESQUINA: al 3.er golpe seguido retrocede el atacante
     d.move = null; d.trail = false;
     this.recordAdv(a, d, false);
   }
@@ -1316,6 +1325,20 @@ class Sim {
   }
   gx(f, o) { return Math.max(0, Math.abs(o.x - f.x) - (f.gap || 0) - (o.gap || 0)); }   // distancia entre bordes de las figuras
   atWall(f) { return f.x <= WL + 2 || f.x >= WR - 2; }
+  /* ESQUINA: cuenta los golpes directos seguidos (acertados o bloqueados) que recibe el rival arrinconado. Al tercero, como él no puede
+     retroceder, retrocede el atacante (se desliza igual que con la onda del MODO INSULIN) y la pausa de impacto es más larga.
+     No cuentan proyectiles, agarres ni súpers. Un golpe múltiple no se corta a la mitad: el empuje espera a su último golpe. */
+  cornerPush(a, d, h, dir) {
+    if (h.fromProj || h.throwHit || h.isSuper || a.cineOn || d.gone) return;
+    if (!(dir > 0 ? d.x >= WR - CORNER_NEAR : d.x <= WL + CORNER_NEAR)) return;
+    d.cornerHits = this.frame - d.cornerF <= CORNER_WIN ? d.cornerHits + 1 : 1; d.cornerF = this.frame;
+    if (d.cornerHits < CORNER_HITS || (h.multi && !h.final) || !a.grounded) return;
+    d.cornerHits = 0;
+    if (a.blowT > 0) return;   // este mismo golpe activó el MODO INSULIN del rival y su onda ya lo aleja más: no se le recorta
+    a.vx = 0; a.blowT = 18; a.blowV = -dir * CORNER_PUSH * .15 / (1 - Math.pow(.85, 18));
+    this.hitstop = Math.max(this.hitstop, CORNER_STOP);
+    this.ev('pushback', { f: d.side, a: a.side, x: d.x - dir * (d.hw * .95 + (d.gap || 0)), y: d.y - d.h * .5, dir, corner: true, blocked: d.state === 'block' });
+  }
   recordAdv(a, d, blocked) {
     // ventaja aproximada para entrenamiento: aturdimiento del rival − recuperación restante del atacante
     if (!this.training || !a.move) return;

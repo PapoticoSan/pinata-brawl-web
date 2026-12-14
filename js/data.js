@@ -115,8 +115,8 @@ const CHARS = {
     ending: 'Llamato alza el trofeo… y lo parte en pedazos para compartirlo con todos sus rivales. "El verdadero premio es la fiesta", dice. Nadie le cree, pero todos comen.',
   },
   yogetta: {
-    id: 'yogetta', name: 'YOGETTA', arche: 'Rushdown', archeGdd: 'Rushdown', diff: 'Media', body: 'y_body', big: 'y_big', icon: 'y_iconM', cut: 'y_cut',
-    bodyFace: -1, bigFace: -1, iconFace: -1, h: 360, speed: 5.82, back: 4.2, jumpV: -22, jumpX: 5.4, dash: 12, atk: .9, def: 1,
+    id: 'yogetta', name: 'YOGETTA', arche: 'Rushdown', archeGdd: 'Rushdown', diff: 'Media', body: 'yg0_body', big: 'y_big', icon: 'y_iconM', cut: 'yg0_cut',
+    bodyFace: -1, bigFace: 1, iconFace: 1, h: 400, speed: 5.82, back: 4.2, jumpV: -22, jumpX: 5.4, dash: 12, atk: .9, def: 1,
     col: '#ff3fc0', col2: '#ffd21a', candy: 'lolli', playable: true,
     normals: { sL: { rx: [20, 108] }, sM: { st: 5, rx: [20, 130] }, sH: { st: 9, rx: [20, 152] }, cM: { st: 5 } },
     rating: { mov: 5, alc: 2, pres: 5, dano: 2, def: 3 },
@@ -360,6 +360,7 @@ const STAGE_GEO = {
   training: { w: 3584, wl: 122, wr: 3460, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: 1.15, zk: 1950, zoff: 1350 },
   llamadojo: { w: 3100, wl: 110, wr: 2990, maxGap: 1500, bgL: 0, bgR: 3100, zmin: .72, zmax: 1.15, zk: 1950, zoff: 1350 },   // arte 2000x667 a escala 1.55 (luchadores a la medida del dojo); zoom mínimo .72 para no ver más allá del techo y el piso
   hall: { w: 3584, wl: 122, wr: 3460, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: 1.15, zk: 1950, zoff: 1350 },
+  parque_mexicano: { w: 3584, wl: 122, wr: 3460, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: 1, zk: 1950, zoff: 1350 },   // zoom máximo 100 %: los faroles quedan bajo las barras de vida
   factory: { w: 3584, wl: 122, wr: 3491, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: 1.15, zk: 1950, zoff: 1350 },
 };
 const STAGES = [
@@ -368,6 +369,7 @@ const STAGES = [
   { id: 'factory', name: 'CANDY FACTORY', desc: 'Cintas transportadoras, tuberías y máquinas de dulces.', music: 'factory' },
   { id: 'llamadojo', name: 'LLAMA DOJO', desc: 'El dojo de Llamato: tatami, katanas, papel picado y piñatas.', music: 'llamadojo' },
   { id: 'hall', name: 'CANDY HALL', desc: 'Salón de fiesta con pastel gigante, globos y guirnaldas de luces.', music: 'fight' },
+  { id: 'parque_mexicano', name: 'BLACKOUT PLAZA', desc: 'Parque mexicano de noche: en MODO INSULIN se va la luz.', music: 'plaza' },
 ];
 
 /* ---------- Tutorial (GDD §11 y plan 08) ---------- */
@@ -384,3 +386,4 @@ const LESSONS = [
   { id: 'combo', title: 'COMBO', text: 'Ligero → medio → fuerte. Logra 3 golpes seguidos.', goal: 'Combo de 3' },
   { id: 'super', title: 'SÚPER', text: 'Tu barra de caramelo está llena: ↓↘→↓↘→ + puño.', goal: 'Súper' },
 ];
+

@@ -5,7 +5,7 @@
    online y HUD. Visor de una foto a la vez: ← → para pasar, atrás cierra.
    ===================================================================== */
 const GAL_ORDER = ['kara', 'kat', 'llama', 'pig', 'yogetta', 'gator', 'skull'];
-const GAL_SEL = { kara: 'k_big_sel.webp', kat: 't_big_sel.webp', llama: 'l_big_sel.webp', pig: 'p_jabaru.webp', yogetta: 'y_big_sel.jpg', gator: 'g_big_sel2.webp', skull: 's_big_sel.webp' };   // arte de la selección de personaje
+const GAL_SEL = { kara: 'k_big_sel.webp', kat: 't_big_sel.webp', llama: 'l_big_sel.webp', pig: 'p_jabaru.webp', yogetta: 'y_big_new.webp', gator: 'g_big_sel2.webp', skull: 's_big_sel.webp' };   // arte de la selección de personaje
 const galChar = id => CHARS[id] || { name: id.toUpperCase() };
 const galSrc = key => (SRC[key] || ('assets/' + key));   // clave de IMG → archivo
 const GAL_CATS = {
@@ -15,7 +15,7 @@ const GAL_CATS = {
     ...GAL_ORDER.map(id => { const c = galChar(id); return { src: galSrc(c.cut), name: c.name, desc: 'Retrato del súper (corte en pantalla).', wide: true }; }),
   ] },
   stages: { title: 'ESCENARIOS', items: () => [
-    ...STAGES.filter(s => s.id !== 'factory').map(s => ({ src: { carnival: 'assets/st_carnival.jpg', training: 'assets/st_training.jpg', llamadojo: 'assets/st_llamadojo.webp', hall: 'assets/st_hall.jpg' }[s.id], name: s.name, desc: s.desc, wide: true })),
+    ...STAGES.filter(s => s.id !== 'factory').map(s => ({ src: { carnival: 'assets/st_carnival.jpg', training: 'assets/st_training.jpg', llamadojo: 'assets/st_llamadojo.webp', hall: 'assets/st_hall.jpg', parque_mexicano: 'assets/st_parque.jpg' }[s.id], name: s.name, desc: s.desc, wide: true })),
     { src: 'assets/st_canyon.jpg', name: 'CANDY CANYON', desc: 'El cañón de caramelo, el primer escenario del juego.', wide: true },
   ] },
   ranks: { title: 'RANGOS ONLINE', items: () => [

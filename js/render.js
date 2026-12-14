@@ -184,7 +184,8 @@ const IDLEURL = {};
 function idleSelURL(id, face) {
   const k = id + '|' + face; if (IDLEURL[k]) return IDLEURL[k];
   const S = SPR[id], A = S && S.A, B = A && A.idle && A.idle[face > 0 ? 'R' : 'L'], fr = B && B.fr && B.fr[0]; if (!fr) return null;
-  try { return (IDLEURL[k] = rimLight(fr, face > 0 ? 1 : -1).toDataURL()); } catch (e) { return null; }
+  let im = fr; if (B.m.face !== face) { im = mkCanvas(fr.width, fr.height); const x = im.getContext('2d'); x.translate(fr.width, 0); x.scale(-1, 1); x.drawImage(fr, 0, 0); }
+  try { return (IDLEURL[k] = rimLight(im, face > 0 ? 1 : -1).toDataURL()); } catch (e) { return null; }
 }
 function legCenter(c) {   // centro horizontal de los pies (filas de abajo), 0..1
   try {
@@ -415,6 +416,7 @@ function stageData(id) {
       { img: 'fs_cloud', f: .15, sy: -160 }, { img: 'fs_city', f: .45, sy: 60 }, { img: 'fs_main', f: 1, sy: -160, sx: -204 },
     ] };
   else if (id === 'carnival' || id === 'hall') d = { world: true, S: 1.65, sky: [[0, '#120a2a'], [1, '#2a1640']], layers: [{ img: id === 'carnival' ? 'st_carnival' : 'st_hall', f: 1, sy: -160, sx: -204 }] };
+  else if (id === 'parque_mexicano') d = { world: true, S: 1.65, gy: 535, lamps: true, sky: [[0, '#120a2a'], [1, '#2a1640']], layers: [{ img: 'st_parque', f: 1, sy: -160, sx: -204 }] };   // BLACKOUT PLAZA: las luces las dibuja js/parque.js
   else if (id === 'llamadojo') d = { world: true, S: 1.55, gy: 610, sky: [[0, '#1a0c08'], [1, '#2a160c']], layers: [{ img: 'st_llamadojo', f: 1, sy: 0, sx: 0 }] };   // LLAMA DOJO (arte del autor)
   else if (id === 'dojo') d = buildDojo();
   else d = { image: IMG.stage_canyon };
@@ -430,6 +432,7 @@ function drawWorldStage(d, camC, Z, geo) {
     const im = IMG[L.img]; if (!im || !im.width) continue;
     const w = im.width * S, x0 = L.sx != null ? L.sx * S : C0 - w / 2;
     ctx.drawImage(im, x0 + (camC - C0) * (1 - L.f), toY(L.sy), w, im.height * S);
+    if (d.lamps && PARQUE.live) PARQUE.draw(x0, toY(L.sy), S, camC, Z);   // solo en el combate: las miniaturas quedan encendidas
   }
   ctx.restore();
 }
@@ -669,12 +672,14 @@ function jumpPhases(n, ph) {   // primer cuadro de cada una de las 12 fases; s[1
   }
   const s = [0]; for (let i = 0; i < 12; i++) s.push(s[i] + cnt[i]); return s;
 }
+const SEQ_CELLS = new Map();   // cuadros ya cortados de las hojas con seq (varios golpes comparten la misma hoja)
 function buildClip(id, nm, m) {   // corta la hoja en cuadros y les aplica el mismo filtro de 32 bits que al modelo
   const im = IMG[m.img]; if (!im || !im.width || !m.n) return null;
   const cols = m.cols || m.n, ph = m.ph || Math.round((CHARS[id].pixH || PIX_H) * m.fh / m.figH), fr = [];   // misma densidad de píxeles que el modelo
   for (let i = 0; i < m.n; i++) {
-    const c = mkCanvas(m.fw, m.fh); c.getContext('2d').drawImage(im, (i % cols) * m.fw, Math.floor(i / cols) * m.fh, m.fw, m.fh, 0, 0, m.fw, m.fh);
-    const px = pixelate(c, ph), n = mkCanvas(px.width, px.height); n.getContext('2d').drawImage(px, 0, 0); fr.push(n);
+    const cell = m.seq ? m.seq[i] : i, key = m.img + '#' + cell; if (m.seq && SEQ_CELLS.has(key)) { fr.push(SEQ_CELLS.get(key)); continue; }
+    const c = mkCanvas(m.fw, m.fh); c.getContext('2d').drawImage(im, (cell % cols) * m.fw, Math.floor(cell / cols) * m.fh, m.fw, m.fh, 0, 0, m.fw, m.fh);
+    const px = pixelate(c, ph), n = mkCanvas(px.width, px.height); n.getContext('2d').drawImage(px, 0, 0); fr.push(n); if (m.seq) SEQ_CELLS.set(key, n);
   }
   return { m, fr, nm, ph: isJumpClip(nm) ? jumpPhases(m.n, m.phases) : null };
 }
@@ -713,7 +718,7 @@ function animPick(f, sim) {   // una sola vez por tick de simulación (la sombra
 function animStep(f, A, a) {
   const st = f.state, now = f.t, F = animFeel(f.id), side = f.facing === -1 ? 'L' : 'R';
   if (now < a.tl) { a.cur = null; a.sub = ''; } a.tl = now;   // ronda nueva
-  const out = (nm, i) => ({ B: A[nm][side], i });
+  const out = (nm, i) => ({ B: A[typeof blinkClip === 'function' ? blinkClip(f, A, nm) : nm][side], i });   // PULIDO: parpadeo (la misma hoja con los párpados cerrados, js/pulido.js)
   if (A.always) return out('always', 0);   // modelo único (Llamato): la misma imagen en todos los estados
   const walkSt = s => s === 'idle' || s === 'walk';
   if (A.midPose && walkSt(st)) {   // entre quieto (brazo abajo) y caminar: pose intermedia con el brazo al frente
@@ -815,6 +820,7 @@ function animStep(f, A, a) {
     const r0 = Math.max(h[1], h[2] - 1);   // recuperación: el brazo sigue estirado un momento y luego vuelve a la guardia
     return out(m.id, Math.min(B.m.n - 1, r0 + Math.floor((k - st0 - ac) / Math.max(1, m.rc) * (B.m.n - r0))));
   }
+  if (typeof animExtra === 'function') { const x = animExtra(f, A, a, out, wasLow); if (x !== undefined) return x; }   // PULIDO: recibir golpes, caer, levantarse, caminar, correr… con hojas propias si el personaje las trae (js/pulido.js)
   if (st === 'walk') { a.cur = 'walk'; a.sub = ''; return null; }
   a.cur = null; a.sub = ''; a.low = !!(f.crouch || (f.move && f.move.crouch));   // ataques, golpes, guardia…: la pose actual del juego
   return null;
@@ -835,7 +841,13 @@ function blueOf(w) {
   BLUE_SIL.set(w, b); return b;
 }
 function drawAnimPick(f, R, alpha = 1, white = false) {
-  drawAnimFrame(f, R.B, R.i, alpha, 0, 0, white);
+  let ox = 0, oy = 0;
+  if (R.shake || R.wy) {   // PULIDO: temblor al recibir el golpe (sigue durante la pausa del impacto) y saltito del dash atrás; vienen en píxeles del mundo
+    const k = f.h / R.B.m.figH, tk = typeof FT !== 'undefined' && FT ? FT.tick : f.t;
+    if (R.shake) ox = ((tk & 1) ? 1 : -1) * R.shake / k;
+    if (R.wy) oy = R.wy / k;
+  }
+  drawAnimFrame(f, R.B, R.i, alpha, ox, oy, white);
   if (R.bl) drawAnimFrame(f, R.bl, R.bi, alpha, R.bx, R.by, white);
 }
 /* ---------- Luz del escenario sobre los luchadores ----------
@@ -950,6 +962,7 @@ const BACK_SKULL = { h: 1402, x: 581, y: 441, w: 199 };   // d_back3.png (1122x1
 const DEMON_POSE_H = 1.05, DEMON_POSE_FOOT = .02;   // alto de la imagen respecto al luchador y cuánto baja bajo el piso
 function drawFighter(f, sim) {   // colores 3 y 4: tinte al dibujar
   if (typeof FT !== 'undefined' && FT && FT.demonPose === f.side && IMG.d_back && IMG.d_back.width) return drawBackPose(f);
+  if (typeof lungeDraw === 'function' && lungeDraw(f, sim)) return;   // PULIDO: paso hacia el rival al golpear, para que el puño o el pie lleguen de verdad (js/pulido.js)
   if (f.hopT > 0 && f.state === 'idle') {   // tras SUGAR IMPACT: saltitos como en la victoria
     f.state = 'win'; try { drawFighter(f, sim); } finally { f.state = 'idle'; } return;
   }
@@ -1221,7 +1234,7 @@ function drawWhirl(f, front) {
   }
   ctx.globalCompositeOperation = 'source-over';
   // la katana: empuñadura, guarda y hoja apuntando hacia fuera
-  if (isFront(a) === front && over <= 0) {
+  if (isFront(a) === front && over <= 0 && !f.ch.swordSheet) {   // swordSheet: la hoja del golpe ya trae la espada en la mano (Karameru nuevo); queda solo la estela
     const h0 = pt(a, R * .06), g = pt(a, R * .24), tip = pt(a, R * 1.02);
     ctx.strokeStyle = '#1a0630'; ctx.lineWidth = 17; ctx.beginPath(); ctx.moveTo(...h0); ctx.lineTo(...tip); ctx.stroke();
     ctx.strokeStyle = '#7a4a22'; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(...h0); ctx.lineTo(...g); ctx.stroke();
@@ -1253,7 +1266,12 @@ function beatMapLoad(k) {
       if (pk) { last = i; c++; }
       cnt[i] = c; at[i] = last;
     }
-    BEATMAP[k] = { n, cnt, at };
+    // energía de cada pico (~70 ms desde el golpe) → acento = el cuarto más fuerte de la canción; iv = segundos entre los dos últimos golpes
+    const en = new Float32Array(n), acc = new Uint8Array(n), iv = new Float32Array(n), peaks = [];
+    for (let i = 0; i < n; i++) if (at[i] === i) { let s = 0; const e = Math.min(d.length, (i + 6) * hop); for (let j = i * hop; j < e; j++) s += d[j] * d[j]; en[i] = s / Math.max(1, e - i * hop); peaks.push(en[i]); }
+    const thr = peaks.sort((a, b) => a - b)[Math.floor(peaks.length * .75)] || Infinity;
+    for (let i = 0, prevPk = -1; i < n; i++) { const p = at[i]; if (p >= 0) { acc[i] = en[p] >= thr ? 1 : 0; if (i === p) { iv[i] = prevPk >= 0 ? (i - prevPk) / BEAT_FPS : .5; prevPk = i; } else iv[i] = iv[i - 1]; } }
+    BEATMAP[k] = { n, cnt, at, acc, iv };
   }).catch(() => {});
 }
 // { n: golpes desde el inicio, pulse: 1 justo en el golpe → 0 } o null si no hay música sonando
@@ -1264,7 +1282,7 @@ function musicBeat() {
   const B = BEATMAP[k]; if (!B) return null;
   const i = Math.min(B.n - 1, Math.max(0, Math.floor(a.currentTime * BEAT_FPS)));
   const dt = (i - B.at[i]) / BEAT_FPS;
-  return { n: B.cnt[i], pulse: dt < 0 ? 0 : Math.exp(-dt / .14) };
+  return { n: B.cnt[i], pulse: dt < 0 ? 0 : Math.exp(-dt / .14), accent: !!B.acc[i], gap: B.iv[i] || .5 };
 }
 /* MODO INSULIN (35 % de vida o menos): aura piñatera. Detrás del cuerpo, capas de la silueta del luchador, cada una de un color
    de papel de piñata (rosa mexicano, amarillo, turquesa, naranja, verde limón, morado), más grandes y subiendo como llamas,
@@ -1329,9 +1347,10 @@ function drawFighter0(f, sim) {
   drawShadow(f, sim, w);
   drawRageAura(f, sim, false);   // modo rage: llamas detrás del cuerpo
   if (f.ch.scarf) drawScarf(f, P, w);
-  if (f.trail || (f.state === 'dash' && !S.run)) for (let i = 1; i <= 3; i++) drawBody(f, f.x - f.vx * i * 2.2, f.y, P, S.white, .08 * (4 - i));
-  if (f.state === 'dazed') { ctx.save(); ctx.globalAlpha = .4 + .25 * Math.sin(f.t * .3); ctx.shadowColor = '#ff3fc0'; ctx.shadowBlur = 40; drawBody(f, f.x, f.y, P, S.norm, 1); ctx.restore(); }
-  if (f.inv > 0 && f.state === 'attack') { ctx.save(); ctx.shadowColor = '#fff'; ctx.shadowBlur = 24; drawBody(f, f.x, f.y, P, f.alt ? S.alt : S.norm, 1); ctx.restore(); }
+  const AXP = f.ch.animTrail ? animPick(f, sim) : null;   // PULIDO: con hojas propias, la estela y los brillos usan el mismo cuadro que se ve (antes: el cuerpo de pie detrás del golpe)
+  if (f.trail || (f.state === 'dash' && !S.run)) for (let i = 1; i <= 3; i++) { if (AXP) { ctx.save(); ctx.translate(-f.vx * i * 2.2, 0); drawAnimPick(f, AXP, .08 * (4 - i), true); ctx.restore(); } else drawBody(f, f.x - f.vx * i * 2.2, f.y, P, S.white, .08 * (4 - i)); }
+  if (f.state === 'dazed') { ctx.save(); ctx.globalAlpha = .4 + .25 * Math.sin(f.t * .3); ctx.shadowColor = '#ff3fc0'; ctx.shadowBlur = 40; if (AXP) drawAnimPick(f, AXP, 1); else drawBody(f, f.x, f.y, P, S.norm, 1); ctx.restore(); }
+  if (f.inv > 0 && f.state === 'attack') { ctx.save(); ctx.shadowColor = '#fff'; ctx.shadowBlur = 24; if (AXP) drawAnimPick(f, AXP, 1); else drawBody(f, f.x, f.y, P, f.alt ? S.alt : S.norm, 1); ctx.restore(); }
   drawWhirl(f, false);   // remolino de katana: mitad trasera
   const AN = animPick(f, sim), cf = !AN && S.crouch ? crouchFrame(f, sim) : -1;
   if (AN) drawAnimPick(f, AN);   // hojas del sistema oficial de animación
@@ -1571,6 +1590,7 @@ function kickCandies(sim) {
 function drawFX() {
   for (const c of CANDIES) { if (!c.spr) continue; const sp = litCandy(c.spr); ctx.save(); ctx.globalAlpha = Math.min(1, c.life / 60); ctx.translate(c.x, c.y); ctx.rotate(c.rot); ctx.drawImage(sp, -c.spr.width * .42, -c.spr.height * .42, c.spr.width * .84, c.spr.height * .84); ctx.restore(); }
   for (const p of FX) {
+    if (typeof drawFxPlus === 'function' && drawFxPlus(p)) continue;   // PULIDO: efectos nuevos 'q_…' (js/pulido.js)
     if (p.k === 'spark') { ctx.strokeStyle = p.col; ctx.lineWidth = 3; ctx.globalAlpha = Math.min(1, p.life / 10); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 2.2, p.y - p.vy * 2.2); ctx.stroke(); }
     else if (p.k === 'star') { ctx.globalAlpha = p.life / 8; ctx.fillStyle = p.col; ctx.beginPath(); const r = p.r * (1.2 - p.life / 10); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, rr = i % 2 ? r * .35 : r; ctx.lineTo(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr); } ctx.fill(); }
     else if (p.k === 'conf') { ctx.globalAlpha = Math.min(1, p.life / 20); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.col; ctx.fillRect(-6, -3, 12, 6); ctx.restore(); }
@@ -1694,7 +1714,7 @@ function strokeText(t, x, y, size, fill, stroke, sw, align = 'center', font) {
 }
 function octPath(cx, cy, r, c) { ctx.beginPath(); ctx.moveTo(cx - r + c, cy - r); ctx.lineTo(cx + r - c, cy - r); ctx.lineTo(cx + r, cy - r + c); ctx.lineTo(cx + r, cy + r - c); ctx.lineTo(cx + r - c, cy + r); ctx.lineTo(cx - r + c, cy + r); ctx.lineTo(cx - r, cy + r - c); ctx.lineTo(cx - r, cy - r + c); ctx.closePath(); }
 /* Cara en la barra de vida: se usa el retrato grande, centrado en la cabeza y a una escala que la deja entera */
-const PORT_FOCUS = { llama: [.54, .3, .7], yogetta: [.46, .34, .68], gator: [.48, .22, .6], kara: [.42, .36, .58], kat: [.45, .36, .6], skull: [.6, .4, .45], pig: [.6, .3, .72] };
+const PORT_FOCUS = { llama: [.54, .3, .7], yogetta: [.52, .37, .56], gator: [.48, .22, .6], kara: [.42, .36, .58], kat: [.45, .36, .6], skull: [.6, .4, .45], pig: [.6, .3, .72] };
 function drawPortrait(f, cx, cy, mirror) {
   const sk2 = SKIN2[f.id] && f.alt, big = IMG[sk2 ? 't_big_sel2' : f.ch.big], useBig = big && big.width, img = useBig ? big : IMG[f.ch.icon]; if (!img || !img.width) return;
   const [x, y] = hp_(cx, cy), r = 104 * HS;
@@ -2312,13 +2332,22 @@ function drawDemonCut(S) {
   strokeText(S.name, 640, 668, 62, '#fff3a0', '#3a0a60', 10, 'center'); strokeText('CANDY SUPER', 640, 700, 22, '#ff6bf0', '#1a0630', 5, 'center', 'Bangers');
   ctx.restore();
 }
+/* Personajes cuyo súper usa el retrato de la selección (face: hacia dónde mira la imagen) */
+const SUPER_SEL = { yogetta: { img: 'y_big_sel', face: 1 } };
 function drawSuperCut() {
   const S = superCut; if (!S) return; if (S.demon) return drawDemonCut(S); const t = S.t, f = S.f, sim = FT && FT.sim;
   const other = sim ? (f === sim.p1 ? sim.p2 : sim.p1) : null, left = other ? f.x < other.x : f.side === 1;
   ctx.save(); ctx.fillStyle = `rgba(10,0,25,${Math.min(.6, t * .06)})`; ctx.fillRect(0, 0, 1280, 720);
-  const img = IMG[f.ch.cut], out = t > 36 ? Math.min(1, (t - 36) / 10) : 0;
+  const P = SUPER_SEL[f.id], img = IMG[P ? P.img : f.ch.cut], out = t > 36 ? Math.min(1, (t - 36) / 10) : 0;
   const ease = 1 - Math.pow(1 - Math.min(1, t / 9), 3);
-  if (img && img.width) {
+  if (P && img && img.width) {   // retrato de la selección: entra desde su lado, apoyado abajo y mirando al rival
+    const w = 660, h = w * img.height / img.width, y = 720 - h;
+    let x = left ? -w + ease * (w + 10) + t * .8 : 1280 - ease * (w + 10) - t * .8;
+    if (out) x += (left ? -1 : 1) * out * 500;
+    ctx.globalAlpha = 1 - out;
+    ctx.save(); if (P.face !== (left ? 1 : -1)) { ctx.translate(x + w / 2, 0); ctx.scale(-1, 1); ctx.translate(-(x + w / 2), 0); }
+    ctx.drawImage(img, x, y, w, h); ctx.restore();
+  } else if (img && img.width) {
     const w = 1060, h = w * img.height / img.width, y = 360 - h / 2;
     let x = left ? -w + ease * (w - 60) + t * .8 : 1280 - ease * (w - 60) - t * .8;   // entra desde su borde
     if (out) x += (left ? -1 : 1) * out * 500;

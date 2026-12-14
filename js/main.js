@@ -375,7 +375,6 @@ const BLINK = { p1: { t: 0, next: 40 }, p2: { t: 0, next: 90 } };
 /* Parpadeo de los modelos de cuerpo (abajo) en la selección; los retratos grandes ya no parpadean */
 const BODY_EYES = {   // ojo en px de la imagen de cuerpo original: x, y, rx, ry, giro, color del párpado
   llama: [[238, 103, 19, 14, 0, '#f2a516']],
-  yogetta: [[150, 80, 17, 9, -0.3, '#e8bcdc']],
   gator: [[357, 40, 13, 8, -0.15, '#76bd2a']],
   kat: [[191, 116, 21, 7, -0.4, '#f3e3d6'], [159, 126, 9, 5, -0.2, '#f3e3d6']],
 };
@@ -548,14 +547,14 @@ const diffStars = d => { const n = { 'Baja': 2, 'Media': 3, 'Media-alta': 4, 'Al
 /* Retratos de la selección: cabezas de un tamaño parecido y mirando siempre hacia el rival.
    Altura según estatura (h en data.js): ojos en y ≈ 240 - 0,75·(h - 400). w/h: tamaño de la imagen · fx/fy: centro de la cabeza y ojos dentro de ella · s: escala · y: altura de los ojos en pantalla */
 const SEL_FRAME = {
-  kara: { img: 'k_big_sel', imgR: 'k_big_sel_r', noLid: 1, w: 1254, h: 1254, fx: 545, fy: 490, s: .6, y: 305, x: 345 },   // imgR: ya volteada, con el kanji 菓 sin espejar
-  llama: { img: 'l_big_sel', noLid: 1, w: 1254, h: 1254, fx: 560, fy: 420, s: .6, y: 240 },
+  kara: { img: 'k_big_sel2', imgR: 'k_big_sel2_r', noLid: 1, w: 1254, h: 1254, fx: 479, fy: 610, s: .46, y: 305, x: 345 },   // busto nuevo (antes: k_big_sel / k_big_sel_r, fx 545, fy 490, s .6)   // imgR: ya volteada, con el kanji 菓 sin espejar
+  llama: { img: 'l_big_sel2', imgR: 'l_big_sel2_r', noLid: 1, w: 1254, h: 1254, fx: 575, fy: 490, s: .5, y: 240 },   // busto nuevo (antes: l_big_sel, fx 560, fy 420, s .6)
   kat: { img: 't_big_sel', noLid: 1, w: 1199, h: 1312, fx: 610, fy: 440, s: .675, y: 310 },   // busto nuevo (OUTFIT 1)
   kat2: { img: 't_big_sel2', noLid: 1, w: 1088, h: 1445, fx: 480, fy: 480, s: .64, y: 306 },   // SKIN 2 de Minty (desbloqueada): retrato propio, sin tinte
-  yogetta: { img: 'y_big_sel', w: 437, h: 580, fx: 260, fy: 218, s: 1.17, y: 270 },
-  pig: { noLid: 1, w: 1122, h: 1402, fx: 640, fy: 330, s: .52, y: 172 },   // JABARU (más arriba: las orejas tocan el borde)
+  yogetta: { img: 'y_big_sel', noLid: 1, w: 1254, h: 1254, fx: 590, fy: 450, s: .5, y: 300 },
+  pig: { img: 'p_big_sel', noLid: 1, w: 1254, h: 1254, fx: 635, fy: 370, s: .5, y: 210 },   // JABARU, busto nuevo (antes: p_big, fx 640, fy 330, s .52, y 172)
   gator: { img: 'g_big_sel2', noLid: 1, w: 1254, h: 1254, fx: 760, fy: 200, s: .6, y: 135 },   // más alto que la fórmula: la cresta casi toca el borde de arriba
-  skull: { img: 's_big_sel', noLid: 1, w: 1254, h: 1254, fx: 620, fy: 460, s: .58, y: 180 },
+  skull: { img: 's_big_sel2', noLid: 1, w: 1254, h: 1254, fx: 661, fy: 482, s: .55, y: 180 },   // busto nuevo (antes: s_big_sel, fx 620, fy 460, s .58)
 };
 function frameBig(bi, id, face, color) {
   const ch = CHARS[id], F = SEL_FRAME[frameKey(id, color)], own = F && face === 1 && F.imgR, flip = !own && ch.bigFace !== face;
@@ -979,6 +978,7 @@ function beginSim(cfg, replay) {
   try { ['sfx_hit1', 'sfx_hit2', 'sfx_hit3', 'sfx_hit4', 'sfx_block', 'sfx_parry'].concat([cfg.p1, cfg.p2].some(p => p.id === 'llama') ? ['sfx_trio3', 'sfx_splat'] : []).forEach(n => playSample(n, 0)); } catch (e) {}   // golpes, bloqueo y el 3er golpe del SUGAR IMPACT: listos desde el principio
   if ([cfg.p1, cfg.p2].some(p => CHARS[p.id] && CHARS[p.id].seals)) try { ['sfx_seal1', 'sfx_seal2', 'sfx_seal3', 'sfx_katsu'].forEach(n => playSample(n, 0)); } catch (e) {}
   try { applyStageLight(G.stage); } catch (e) {}
+  if (G.stage === 'parque_mexicano') try { PARQUE.build(); } catch (e) {}   // capas de las lámparas listas antes del combate
   FX = []; CANDIES = []; SHARDS = []; RINGS = []; NOTICES = []; hudAnim = banner = superCut = null; whiteout = 0; shakeAmt = 0; barCv = null;
   prevHeld[0] = prevHeld[1] = 0;
   FT = { cfg, sim: new Sim(cfg), cam: (cfg.geo ? (cfg.geo.wl + cfg.geo.wr) / 2 : 960) - 640, tick: 0, paused: false, list: null, view: null, replay, ri: 0, endT: 0, hist: [], sweet: {}, fsGlow: [], fsDone: 0, tut: G.mode === 'tutorial' && !replay ? { i: 0, prog: {}, doneT: 0, endT: 0 } : null };
@@ -992,6 +992,7 @@ function beginSim(cfg, replay) {
 }
 const fighterOf = (s, side) => side === 1 ? s.p1 : s.p2;
 function contactX(s, side, x) {   // golpes y bloqueos se ven justo donde se tocan las figuras (el borde del que recibe)
+  if (typeof contactPlus === 'function') { const v = contactPlus(s, side); if (v != null) return v; }   // PULIDO: con hojas propias, en la punta del puño o del pie que se ve (js/pulido.js)
   const d = fighterOf(s, side), a = fighterOf(s, side === 1 ? 2 : 1); if (!d || !a) return x;
   const dir = d.x >= a.x ? 1 : -1; return d.x - dir * (d.hw * .95 + (d.gap || 0));
 }
@@ -1058,14 +1059,17 @@ function handleEvents(s) {
         break;
       case 'brawl': hudAnim = { k: 'brawl', t: 0, y: 300 }; SFX.start(); crowdSwell(.8, 3.2, 2.4); vo('brawl', 'Brawl!'); break;   // el público suena mientras se dice BRAWL y se apaga poco a poco (2,4 s) en vez de quedarse sonando
       case 'super': { const f = fighterOf(s, e.f); if (typeof PFX !== 'undefined' && PFX[e.f]) PFX[e.f].sup = FT.tick; if (e.quiet) { SFX.whoosh(); break; } superCut = { f, name: e.name, t: 0, demon: !!e.demon }; playFx('sfx_super_launch.mp3', 1, 1, () => SFX.superFx());   // sonido del super (archivo del autor)
+        if (typeof superPlus === 'function') superPlus(s, e);   // PULIDO: capa de sonido debajo del archivo del autor y onda en el piso (js/pulido.js)
         if (e.name === 'LAST BULLET') { playSample('sfx_reload1', 1); setTimeout(() => playSample('sfx_cock', 1), 420); }   // recarga y amartilla durante la animación
         rumbleSide(e.f, .5, 1, 400); paper(f.x, f.y - f.h * .6, 30, f.facing); break; }
       case 'special': SFX.whoosh(); break;
-      case 'insulinBlow': RINGS.push({ x: e.x, y: e.y, r: 10, a: 1 }); RINGS.push({ x: e.x, y: e.y, r: 60, a: .8 }); sparks(e.x, e.y, '#ff3fa4', 24); shake(9); SFX.whoosh(); if (SFX.boom) SFX.boom(); break;   // onda del MODO INSULIN
+      case 'pushback': if (typeof pushbackPlus === 'function') pushbackPlus(s, e); break;   // PULIDO: empuje en la esquina al 3.er golpe (lo decide js/sim.js; aquí solo se ve y se oye, js/pulido.js)
+      case 'insulinBlow': RINGS.push({ x: e.x, y: e.y, r: 10, a: 1 }); RINGS.push({ x: e.x, y: e.y, r: 60, a: .8 }); sparks(e.x, e.y, '#ff3fa4', 24); shake(9); SFX.whoosh(); if (SFX.boom) SFX.boom(); if (typeof insulinBlowPlus === 'function') insulinBlowPlus(e); break;   // onda del MODO INSULIN
       case 'rcancel': notice('CANCEL!', e.f, '#c58bff'); sparks(e.x, e.y, '#c58bff', 14); RINGS.push({ x: e.x, y: e.y, r: 10, a: .9 }); SFX.press && SFX.press(); break;
       case 'sCancel': notice('SPECIAL CANCEL!', e.f, '#7ff0ff'); sparks(e.x, e.y, '#7ff0ff', 12); RINGS.push({ x: e.x, y: e.y, r: 10, a: .8 }); break;
       case 'crossup': notice('CROSS-UP!', e.f, '#8fe3ff'); break;
       case 'rage':   // MODO INSULIN (35 % de vida): primer plano en cámara lenta sobre el luchador
+        if (typeof insulinPlus === 'function' && PULIDO.insulin) { insulinPlus(s, e); break; }   // PULIDO: activación nueva con su letrero y su sonido (js/pulido.js); con PULIDO.insulin = false vuelve la de abajo
         notice('¡INSULIN!', e.f, '#ff3fa4'); confetti(e.x, e.y, 30); RINGS.push({ x: e.x, y: e.y, r: 10, a: 1 }); rumbleSide(e.f, .6, .8, 250);
         FT.focus = { x: e.x, y: e.y, t: 54 }; shake(6); SFX.counter();
         break;
@@ -1088,7 +1092,7 @@ function handleEvents(s) {
       case 'autoFinish': notice('AUTO COMBO x5!', e.f, '#ffd21a'); break;
       case 'swing': SFX.whoosh(); break;
       case 'jump': SFX.jump(); puff(0, fighterOf(s, e.f).x, 1.2, fighterOf(s, e.f).vx > 0); break;
-      case 'land': SFX.land(); puff(1, e.x, e.heavy ? 1.6 : 1.2); if (e.heavy) shake(6); break;
+      case 'land': SFX.land(); puff(1, e.x, e.heavy ? 1.6 : 1.2); if (e.heavy) shake(6); if (typeof landPlus === 'function') landPlus(e); break;
       case 'dash': { const f = fighterOf(s, e.f), right = (f.state === 'bdash' ? -f.facing : f.facing) > 0; SFX.dash(); puff(2, f.x + (right ? -50 : 50), 1.3, right); break; }
       case 'grab': SFX.grab(); sparks(e.x, e.y, '#ffd21a', 10); rumbleSide(e.f === 1 ? 2 : 1, .7, .4, 160); break;
       case 'tech': SFX.tech(); sparks(e.x, e.y, '#8fe3ff', 16, true); notice('¡ESCAPE!', 0, '#8fe3ff'); break;
@@ -1143,6 +1147,7 @@ function handleEvents(s) {
         const n = e.isSuper ? 10 : str === 'H' ? 7 : str === 'M' ? 4 : 2;
         candyBurst(e.x, e.y, n + (e.special ? 4 : 0), e.dir, str === 'H' || e.isSuper ? 1.4 : 1, d.id);
         FX.push({ k: 'hitfx', x: contactX(s, e.f, e.x), y: e.y, dir: e.dir || 1, age: 0, life: 24, sc: e.isSuper ? 1.35 : str === 'H' ? 1.15 : str === 'M' ? .9 : .7 });   // chispa de impacto
+        if (typeof hitPlus === 'function') hitPlus(s, e, d, str);   // PULIDO: destello, anillo y rayas encima de la chispa (js/pulido.js)
         shake(e.isSuper ? 14 : str === 'H' ? 10 : str === 'M' ? 5 : 2);
         if (e.bite) { FX.push({ k: 'chomp', x: contactX(s, e.f, e.x), y: e.y, dir: e.dir || 1, age: 0, life: 22, max: 22, sc: e.isSuper ? 1.3 : 1 }); tone(180, .08, 'square', .12, .5); tone(95, .12, 'sawtooth', .1, .5, .05); }   // ¡ÑAM!
         if (FT.demonOn) for (let q = 0; q < 3; q++) {   // RAGING DRAGON: impactos por toda la pantalla negra
@@ -1296,6 +1301,7 @@ function drawTutorial() {
 }
 
 /* ---------- Paso del combate ---------- */
+const PLAZA_ROUND_MUSIC = false;   // BLACKOUT PLAZA: true = la música la manda el round · false = la pista INSULIN suena en MODO INSULIN, como en los demás escenarios (ver fightStep)
 function fightStep() {
   if (FT.vsHold) return;   // el ROUND 1 espera a que el VS salga del todo de la pantalla
   if (FT.talk) { talkStep(); return; }   // presentación de rivales: la pelea espera
@@ -1355,18 +1361,28 @@ function fightStep() {
       if (h && h.d === b.d && !btn && !h.btn) h.n++; else { FT.hist.push({ d: b.d, btn, n: 1 }); if (FT.hist.length > 30) FT.hist.shift(); } }
   }
   if (FT.trial) trialFrame(s);
-  {   // MODO INSULIN: mientras alguien está en rojo (≤ RAGE_HP) suena la pista INSULIN; al salir vuelve la música del escenario donde iba
-    const raging = G.mode !== 'story' && s.phase === 'fight' && !FT.replay && [s.p1, s.p2].some(f => !f.gone && f.hp > 0 && f.hp <= RAGE_HP);   // en la HISTORIA la música no se interrumpe
-    if (raging !== !!FT.insMusic && (raging || s.phase === 'fight')) {
-      FT.insMusic = raging;
-      const st = STAGES.find(x => x.id === G.stage) || STAGES[0];
-      setTrack(raging ? 'insulin' : st.music, raging).catch(() => {});
-      if (raging) beatMapLoad('insulin');
+  /* BLACKOUT PLAZA. Con PLAZA_ROUND_MUSIC = true la música la manda el round, no la vida: rounds 1 y 2 con la música de la plaza; desde el FIGHT del 3, pista INSULIN
+     hasta el final. Con false (14 dic 2026, pedido «vuelve a la música de antes en modo insulin») vale la regla de siempre, la de abajo. En los dos casos las luces
+     bailan desde el FIGHT del round 3 (FT.plazaIns, js/parque.js). */
+  if (G.stage === 'parque_mexicano') {
+    if (G.mode !== 'story' && !FT.replay) {
+      if (s.round >= 2 && !FT.insPre) { FT.insPre = true; const a = TRACKS.insulin; if (a && a.preload === 'none' && curTrack !== 'insulin') { a.preload = 'auto'; a.load(); } beatMapLoad('insulin'); }   // lista desde el round 2
+      if (!FT.plazaIns && s.round >= 3 && (s.phase === 'fight' || (s.phase === 'intro' && s.phaseT >= 100))) { FT.plazaIns = true; if (PLAZA_ROUND_MUSIC) setTrack('insulin').catch(() => {}); beatMapLoad('insulin'); }
     }
+  }
+  if (!PLAZA_ROUND_MUSIC || G.stage !== 'parque_mexicano') {   // MODO INSULIN: mientras alguien está en rojo (≤ RAGE_HP) suena la pista INSULIN; al salir vuelve la música del escenario donde iba
+      const raging = G.mode !== 'story' && s.phase === 'fight' && !FT.replay && [s.p1, s.p2].some(f => !f.gone && f.hp > 0 && f.hp <= RAGE_HP);   // en la HISTORIA la música no se interrumpe
+      if (raging !== !!FT.insMusic && (raging || s.phase === 'fight')) {
+        FT.insMusic = raging;
+        const st = STAGES.find(x => x.id === G.stage) || STAGES[0];
+        setTrack(raging ? 'insulin' : st.music, raging).catch(() => {});
+        if (raging) beatMapLoad('insulin');
+      }
   }
   FT.demonOn = [s.p1, s.p2].some(f => f.move && f.move.type === 'demon' && f.cineOn);   // RAGING DRAGON en curso: pantalla negra
   FT.demonA = (FT.demonA || 0) + ((FT.demonOn ? 1 : 0) - (FT.demonA || 0)) * (FT.demonOn ? .5 : .35);
   handleEvents(s);
+  if (FT && typeof polishTick === 'function') polishTick(s);   // PULIDO: estela del que sale despedido y chispazos del MODO INSULIN (js/pulido.js)
   for (const f of [s.p1, s.p2]) if (f.state === 'attack' && f.move && f.ch.clawFx && (f.move.special || f.move.isSuper) && f.mf >= (f.move.st || 1)) { const tag = f.moveId + ':' + (f.t - f.mf); if (f.fxTag !== tag) { f.fxTag = tag; if (f.id === 'kat') { f.clawHits = 0; playClaw(); } } }   // cada zarpazo de Minty: un corte del archivo del autor
   if (FT === null) return;
   if (s.phase === 'intro' && s.phaseT === 1 && s.round > 1) { FX = []; CANDIES = CANDIES.filter(c => c.ground); SHARDS = []; RINGS = []; NOTICES = []; banner = null; }
@@ -1814,9 +1830,11 @@ function renderFight() {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.save();
   if (shakeAmt > .5) { ctx.translate((Math.random() - .5) * shakeAmt, (Math.random() - .5) * shakeAmt); shakeAmt *= .85; } else shakeAmt = 0;
   const Z = FT.zoom || 1;
+  PARQUE.live = true;
   if (stageData(G.stage).world) drawStage(G.stage, FT.cam, FT.tick, Z);   // escenario ancho: zoom completo y parallax
   else { ctx.save(); ctx.translate(640, GROUND); ctx.scale(Z, 1); ctx.translate(-640, -GROUND);   // escenario: solo se comprime en horizontal
   drawStage(G.stage, FT.cam, FT.tick); ctx.restore(); }
+  PARQUE.live = false;
   if (FT.blackA > .01) { ctx.fillStyle = `rgba(0,0,0,${FT.blackA})`; ctx.fillRect(-40, -40, 1360, 800); }   // FIESTALITY: todo a negro menos los luchadores
   drawCounterBg();   // COUNTER: entre el escenario y los luchadores
   runDust(s);
@@ -1831,6 +1849,7 @@ function renderFight() {
   ctx.restore();
   ctx.restore();
   if (whiteout > 0) { ctx.fillStyle = `rgba(255,255,255,${whiteout / 14})`; ctx.fillRect(0, 0, 1280, 720); }
+  if (typeof drawOverlayPlus === 'function') drawOverlayPlus();   // PULIDO: líneas de impacto y activación del MODO INSULIN, debajo del HUD (js/pulido.js)
   drawSuperCut(); drawHUD(s, FT.tick, G.mode); drawSealCloseup(s);
   const fade = roundFade(s); if (fade > 0) { ctx.fillStyle = `rgba(8,2,16,${fade})`; ctx.fillRect(0, 0, 1280, 720); }
   drawCounterSign(); if (!(superCut && superCut.demon && hudAnim && hudAnim.k === 'ko')) drawHudAnim(); drawBanner(FT.tick);
