@@ -1362,8 +1362,8 @@ function fightStep() {
   }
   if (FT.trial) trialFrame(s);
   /* BLACKOUT PLAZA. Con PLAZA_ROUND_MUSIC = true la música la manda el round, no la vida: rounds 1 y 2 con la música de la plaza; desde el FIGHT del 3, pista INSULIN
-     hasta el final. Con false (14 dic 2026, pedido «vuelve a la música de antes en modo insulin») vale la regla de siempre, la de abajo. En los dos casos las luces
-     bailan desde el FIGHT del round 3 (FT.plazaIns, js/parque.js). */
+     hasta el final. Con false (14 dic 2026, pedido «vuelve a la música de antes en modo insulin») vale la regla de siempre, la de abajo. Las luces ya no miran el round 3
+     ni FT.plazaIns: bailan mientras suena la pista INSULIN (curTrack, js/parque.js); round 1 con parpadeos, round 2 en adelante apagón. */
   if (G.stage === 'parque_mexicano') {
     if (G.mode !== 'story' && !FT.replay) {
       if (s.round >= 2 && !FT.insPre) { FT.insPre = true; const a = TRACKS.insulin; if (a && a.preload === 'none' && curTrack !== 'insulin') { a.preload = 'auto'; a.load(); } beatMapLoad('insulin'); }   // lista desde el round 2

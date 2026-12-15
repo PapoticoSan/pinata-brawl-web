@@ -360,7 +360,7 @@ const STAGE_GEO = {
   training: { w: 3584, wl: 122, wr: 3460, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: 1.15, zk: 1950, zoff: 1350 },
   llamadojo: { w: 3100, wl: 110, wr: 2990, maxGap: 1500, bgL: 0, bgR: 3100, zmin: .72, zmax: 1.15, zk: 1950, zoff: 1350 },   // arte 2000x667 a escala 1.55 (luchadores a la medida del dojo); zoom mínimo .72 para no ver más allá del techo y el piso
   hall: { w: 3584, wl: 122, wr: 3460, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: 1.15, zk: 1950, zoff: 1350 },
-  parque_mexicano: { w: 3584, wl: 122, wr: 3460, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: 1, zk: 1950, zoff: 1350 },   // zoom máximo 100 %: los faroles quedan bajo las barras de vida
+  parque_mexicano: { w: 3584, wl: 122, wr: 3460, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: .9, zk: 1950, zoff: 1350 },   // zoom máximo 90 % (antes 100 %; 14 dic 2026, «que la cámara esté más alejada»): al acercarse los luchadores la plaza se queda a la distancia del arranque; los faroles quedan bajo las barras de vida
   factory: { w: 3584, wl: 122, wr: 3491, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: 1.15, zk: 1950, zoff: 1350 },
 };
 const STAGES = [
