@@ -315,6 +315,7 @@ function optionsMenu(idx = 1, from) {   // por secciones: SONIDO · JUEGO · CON
     { label: 'VIDEO', value: () => '', desc: 'Gráficos, sombras, anti-aliasing, V-Sync, efectos visuales y contador de FPS.', act: () => videoMenu(0, () => optionsMenu(5, from)) },
     { label: 'DIFICULTAD CPU', value: () => cpuLvName(SET.cpuLevel), adj: d => { SET.cpuLevel = clamp(SET.cpuLevel + d, 1, CPU_MAX); }, desc: 'Nivel de la computadora: 1 (fácil) a 8 (PRO, juega como un profesional).' },
     { label: 'HISTORIAL DE ENTRADAS', value: () => onoff(SET.showInputs), adj: () => { SET.showInputs = !SET.showInputs; }, desc: 'Se muestra en Entrenamiento.' },
+    { label: 'DATOS DE COMBATE', value: () => onoff(SET.showData), adj: () => { SET.showData = !SET.showData; }, desc: 'Entrenamiento: combo, escalado de daño, datos del golpe y ventaja de cuadros.' },
     { label: 'VIBRACIÓN', value: () => onoff(SET.vibration), adj: () => { SET.vibration = !SET.vibration; rumble(0, .8, .8, 200); } },
     { label: 'IDIOMA / LANGUAGE', value: () => LANGS.find(l => l.id === LANG).name, adj: d => { const i = LANGS.findIndex(l => l.id === LANG); setLang(LANGS[(i + d + LANGS.length) % LANGS.length].id); STAGE_CACHE.bash = null; delete STAGE_CACHE.bash; } },
     { label: 'CONTROLES', head: true, dis: true },
@@ -328,7 +329,7 @@ function optionsMenu(idx = 1, from) {   // por secciones: SONIDO · JUEGO · CON
   while (idx < PANEL.items.length - 1 && PANEL.items[idx].dis) idx++;
   PANEL.idx = idx; listRender(PANEL);
 }
-const ACT_NAME = { up: 'ARRIBA', down: 'ABAJO', left: 'IZQUIERDA', right: 'DERECHA', L: 'PUÑO LIGERO (LP)', M: 'PUÑO MEDIO (MP)', H: 'PUÑO FUERTE (HP)', LK: 'PATADA LIGERA (LK)', MK: 'PATADA MEDIA (MK)', HK: 'PATADA FUERTE (HK)', SP: 'ESPECIAL AUTO (SP)', SU: 'SÚPER AUTO (SU)' , SB: 'SUGAR BLOCK' };
+const ACT_NAME = { up: 'ARRIBA', down: 'ABAJO', left: 'IZQUIERDA', right: 'DERECHA', L: 'PUÑO LIGERO (LP)', M: 'PUÑO MEDIO (MP)', H: 'PUÑO FUERTE (HP)', LK: 'PATADA LIGERA (LK)', MK: 'PATADA MEDIA (MK)', HK: 'PATADA FUERTE (HK)', B: 'BRAWL (B): ESPECIAL · con L/M/H = PATADA', SP: 'ESPECIAL AUTO (SP)', SU: 'SÚPER AUTO (SU)' , SB: 'SUGAR BLOCK' };
 function remapMenu(p, idx, back) {
   const items = Object.keys(ACT_NAME).filter(a => a !== 'SP' && a !== 'SU').map(a => ({
     label: ACT_NAME[a], value: () => (SET.keys[p][a] || []).map(keyLabel).join(' / '),
@@ -1360,6 +1361,7 @@ function fightStep() {
     if (b) { const btn = ['LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'SP', 'SU'].filter((_, i) => b.p & (1 << i)).join('+'), h = FT.hist[FT.hist.length - 1];
       if (h && h.d === b.d && !btn && !h.btn) h.n++; else { FT.hist.push({ d: b.d, btn, n: 1 }); if (FT.hist.length > 30) FT.hist.shift(); } }
   }
+  if (s.training) trainTrack(s);
   if (FT.trial) trialFrame(s);
   /* BLACKOUT PLAZA. Con PLAZA_ROUND_MUSIC = true la música la manda el round, no la vida: rounds 1 y 2 con la música de la plaza; desde el FIGHT del 3, pista INSULIN
      hasta el final. Con false (14 dic 2026, pedido «vuelve a la música de antes en modo insulin») vale la regla de siempre, la de abajo. Las luces ya no miran el round 3
@@ -1468,6 +1470,7 @@ function openPause(tab) {
     else if (t === 3) items = [   // lo que se ve en pantalla
       { label: 'MEDIDOR DE FRAME DATA', value: () => onoff(SET.frameData !== false), adj: () => { SET.frameData = SET.frameData === false; }, desc: 'Muestra inicio, activos, recuperación, daño y ventaja del último golpe.' },
       { label: 'HISTORIAL DE ENTRADAS', value: () => onoff(SET.showInputs), adj: () => { SET.showInputs = !SET.showInputs; } },
+      { label: 'DATOS DE COMBATE', value: () => onoff(SET.showData), adj: () => { SET.showData = !SET.showData; } },
       { label: 'CAJAS DE COLISIÓN', value: () => onoff(T.boxes), adj: () => { T.boxes = !T.boxes; sync(); } },
       { label: 'ESCENARIO', value: () => (STAGES.find(x => x.id === G.stage) || STAGES[0]).name, adj: d => { const i = STAGES.findIndex(x => x.id === G.stage); G.stage = STAGES[(i + d + STAGES.length) % STAGES.length].id; }, desc: '←/→ elige el escenario. Cambia al salir de la pausa.' },
       sound,
@@ -1576,7 +1579,7 @@ function movesHTML() {
     }
     if (M.su2 && M.su2.type === 'clone' && M.su3 && M.su3.type === 'lotus') row('Remate KAGE BUNSHIN → CANDY LOTUS (con el clon, sin barra)', ['LP', '+', 'LK'], null);
   } else {
-    row('Agarre', ['LP', '+', 'LK'], M.grab); row('Agarre hacia atrás', ['4', '+', 'LP', '+', 'LK'], M.grab); row('Escapar de agarre', ['LP', '+', 'LK'], null);
+    row('Agarre', ['LP', '+', 'LK'], M.grab); row('Lanzador', ['MP', '+', 'HP'], M.lau); row('Agarre hacia atrás', ['4', '+', 'LP', '+', 'LK'], M.grab); row('Escapar de agarre', ['LP', '+', 'LK'], null);
     row('SUGAR PARRY (adelante justo antes del golpe)', ['6'], null); row('Avance / retroceso rápido', ['6', '6', '/', '4', '4'], null); row('Bloqueo alto / bajo', ['4', '/', '1'], null);
     row('Alpha Counter (al bloquear, 1 nivel)', auto ? ['SP'] : ['4', '1', '2', '+', 'P', '/', 'K'], M.alpha); row('Cross-up (saltar por encima)', ['9', '>', 'MK'], null);
     if (ch.run) row('Correr', ['6', '6', '>', '6'], null);
@@ -1604,9 +1607,9 @@ function mvNav(I) {   // ↑/↓ personaje · ←/→ sección
 
 /* ---------- PRUEBA DE CONTROLES (estilo SF5): lista de botones asignados + palanca y 6 botones que se encienden al usarlos.
    Con un mando de Xbox se muestra el diagrama del control. ESC / mantener ○ cierra · Q/E cambia de jugador ---------- */
-const CT_ROWS = [['L', 'Puño ligero', ['LP']], ['M', 'Puño medio', ['MP']], ['H', 'Puño fuerte', ['HP']], ['LK', 'Patada ligera', ['LK']], ['MK', 'Patada media', ['MK']], ['HK', 'Patada fuerte', ['HK']], ['GR', 'Agarre', ['LP', 'LK']], ['SB', 'Sugar Block', ['SB']], ['SP', 'Especial', ['SP']], ['SU', 'Súper', ['SU']]];
-const CT_PS = { L: '□', M: '△', H: 'R1', LK: '✕', MK: '○', HK: 'R2', GR: '□ + ✕', SB: 'L1', SP: 'L2', SU: 'L3 / R3' };
-const CT_XB = { L: 'X', M: 'Y', H: 'RB', LK: 'A', MK: 'B', HK: 'RT', GR: 'X + A', SB: 'LB', SP: 'LT', SU: 'LS / RS' };
+const CT_ROWS = [['L', 'Puño ligero', ['LP']], ['M', 'Puño medio', ['MP']], ['H', 'Puño fuerte', ['HP']], ['LK', 'Patada ligera', ['LK']], ['MK', 'Patada media', ['MK']], ['HK', 'Patada fuerte', ['HK']], ['GR', 'Agarre', ['LP', 'LK']], ['SB', 'Sugar Block', ['SB']], ['B', 'BRAWL (con L/M/H = patada)', ['B']], ['SU', 'Súper', ['SU']]];
+const CT_PS = { L: '□', M: '△', H: 'R1', LK: '✕', MK: '○', HK: 'R2', GR: '□ + ✕', SB: 'L1', B: 'L2', SP: 'L2', SU: 'L3 / R3' };
+const CT_XB = { L: 'X', M: 'Y', H: 'RB', LK: 'A', MK: 'B', HK: 'RT', GR: 'X + A', SB: 'LB', B: 'LT', SP: 'LT', SU: 'LS / RS' };
 const ctXbox = p => !!PADINFO[p].id && !PADINFO[p].ps;
 let CTS = null;
 const CT_EDIT = [['up', 'Arriba', '▲'], ['down', 'Abajo', '▼'], ['left', 'Izquierda', '◀'], ['right', 'Derecha', '▶']];
@@ -1691,8 +1694,8 @@ function ctestStep() {
   const held = a => (set[a] || []).some(k => keys[k]) || !!pd[a] || (p === 0 && !!TOUCH.held[a]);
   const H = { up: held('up'), down: held('down'), left: held('left'), right: held('right') };
   const on = { up: H.up, down: H.down, left: H.left, right: H.right, ur: H.up && H.right, ul: H.up && H.left, dr: H.down && H.right, dl: H.down && H.left };
-  for (const a of ['L', 'M', 'H', 'LK', 'MK', 'HK', 'SP', 'SU', 'SB']) on[a] = held(a);
-  on.GR = on.L && on.LK;
+  for (const a of ['L', 'M', 'H', 'LK', 'MK', 'HK', 'SP', 'SU', 'SB', 'B']) on[a] = held(a);
+  on.GR = on.L && on.LK; on.SP = on.SP || on.B;
   $$('#ctest [data-k]').forEach(e => e.classList.toggle('on', !!on[e.dataset.k]));
   const kn = $('#xbLS'); if (kn) kn.style.transform = `translate(${(H.right - H.left) * 9}px,${(H.down - H.up) * 9}px)`;
   const held2 = pads[0].back || pads[1].back; c.hold = held2 ? c.hold + 1 : 0;   // mantener ○ para cerrar
@@ -1745,13 +1748,37 @@ function showResults() {
   $('#results').classList.add('on'); lockT = 20;
 }
 
+/* ---------- Entrenamiento: datos de combate (solo presentación: lee la simulación, nunca la modifica) ----------
+   combo del rival · escalado de daño · datos del último golpe de J1 (arranque / activo / recuperación) · ventaja de cuadros
+   (cuadros que tarda el rival en poder actuar menos los que tarda J1; + = J1 sale primero). */
+const TD_FREE = ['idle', 'walk', 'run', 'crouch', 'dash', 'bdash'];
+function trainTrack(s) {
+  const a = s.p1, d = s.p2, T = FT.td || (FT.td = { mv: null, combo: null, comboT: 0, pend: null, adv: null, advT: 0, hits: 0 });
+  const free = f => f.grounded && (TD_FREE.includes(f.state) || (f.state === 'block' && (f.stun || 0) <= 0));
+  if (a.state === 'attack' && a.move && T.mvId !== a.moveId + ':' + (a.t - a.mf)) {
+    T.mvId = a.moveId + ':' + (a.t - a.mf);
+    const m = a.move; T.mv = { name: m.name || a.moveId, st: m.st, ac: m.ac, rc: m.rc, dmg: m.dmg, id: a.moveId };
+  }
+  if (a.state === 'attack' && a.didContact && !T.cont) { T.cont = true; T.pend = { aF: null, dF: null, t: s.frame }; }
+  if (a.state !== 'attack' && !(T.pend && !T.pend.aF)) T.cont = false;
+  if (T.pend) {
+    if (T.pend.aF == null && free(a)) T.pend.aF = s.frame;
+    if (T.pend.dF == null && free(d) && s.frame - T.pend.t > 2) T.pend.dF = s.frame;
+    if (T.pend.aF != null && T.pend.dF != null) { T.adv = T.pend.dF - T.pend.aF; T.advT = 240; T.pend = null; T.cont = false; }
+    else if (s.frame - T.pend.t > 400) { T.pend = null; T.cont = false; }
+  }
+  if (T.advT > 0) T.advT--;
+  if (d.comboHits > 0 && ['hit', 'air_hit', 'thrown', 'wallsplat', 'block'].includes(d.state)) { T.combo = { hits: d.comboHits, dmg: d.comboDmg || 0, scale: d.comboScale == null ? 1 : d.comboScale, juggle: d.juggle || 0 }; T.comboT = 150; }
+  else if (T.comboT > 0) T.comboT--;
+}
+
 /* ---------- Dibujo del combate ---------- */
 function controlHint() {
   const k = SET.keys, l = (p, a) => keyLabel(k[p][a][0]);
-  const kb = p => `${l(p, 'up')}${l(p, 'left')}${l(p, 'down')}${l(p, 'right')} ${tr('mover')} · ${tr('puños')} ${l(p, 'L')} ${l(p, 'M')} ${l(p, 'H')} · ${tr('patadas')} ${l(p, 'LK')} ${l(p, 'MK')} ${l(p, 'HK')}`;
+  const kb = p => `${l(p, 'up')}${l(p, 'left')}${l(p, 'down')}${l(p, 'right')} ${tr('mover')} · ${tr('puños')} ${l(p, 'L')} ${l(p, 'M')} ${l(p, 'H')} · BRAWL ${l(p, 'B')} (+ ${tr('patadas')})`;
   if (TOUCH.dev && !padHint) return '';   // teléfono sin mando: sin barra de ayuda (los botones ya están en pantalla)
-  if (padHint === 'ps') return '🎮 □ LP · △ MP · R1 HP · ✕ LK · ○ MK · R2 HK · L2 ESPECIAL · L3/R3 SÚPER · LP+LK AGARRE · OPTIONS pausa';
-  if (padHint === 'xbox') return '🎮 X LP · Y MP · RB HP · A LK · B MK · RT HK · LT ESPECIAL · LS/RS SÚPER · START pausa';
+  if (padHint === 'ps') return '🎮 □ LP · △ MP · R1 HP · ✕ LK · ○ MK · R2 HK · L2 BRAWL (+ □ △ R1 = patadas) · L3/R3 SÚPER · LP+LK AGARRE · OPTIONS pausa';
+  if (padHint === 'xbox') return '🎮 X LP · Y MP · RB HP · A LK · B MK · RT HK · LT BRAWL (+ X Y RB = patadas) · LS/RS SÚPER · START pausa';
   return tr('J1') + ': ' + kb('p1') + (G.p2.cpu || G.mode === 'online' ? '' : '   ·   ' + tr('J2') + ': ' + kb('p2')) + ' · ' + tr('ESC pausa');
 }
 /* Placa de texto moderna (cristal oscuro, filo de neón y texto limpio) para las ayudas de la pantalla de combate */

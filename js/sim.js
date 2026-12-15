@@ -29,6 +29,7 @@ const LOTUS_CLONE_K = 1.4;   // CANDY LOTUS con el clon: 40 % más de daño
 const CLONE_DELAY = 14;   // retraso del KAGE BUNSHIN respecto a Karameru
 const SC_COST = 500;   // SPECIAL CANCEL: media barra
 const SUPER_K = 1.25, SUPER_MIN_SCALE = .5, SUPER_CAP_K = 1.35;   // SÚPERS (todos los personajes): +25 % de daño, el escalado del combo nunca los baja de la mitad y pueden pasar el tope de combo
+const JUGGLE_MAX = 4, STUN_DECAY_FROM = 6;   // juggle: a partir del 5.º golpe aéreo del mismo combo el rival cae · aturdimiento en el suelo: -4 % por golpe desde el 7.º (mínimo 60 %)
 const DMG_K = .78, COMBO_CAP = 300, CAP_KARA = 310;   // daño general y máximo que quita un combo (de 1000)
 const CARRY = 1.6;   // Karameru CPU: empuja más y sigue pegada (lleva al rival a la esquina)
 const BLOCK_PUSH = 1.8, HIT_PUSH = 1.3;   // empuje al bloquear y al recibir un golpe
@@ -226,13 +227,15 @@ class Sim {
       if (this.motion(f, [[[2], [3], [6]], [[2], [6]]], 14)) return r('s1');
       if (this.motion(f, [[[2], [1], [4]], [[2], [4]]], 14)) return r('s3');
     }
-    // Especiales asistidos (solo AUTO): SP, →+SP, ↓+SP
-    if (I.pSP && f.ctrl === 'AUTO') {
-      const d = f.dir;
-      if (d === 6 || d === 9 || d === 3) return { k: 's2', s: 1, assist: 'special' };
-      if (d === 2 || d === 1) return { k: 's3', s: 1, assist: 'special' };
-      if ((d === 4 || d === 7) && f.moves.s0) return { k: 's0', s: 1, assist: 'special' };
-      return { k: 's1', s: 1, assist: 'special' };
+    /* BRAWL (B) = especial simplificado: B, →B, ↓B y ←B. En AUTO es el especial asistido de siempre; en NORMAL sale con daño completo
+       (los comandos 236 / 623 / 214 siguen valiendo igual). Va como último recurso: un comando bien hecho manda sobre él.
+       B + L/M/H es una patada (js/input.js), así que no pasa por aquí. */
+    if (I.pSP && (f.ctrl === 'AUTO' || !f.cpu)) {   // la CPU en NORMAL ya convierte su SP en un comando (cpuNormalCmd)
+      const d = f.dir, as = f.ctrl === 'AUTO' ? 'special' : 'none';
+      if (d === 6 || d === 9 || d === 3) return { k: 's2', s: 1, assist: as };
+      if (d === 2 || d === 1) return { k: 's3', s: 1, assist: as };
+      if ((d === 4 || d === 7) && f.moves.s0) return { k: 's0', s: 1, assist: as };
+      return { k: 's1', s: 1, assist: as };
     }
     return null;
   }
@@ -241,6 +244,12 @@ class Sim {
     // agarre: LP + LK a la vez (con 2 pasos de tolerancia)
     const recent = (bit, n) => { for (let i = f.buf.length - 1, c = 0; i >= 0 && c < n; i--, c++) if (f.buf[i].p & bit) return true; return false; };
     return (I.pL && recent(8, 3)) || (I.pLK && recent(1, 3));
+  }
+  /* LANZADOR (M + H a la vez, con 3 pasos de margen): golpe de pie que lanza al rival; sigue con super salto (↑) y combo aéreo */
+  readLauncher(f) {
+    const I = f.I; if (!I || !f.moves.lau) return false;
+    const recent = (bit, n) => { for (let i = f.buf.length - 1, c = 0; i >= 0 && c < n; i--, c++) if (f.buf[i].p & bit) return true; return false; };
+    return (I.pM && recent(4, 3)) || (I.pH && recent(2, 3));
   }
   readNormal(f) {
     const I = f.I; if (!I) return null;
@@ -252,7 +261,7 @@ class Sim {
   /* ---------- Empezar acciones ---------- */
   startMove(f, id, opt = {}) {
     const mv = f.moves[id]; if (!mv) return false;
-    f.pend = 0; if (!opt.chain) f.cq = []; f.airLink = false; f.cineOn = false; f.cineEndK = 0;
+    f.pend = 0; if (!opt.chain) f.cq = []; if (!f.sj) f.sjUsed = false; f.airLink = false; f.cineOn = false; f.cineEndK = 0;
     // un solo proyectil / una sola trampa propia en pantalla (regla clásica)
     const gunK = mv.proj === 'bullet' || mv.proj === 'grenade';   // pistolero: balas y granadas cuentan por separado
     const nGren = this.ents.filter(e => e.owner === f.side && e.kind === 'grenade' && !e.dead && !e.ghost).length;
@@ -306,6 +315,7 @@ class Sim {
     }
     if (f.grounded && this.readGrab(f) && this.kageLotus(f)) return true;
     if (f.grounded && this.readGrab(f)) { this.startMove(f, 'grab', { assist: 'none' }); return true; }
+    if (f.grounded && this.readLauncher(f)) { this.startMove(f, 'lau', { assist: 'none' }); return true; }
     if (!f.grounded && f.ch.airThrow && !f.airUsed && this.readGrab(f) && this.tryAirGrab(f, o)) return true;
     if (f.cpu && f.ch.ammo && f.ammo === 0 && f.grounded && this.gx(f, o) > 380 && this.startMove(f, 's4', {})) return true;   // la CPU recarga a distancia
     const n = this.readNormal(f);
@@ -400,6 +410,10 @@ class Sim {
           return;
         }
         this.phys(f);
+        if (f.grounded && f.vy >= 0 && f.gbPend && !f.gbUsed && f.hp > 0) {   // GROUND BOUNCE: rebota una sola vez por combo y sigue siendo golpeable en el aire
+          f.gbPend = false; f.gbUsed = true; f.vy = -9.5; f.vx *= .5; f.y = GROUND - 3; f.grounded = false; f.hardKd = false;
+          this.ev('land', { f: f.side, x: f.x, heavy: true }); return;
+        }
         if (f.grounded && f.vy >= 0) { f.state = 'down'; f.st = f.hardKd ? 58 : 30; f.wake = null; f.vx = 0; this.ev('land', { f: f.side, x: f.x, heavy: true }); }
         return;
       case 'wallsplat':   // pegado a la pared un momento (se le puede seguir golpeando); luego se despega y cae
@@ -425,10 +439,10 @@ class Sim {
         return;
       case 'thrown': return;                      // lo maneja el atacante
       case 'throwing': this.updThrow(f, o); return;
-      case 'land': f.clingUsed = false; if (--f.landRc <= 0) { f.state = 'idle'; face(); } this.phys(f); return;
+      case 'land': f.clingUsed = false; f.sjUsed = false; if (--f.landRc <= 0) { f.state = 'idle'; face(); } this.phys(f); return;
       case 'prejump':
         if (--f.st <= 0) {
-          f.state = 'jump'; f.vy = f.ch.jumpV * JUMP_K; f.y -= 1;
+          f.state = 'jump'; f.vy = f.ch.jumpV * JUMP_K * (f.sj ? 1.3 : 1); f.sj = false; f.y -= 1;
           const fwd = I && (f.facing === 1 ? I.right : I.left), back = I && (f.facing === 1 ? I.left : I.right);
           f.vx = (fwd ? 1 : back ? -1 : 0) * f.facing * f.ch.jumpX; f.airUsed = false; f.xJump = false; this.ev('jump', { f: f.side });
           if (fwd) {   // todo salto hacia delante recorre lo mismo que un cross-up (de pegado al rival a caer justo detrás); de cerca se ajusta para cruzar
@@ -773,6 +787,10 @@ class Sim {
   }
   _tryCancel(f, o, I) {
     const id = f.moveId;
+    /* SUPER JUMP CANCEL: tras conectar un antiaéreo (especial 'rising') o un golpe fuerte agachado, ↑ cancela en un salto alto (×1,3) para seguir en el aire */
+    if (I.up && f.grounded && ((f.move && f.move.type === 'rising') || id === 'cH' || id === 'lau') && !f.sjUsed) {
+      this.endAttack(f, 0, false); f.state = 'prejump'; f.st = 3; f.sj = true; f.sjUsed = true; f.crouch = false; f.cq = []; return;
+    }
     if (this.readGrab(f) && this.kageLotus(f)) return;   // también como remate de un combo
     // AUTO: combo automático de 5 golpes pulsando L (L, L, M, H, especial)
     if (f.ctrl === 'AUTO' && I.pL && !I.pM && !I.pH) {
@@ -801,6 +819,7 @@ class Sim {
     }
     const sp = this.readSpecial(f);
     if (sp && (SPECIAL_CANCEL[id] || sp.k === 'su')) { const a = f.autoStep ? (sp.assist === 'none' ? 'none' : 'special') : sp.assist; if (this.startMove(f, sp.k, Object.assign({}, sp, { assist: a }))) return; }
+    if (f.grounded && (CHAIN[id] || []).includes('sH') && this.readLauncher(f) && this.startMove(f, 'lau', { assist: 'none', chain: true })) return;   // serie mágica: L → M → LANZADOR
     const n = this.readNormal(f);
     if (n && (CHAIN[id] || []).includes(n)) this.startMove(f, n, { assist: f.autoStep ? 'auto' : 'none' });
   }
@@ -1121,7 +1140,7 @@ class Sim {
       this.contact(a, d, {
         dmg: base, hs: m.hs, bs: m.bs, lvl: m.lvl, push: m.push || 6, kd: m.kd && a.hitsDone >= nh, str: m.str || 'H',
         assist: a.assist, special: !!m.special, isSuper: !!m.isSuper, hitstop: m.hitstop, x: d.x - a.facing * 30, y: (hb.y1 + hb.y2) / 2, multi: nh > 1,
-        launch: m.type === 'rising', rising: m.type === 'rising', final: a.hitsDone >= nh, ex: !!a.ex, hkd: !!m.hkd,
+        launch: m.type === 'rising' || !!m.launch, rising: m.type === 'rising', final: a.hitsDone >= nh, ex: !!a.ex, hkd: !!m.hkd, gb: !!m.gb,
       });
       if (m.closeUp && a.hitsDone >= nh && d.hp > 0) { this.hitstop = Math.max(this.hitstop, 24); this.ev('cine', { x: (a.x + d.x) / 2, y: d.y - d.h * .5, t: 34 }); }   // SHORYUREPPA: el 3.er golpe, con la cámara encima
     }
@@ -1250,9 +1269,12 @@ class Sim {
     const air = !d.grounded;
     if (h.kd || air || h.launch || (h.isSuper && h.multi && a.hitsDone >= (a.move && a.move.hits || 1))) {
       d.state = 'air_hit'; d.vy = h.rising && !h.final ? Math.min(-6, a.vy - 1) : h.launch ? -13 : -9; d.y = Math.min(d.y, GROUND - 2); d.vx = dir * (h.launch ? 3 : 5); d.juggle++;
+      d.gbPend = !!h.gb && !d.gbUsed;   // REBOTE DE SUELO: al caer rebota una vez por combo
+      if (d.juggle > JUGGLE_MAX && !h.isSuper) { d.vy = Math.max(d.vy, 3); d.vx = dir * 2; }   // LÍMITE DE JUGGLE: ya no sube más, cae
       if (a.phantom > 0) { d.vy = Math.min(d.vy, -12); d.vx = dir * 3; }   // PHANTOM ARRAY: más altura para hacer juggle
     } else {
-      d.state = 'hit'; d.stun = h.hs + (counter || punish ? 30 : 0); d.vx = dir * h.push * (counter || punish ? .6 : HIT_PUSH); d.crouch = false;   // SUGAR COUNTER: aturdido el tiempo justo para entrar con dash
+      d.state = 'hit'; d.stun = h.hs + (counter || punish ? 30 : 0);
+      if (d.comboHits > STUN_DECAY_FROM) d.stun = Math.max(8, Math.round(d.stun * Math.max(.6, 1 - .04 * (d.comboHits - STUN_DECAY_FROM))));   // el aturdimiento se acorta con cada golpe del combo d.vx = dir * h.push * (counter || punish ? .6 : HIT_PUSH); d.crouch = false;   // SUGAR COUNTER: aturdido el tiempo justo para entrar con dash
       // PUSHBACK EN HIT: desde el 3.er golpe del combo el rival sale más empujado (y el atacante retrocede un poco)
       if (d.comboHits >= 3 && !h.fromProj) {
         const k = Math.min(1.8, 1 + .2 * (d.comboHits - 2));
@@ -1299,8 +1321,9 @@ class Sim {
   damage(a, d, base, h) {
     if (d.state === 'dizzy') { d.stunV = 0; d.noStun = true; }
     const wasStun = ['hit', 'air_hit', 'thrown', 'wallsplat'].includes(d.state) && d.comboHits > 0;
-    d.comboHits = wasStun ? d.comboHits + 1 : 1; if (!wasStun) d.comboDmg = 0;
+    d.comboHits = wasStun ? d.comboHits + 1 : 1; if (!wasStun) { d.comboDmg = 0; d.juggle = 0; d.gbUsed = false; d.gbPend = false; }
     let scale = Math.max(h.isSuper ? SUPER_MIN_SCALE : .2, 1 - .12 * (d.comboHits - 1));
+    d.comboScale = scale;   // solo para el panel de entrenamiento
     if (h.isSuper && h.multi) { if (a.hitsDone === 1) a.superScale = scale; scale = a.superScale; }
     const assistF = ASSIST[h.assist || 'none'] || 1;                    // una sola categoría de asistencia por impacto
     const rageK = (a.hp > 0 && a.hp <= RAGE_HP ? RAGE_DMG : 1) * (a.id === 'kara' ? KARA_ATK : 1);   // MODO INSULIN del atacante

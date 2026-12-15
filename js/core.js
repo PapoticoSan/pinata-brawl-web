@@ -35,13 +35,13 @@ addEventListener('resize', fit); if (window.visualViewport) visualViewport.addEv
 /* ---------- Ajustes (se guardan en este navegador) ---------- */
 const DEFAULT_KEYS = {   // 6 botones estilo Street Fighter: puños (LP MP HP) y patadas (LK MK HK) + ayudas AUTO (SP, SU)
   p1: { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
-        L: ['KeyY'], M: ['KeyU'], H: ['KeyI'], LK: ['KeyH'], MK: ['KeyJ'], HK: ['KeyK'], SP: ['KeyO'], SU: ['KeyP'], SB: ['KeyG'] },
+        L: ['KeyY'], M: ['KeyU'], H: ['KeyI'], LK: ['KeyH'], MK: ['KeyJ'], HK: ['KeyK'], SP: ['KeyL'], SU: ['KeyP'], SB: ['KeyG'], B: ['KeyO'] },   // B = BRAWL (4.º botón: L M H B = Y U I O)
   p2: { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
-        L: ['Numpad4'], M: ['Numpad5'], H: ['Numpad6'], LK: ['Numpad1'], MK: ['Numpad2'], HK: ['Numpad3'], SP: ['Numpad7'], SU: ['Numpad8'], SB: ['Numpad0'] },
+        L: ['Numpad4'], M: ['Numpad5'], H: ['Numpad6'], LK: ['Numpad1'], MK: ['Numpad2'], HK: ['Numpad3'], SP: ['Numpad7'], SU: ['Numpad8'], SB: ['Numpad0'], B: ['Numpad9'] },
 };
 const DEFAULT_SETTINGS = {
   musicVol: 0.6, sfxVol: 0.8, voiceDuck: 0.4, announcer: true, vibration: true, gfx: 'hd',
-  reduceFlash: false, reduceMotion: false, showInputs: true,
+  reduceFlash: false, reduceMotion: false, showInputs: true, showData: true,
   // video: sombras (full = con la forma del personaje · simple = mancha bajo los pies · off), anti-aliasing (suavizado de sprites),
   // V-Sync (sincronía con el monitor), contador de FPS y calidad de efectos (high / low)
   shadows: 'full', aa: true, aaSmooth: true, vsync: true, showFps: false, fxq: 'high',
@@ -64,6 +64,7 @@ function loadSettings() {
       SET.keys = Object.assign(JSON.parse(JSON.stringify(DEFAULT_KEYS)), s.keys || {});
       { const k = SET.keys.p1 || {}; if ((k.L || [])[0] === 'KeyU' && (k.LK || [])[0] === 'KeyJ' && (k.SP || [])[0] === 'KeyY') SET.keys.p1 = JSON.parse(JSON.stringify(DEFAULT_KEYS.p1)); }
       for (const p of ['p1', 'p2']) if (SET.keys[p] && !SET.keys[p].SB) SET.keys[p].SB = DEFAULT_KEYS[p].SB.slice();
+      for (const p of ['p1', 'p2']) if (SET.keys[p] && !SET.keys[p].B) { SET.keys[p].B = DEFAULT_KEYS[p].B.slice(); if ((SET.keys[p].SP || [])[0] === SET.keys[p].B[0]) SET.keys[p].SP = DEFAULT_KEYS[p].SP.slice(); }   // BRAWL: tecla nueva; si la O (o el 9 del teclado numérico) la usaba el ESPECIAL AUTO, ese pasa a su tecla nueva
       SET.ctrl = Object.assign({ p1: 'NORMAL', p2: 'NORMAL' }, s.ctrlNormal ? s.ctrl : {});
       if (!s.aaSmooth) SET.aa = true;   // una sola vez: activa el suavizado en ajustes guardados antes
     } else if (window.AndroidPad || (navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 600)) {

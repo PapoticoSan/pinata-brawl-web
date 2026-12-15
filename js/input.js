@@ -43,7 +43,7 @@ let anyInputPressed = false, pointerJust = false;
 /* ---------- Mandos ----------
    Distribución estilo PlayStation:  □ LP · △ MP · R1 HP · ✕ LK · ○ MK · R2 HK · L1 SUGAR BLOCK · L2 especial · L3/R3 súper
    Menús: ✕ elegir · ○ volver · OPTIONS pausa · CREATE/SHARE reinicio en entrenamiento */
-const ACTS = ['up', 'down', 'left', 'right', 'L', 'M', 'H', 'LK', 'MK', 'HK', 'SP', 'SU', 'SB'];
+const ACTS = ['up', 'down', 'left', 'right', 'L', 'M', 'H', 'LK', 'MK', 'HK', 'SP', 'SU', 'SB', 'B'];
 let pads = [{}, {}], padsPrev = [{}, {}];
 const PADINFO = [{ ps: false, id: '' }, { ps: false, id: '' }];
 let padHint = null, padBlocked = false, padEverSeen = false, padNote = null;
@@ -107,7 +107,7 @@ function pollPads() {
     const dz = .45;
     pads[idx] = {
       up: du || ax[1] < -dz, down: dd || ax[1] > dz, left: dl || ax[0] < -dz, right: dr || ax[0] > dz,
-      L: square, M: tri, H: r1, LK: cross, MK: circle, HK: r2, SP: l2, SU: b(10) || b(11), SB: l1,   // L1/LB = SUGAR BLOCK · L2/LT especial · L3/R3 súper
+      L: square, M: tri, H: r1, LK: cross, MK: circle, HK: r2, SP: false, B: l2, SU: b(10) || b(11), SB: l1,   // L1/LB = SUGAR BLOCK · L2/LT especial · L3/R3 súper
       ok: cross, back: circle, start: options, select: share, tabL: l1, tabR: r1,
       any: cross || circle || square || tri || options || r1 || r2 || l1 || l2 || share,
     };
@@ -174,6 +174,7 @@ function setupTouch() {
 
 /* Elección de lado (VERSUS LOCAL): DEVMAP[lado] = { keys: 'p1'|'p2' } o { pad: 0|1 } · null = reparto normal */
 let DEVMAP = null;
+const BSTATE = [null, null], BRAWL_TOL = 3;   // BRAWL_TOL: pasos (a 60 por segundo) de margen para B + L/M/H a la vez
 function rawFightInput(pi, alsoOther) {
   const dv = DEVMAP && DEVMAP[pi];
   const sets = DEVMAP ? (dv && dv.keys ? [SET.keys[dv.keys]] : []) : [SET.keys[pi === 0 ? 'p1' : 'p2']];
@@ -186,9 +187,23 @@ function rawFightInput(pi, alsoOther) {
     if (!DEVMAP && alsoOther && pads[1][a]) return true;
     return false;
   };
+  /* BRAWL (B), cuarto botón: L M H B.
+     · B solo = ESPECIAL (el bit SP de siempre). Espera BRAWL_TOL pasos por si le sigue un L/M/H.
+     · B + L/M/H (B primero o a la vez, con BRAWL_TOL pasos de margen) = PATADA ligera / media / fuerte (LK/MK/HK).
+     Las teclas de patada directas siguen valiendo como atajos opcionales. Todo se resuelve aquí, antes de codificar el número del paso:
+     la simulación, la red y las repeticiones siguen viendo los mismos 9 botones. */
+  const bs = BSTATE[pi] || (BSTATE[pi] = { age: 0, chord: false }), bHeld = held('B'), ov = {};
+  if (bHeld) {
+    bs.age++;
+    const l = held('L'), m = held('M'), h = held('H');
+    if (l || m || h) bs.chord = true;
+    if (bs.chord) { ov.L = ov.M = ov.H = false; ov.LK = held('LK') || l; ov.MK = held('MK') || m; ov.HK = held('HK') || h; }
+    else if (bs.age > BRAWL_TOL) ov.SP = true;
+  } else { bs.age = 0; bs.chord = false; }
+  const hv = b => b in ov ? ov[b] : held(b);
   let bits = 0;
   if (held('up')) bits |= 1; if (held('down')) bits |= 2; if (held('left')) bits |= 4; if (held('right')) bits |= 8;
-  BTN.forEach((b, i) => { if (held(b)) bits |= 1 << (4 + i); });
+  BTN.forEach((b, i) => { if (hv(b)) bits |= 1 << (4 + i); });
   // recién pulsado = mantenido ahora y no en el paso anterior
   const heldMask = (bits >> 4) & 511, newMask = heldMask & ~prevHeld[pi];
   prevHeld[pi] = heldMask;

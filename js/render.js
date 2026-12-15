@@ -692,6 +692,7 @@ function buildAnims(id) {
     for (const sd of ['L', 'R']) { const m = sides[sd]; if (!made.has(m)) made.set(m, buildClip(id, nm, m)); o[sd] = made.get(m); }
     if (o.L && o.R) A[nm] = o;
   }
+  if (A.cH && !A.lau) A.lau = A.cH;   // el LANZADOR (M + H) usa la animación del gancho
   if (Object.keys(A).length) SPR[id].A = A;
 }
 function animAlt(cv) { let r = ALT_A.get(cv); if (!r) { r = mkCanvas(cv.width, cv.height); const x = r.getContext('2d'); try { x.filter = 'hue-rotate(160deg) saturate(1.2)'; } catch (e) {} x.drawImage(cv, 0, 0); ALT_A.set(cv, r); } return r; }
@@ -1320,12 +1321,12 @@ function drawRageAura(f, sim, front) {
   }
   // confeti de papel de china delante del cuerpo: rectangulitos que suben girando
   main.save();
-  const N = low ? 8 : 22, cyc = 54;
+  const N = low ? 11 : 32, cyc = 54;   // confeti: más piezas
   for (let i = 0; i < N; i++) {
     const k = t + i * 29, u = (k % cyc) / cyc, seed = Math.floor(k / cyc) * 13 + i;
     const r1 = frac(Math.sin(seed * 12.9898) * 43758.5453), r2 = frac(Math.sin(seed * 78.233) * 12345.678);
-    const x = f.x + (r1 - .5) * f.h * .6 + Math.sin(u * 7 + i) * 12, y = f.y - f.h * (.1 + r2 * .5) - u * f.h * .55;
-    const a = Math.min(1, u * 6) * (1 - u), w = 7 + 5 * r2, h = 4 + 3 * r1, sp = Math.cos(u * 9 + i);
+    const x = f.x + (r1 - .5) * f.h * .6 + Math.sin(u * 7 + i) * 12, y = f.y - f.h * (.1 + r2 * .5) - u * f.h * .7;
+    const a = Math.min(1, u * 6) * (1 - u), w = 9 + 6 * r2, h = 5 + 4 * r1, sp = Math.cos(u * 9 + i);
     main.globalAlpha = a; main.fillStyle = PINATA_COLS[(i + seed) % 6];
     main.setTransform(T); main.translate(x, y); main.rotate(u * 6 + i); main.scale(1, sp);
     main.fillRect(-w / 2, -h / 2, w, h);
@@ -1345,13 +1346,14 @@ function drawFighter0(f, sim) {
   const P = pose(f), w = f.h * S.w / S.h;
   if (SHADOW_PASS) { drawFighterBodyOnly(f, sim, S, P); return; }
   drawShadow(f, sim, w);
-  drawRageAura(f, sim, false);   // modo rage: llamas detrás del cuerpo
+  if (!(typeof insulinTrail === 'function' && insulinTrail(f, sim))) drawRageAura(f, sim, false);   // modo rage: rastro de copias (js/estelas.js) o, sin él, llamas detrás del cuerpo
   if (f.ch.scarf) drawScarf(f, P, w);
   const AXP = f.ch.animTrail ? animPick(f, sim) : null;   // PULIDO: con hojas propias, la estela y los brillos usan el mismo cuadro que se ve (antes: el cuerpo de pie detrás del golpe)
   if (f.trail || (f.state === 'dash' && !S.run)) for (let i = 1; i <= 3; i++) { if (AXP) { ctx.save(); ctx.translate(-f.vx * i * 2.2, 0); drawAnimPick(f, AXP, .08 * (4 - i), true); ctx.restore(); } else drawBody(f, f.x - f.vx * i * 2.2, f.y, P, S.white, .08 * (4 - i)); }
   if (f.state === 'dazed') { ctx.save(); ctx.globalAlpha = .4 + .25 * Math.sin(f.t * .3); ctx.shadowColor = '#ff3fc0'; ctx.shadowBlur = 40; if (AXP) drawAnimPick(f, AXP, 1); else drawBody(f, f.x, f.y, P, S.norm, 1); ctx.restore(); }
   if (f.inv > 0 && f.state === 'attack') { ctx.save(); ctx.shadowColor = '#fff'; ctx.shadowBlur = 24; if (AXP) drawAnimPick(f, AXP, 1); else drawBody(f, f.x, f.y, P, f.alt ? S.alt : S.norm, 1); ctx.restore(); }
-  drawWhirl(f, false);   // remolino de katana: mitad trasera
+  const SLX = typeof slashFx === 'function' && slashFx(f, sim, false);   // tajos del autor sobre los golpes de espada (js/estelas.js)
+  if (!SLX) drawWhirl(f, false);   // remolino de katana: mitad trasera
   const AN = animPick(f, sim), cf = !AN && S.crouch ? crouchFrame(f, sim) : -1;
   if (AN) drawAnimPick(f, AN);   // hojas del sistema oficial de animación
   else if (cf >= 0) drawSheetFrame(f, S, 'crouch', 0, 0, 1, null, false, cf);
@@ -1374,7 +1376,7 @@ function drawFighter0(f, sim) {
       if (AN) drawAnimPick(f, AN, ga, 'blue'); else drawBody(f, f.x, f.y, P, blueOf(S.white), ga);
       ctx.restore();
     } }
-  drawWhirl(f, true);    // remolino de katana: mitad delantera
+  if (!(SLX && slashFx(f, sim, true))) drawWhirl(f, true);    // remolino de katana: mitad delantera
   drawRageAura(f, sim, true);    // modo rage: brasas delante
   if (f.state === 'dazed') for (let i = 0; i < 4; i++) { const a = f.t * .09 + i * Math.PI / 2, sp = HIT_CANDY[(i * 11 + 3) % (HIT_CANDY.length || 1)]; if (sp) { ctx.save(); ctx.translate(f.x + Math.cos(a) * 60, f.y - f.h - 10 + Math.sin(a) * 14); ctx.rotate(a); ctx.drawImage(sp, -sp.width * .4, -sp.height * .4, sp.width * .8, sp.height * .8); ctx.restore(); } }
   // (estela de golpe y halo de bloqueo dibujados por código eliminados: solo quedan los efectos de tus hojas)
@@ -2158,6 +2160,7 @@ function drawSuperBar(f, side, tick) {
     const gr = ctx.createLinearGradient(0, R.y0, 0, R.y1); gr.addColorStop(0, '#b43cff'); gr.addColorStop(1, '#8400ee');
     ctx.fillStyle = gr; vbPath(ctx, SE.tip); ctx.fill();
   }
+  if (typeof barRainbow === 'function') barRainbow(f, tick);   // MODO INSULIN: barra arcoíris (js/estelas.js)
   ctx.restore();
   if (f.ch.ammo) {   // balas del revólver sobre la barra de súper, en colores de cumpleaños
     ctx.save(); if (side === 2) { ctx.translate(1280, 0); ctx.scale(-1, 1); }
@@ -2332,20 +2335,25 @@ function drawDemonCut(S) {
   strokeText(S.name, 640, 668, 62, '#fff3a0', '#3a0a60', 10, 'center'); strokeText('CANDY SUPER', 640, 700, 22, '#ff6bf0', '#1a0630', 5, 'center', 'Bangers');
   ctx.restore();
 }
-/* Personajes cuyo súper usa el retrato de la selección (face: hacia dónde mira la imagen) */
-const SUPER_SEL = { yogetta: { img: 'y_big_sel', face: 1 } };
+/* El súper usa el retrato de la selección (mismo arte, mismo skin) mirando al rival: devuelve { img, flip } o null si no hay */
+function superArt(f, left) {
+  const F = SEL_FRAME[frameKey(f.id, f.alt ? 1 : 0)]; if (!F || !F.img) return null;
+  const want = left ? 1 : -1;   // el jugador de la izquierda mira a la derecha
+  if (F.imgR && IMG[F.imgR] && IMG[F.imgR].width) return { img: want === 1 ? IMG[F.imgR] : IMG[F.img], flip: false };   // versiones ya volteadas (el kanji no se espeja)
+  return { img: IMG[F.img], flip: f.ch.bigFace !== want };
+}
 function drawSuperCut() {
   const S = superCut; if (!S) return; if (S.demon) return drawDemonCut(S); const t = S.t, f = S.f, sim = FT && FT.sim;
   const other = sim ? (f === sim.p1 ? sim.p2 : sim.p1) : null, left = other ? f.x < other.x : f.side === 1;
   ctx.save(); ctx.fillStyle = `rgba(10,0,25,${Math.min(.6, t * .06)})`; ctx.fillRect(0, 0, 1280, 720);
-  const P = SUPER_SEL[f.id], img = IMG[P ? P.img : f.ch.cut], out = t > 36 ? Math.min(1, (t - 36) / 10) : 0;
+  const P = superArt(f, left), img = P ? P.img : IMG[f.ch.cut], out = t > 36 ? Math.min(1, (t - 36) / 10) : 0;
   const ease = 1 - Math.pow(1 - Math.min(1, t / 9), 3);
   if (P && img && img.width) {   // retrato de la selección: entra desde su lado, apoyado abajo y mirando al rival
-    const w = 660, h = w * img.height / img.width, y = 720 - h;
+    const h = 660, w = h * img.width / img.height, y = 720 - h;
     let x = left ? -w + ease * (w + 10) + t * .8 : 1280 - ease * (w + 10) - t * .8;
     if (out) x += (left ? -1 : 1) * out * 500;
     ctx.globalAlpha = 1 - out;
-    ctx.save(); if (P.face !== (left ? 1 : -1)) { ctx.translate(x + w / 2, 0); ctx.scale(-1, 1); ctx.translate(-(x + w / 2), 0); }
+    ctx.save(); if (P.flip) { ctx.translate(x + w / 2, 0); ctx.scale(-1, 1); ctx.translate(-(x + w / 2), 0); }
     ctx.drawImage(img, x, y, w, h); ctx.restore();
   } else if (img && img.width) {
     const w = 1060, h = w * img.height / img.width, y = 360 - h / 2;
@@ -2389,6 +2397,7 @@ function menuNum(t, x, y, size, align = 'center', fill = '#fff', sw = .22) {
   ctx.shadowColor = 'rgba(180,200,255,.55)'; ctx.shadowBlur = size * .25; ctx.fillStyle = fill; ctx.fillText(t, x, y); ctx.restore();
 }
 function drawTrainingOverlay(sim, hist1) {
+  if (SET.showData !== false) drawTrainData();
   // historial de J1 (mantiene los últimos cambios)
   if (SET.showInputs) {
     // estilo SF6: cuadros que duró · dirección · botones, con línea fina entre filas y sin fondo
@@ -2402,6 +2411,50 @@ function drawTrainingOverlay(sim, hist1) {
     });
     ctx.restore();
   }
+}
+/* Panel de DATOS DE COMBATE del entrenamiento (lado derecho, bajo la barra de vida): lo calcula trainTrack en js/main.js */
+function drawTrainData() {
+  const T = FT && FT.td; if (!T) return;
+  const x = 1262, y0 = 214, L = (t, y, col, sz = 17) => strokeText(t, x, y, sz, col || '#fff', '#1a0630', 3, 'right', 'Bangers');
+  ctx.save(); ctx.globalAlpha = .96;
+  L('COMBO', y0, '#ffd21a');
+  const c = T.comboT > 0 ? T.combo : null;
+  if (c) { menuNum(c.hits + ' HITS', x, y0 + 32, 32, 'right', c.hits >= 5 ? '#ff7a2a' : '#fff'); L('DAÑO ' + Math.round(c.dmg), y0 + 62); L('ESCALADO ' + Math.round(c.scale * 100) + ' %', y0 + 84, c.scale < .5 ? '#ff6a6a' : '#8be22a'); if (c.juggle > 0) L('JUGGLE ' + c.juggle + ' / ' + (typeof JUGGLE_MAX === 'number' ? JUGGLE_MAX : 4), y0 + 106, c.juggle > (typeof JUGGLE_MAX === 'number' ? JUGGLE_MAX : 4) ? '#ff6a6a' : '#d9c6ff'); }
+  else L('—', y0 + 28, '#b9a6d8');
+  const fd = SET.frameData !== false, y1 = y0 + 140;
+  if (fd) L('ÚLTIMO GOLPE', y1, '#ffd21a');
+  if (!fd) { /* medidor de frame data apagado */ } else if (T.mv) { L(String(T.mv.name).slice(0, 26), y1 + 24, '#fff', 15); L('ARRANQUE ' + (T.mv.st || '—') + ' · ACTIVO ' + (T.mv.ac || '—') + ' · RECUP. ' + (T.mv.rc || '—'), y1 + 46, '#d9c6ff', 14); if (T.mv.dmg) L('DAÑO BASE ' + (Array.isArray(T.mv.dmg) ? T.mv.dmg.join('/') : T.mv.dmg), y1 + 66, '#d9c6ff', 14); }
+  else if (fd) L('—', y1 + 24, '#b9a6d8');
+  const y2 = y1 + 96;
+  if (fd) L('VENTAJA', y2, '#ffd21a');
+  if (!fd) { /* sin ventaja */ } else if (T.adv != null && T.advT > 0) L((T.adv > 0 ? '+' : '') + T.adv + ' CUADROS', y2 + 28, T.adv > 0 ? '#8be22a' : T.adv < 0 ? '#ff6a6a' : '#fff', 22); else if (fd) L('—', y2 + 24, '#b9a6d8');
+  // DEPURADOR DE MOTIONS: se enciende cada comando cuya secuencia está dentro de su ventana de reconocimiento (las mismas que usa la simulación)
+  if (FT.sim) {
+    const f = FT.sim.p1, S = FT.sim, y3 = y2 + 66, MO = [['236', [[[2], [3], [6]], [[2], [6]]], 14], ['214', [[[2], [1], [4]], [[2], [4]]], 14], ['623', [[[6], [2, 1], [3]]], 16], ['63214', [[[6], [1, 2, 3], [4]]], 22], ['22', [[[2], [4, 5, 6, 7, 8, 9], [2]]], 16], ['236236', [[[2], [3, 6], [2], [3, 6]]], 34]];
+    L('MOTIONS  ' + (f.dir || 5), y3, '#ffd21a');
+    MO.forEach(([n, seq, win], i) => {
+      let on = false; try { on = S.motion(f, seq, win); } catch (e) {}
+      const cx = x - (i % 3) * 66, cy = y3 + 26 + Math.floor(i / 3) * 26;
+      ctx.fillStyle = on ? 'rgba(139,226,42,.85)' : 'rgba(20,8,40,.55)'; ctx.strokeStyle = on ? '#e8ffb0' : 'rgba(255,255,255,.3)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - 62, cy - 11, 62, 22, 6) : ctx.rect(cx - 62, cy - 11, 62, 22); ctx.fill(); ctx.stroke();
+      strokeText(n, cx - 31, cy, 14, on ? '#1a0630' : '#d9c6ff', on ? '#e8ffb0' : '#1a0630', on ? 1 : 3, 'center', 'Bangers');
+    });
+  }
+  // VENTANA DE CANCELACIÓN del golpe de J1: arranque (azul) · activo (rojo) · recuperación (gris) · verde = desde el impacto hasta que se cierra la ventana (activo + 18 cuadros)
+  const A = FT.sim && FT.sim.p1;
+  if (A && A.state === 'attack' && A.move && fd) {
+    const m = A.move, st = m.st || 0, ac = m.ac || 1, rc = m.rc || 0, tot = st + ac + rc, W = 360, X0 = 460, Y = 240, u = W / Math.max(tot, 24);
+    ctx.globalAlpha = .95;
+    ctx.fillStyle = '#3a8cff'; ctx.fillRect(X0, Y, st * u, 14);
+    ctx.fillStyle = '#ff3a4a'; ctx.fillRect(X0 + st * u, Y, ac * u, 14);
+    ctx.fillStyle = '#8a7aa8'; ctx.fillRect(X0 + (st + ac) * u, Y, rc * u, 14);
+    if (!m.special && !m.isSuper && m.type !== 'grab') {
+      const c1 = Math.min(tot, st + ac + 18) * u; ctx.strokeStyle = A.didContact ? '#8be22a' : 'rgba(139,226,42,.45)'; ctx.lineWidth = 3; ctx.strokeRect(X0 + st * u, Y - 4, Math.max(2, c1 - st * u), 22);
+    }
+    ctx.fillStyle = '#fff'; ctx.fillRect(X0 + Math.min(tot, A.mf) * u - 1.5, Y - 7, 3, 28);
+    strokeText((A.moveId || '') + ' · ' + st + ' / ' + ac + ' / ' + rc + (A.didContact ? ' · CANCELABLE' : ''), X0 + W / 2, Y - 14, 13, A.didContact ? '#8be22a' : '#d9c6ff', '#1a0630', 3, 'center', 'Bangers');
+  }
+  ctx.restore();
 }
 function drawBoxes(sim, cam) {
   ctx.save(); ctx.translate(-cam, 0); ctx.lineWidth = 2;

@@ -295,8 +295,8 @@ function polishTick(s) {
     if (PULIDO.avance && f.ch.animTrail && f.state === 'attack' && f.mf === 2 && !low) { const L = lungeState(f, s); if (Math.abs(L.tgt) >= 70) dust(f.x - f.facing * 26); }   // polvo en el arranque de un paso largo
     if (PULIDO.golpes && (f.state === 'air_hit' || f.state === 'ko') && f.y < GROUND - 8 && f.vx * f.vx + f.vy * f.vy > 30 && T % (low ? 4 : 2) === 0)
       FX.push({ k: 'steam', x: f.x + (Math.random() - .5) * 26, y: f.y - f.h * .45 + (Math.random() - .5) * 30, vx: -f.vx * .08, vy: -.3, r: 9 + Math.random() * 8, life: 16, max: 16 });
-    if (PULIDO.insulin && !low && typeof rageOn === 'function' && rageOn(f) && T % 9 === (f.side * 4) % 9)
-      boltAt(f.x + (Math.random() - .5) * f.h * .5, f.y - f.h * (.15 + Math.random() * .75), 26 + Math.random() * 46, Math.random() * 7, .7, 5, T % 18 < 9 ? '#ff3fa4' : '#ffd21a');
+    if (PULIDO.insulin && !low && typeof rageOn === 'function' && rageOn(f) && T % 5 === (f.side * 2) % 5)   // un rayo cada 5 cuadros (antes cada 9), más largo y grueso
+      boltAt(f.x + (Math.random() - .5) * f.h * .6, f.y - f.h * (.1 + Math.random() * .85), 36 + Math.random() * 56, Math.random() * 7, 1, 6, T % 18 < 9 ? '#ff3fa4' : '#ffd21a');
     if (SKID && SKID.side === f.side && !low && !s.hitstop && f.blowT > 0 && f.grounded && Math.abs(f.blowV) > 5 && T % 3 === 0) dust(f.x - Math.sign(f.blowV) * 30);   // polvo que dejan los pies al deslizarse tras el empuje de la esquina
   }
   if (SKID && T > SKID.end) SKID = null;

@@ -52,7 +52,7 @@ const SPECIALS = {
   },
   yogetta: {
     s1: { name: 'CANDY DASH', type: 'rush', st: 6, ac: 10, rc: 10, dmg: 70, hs: 17, bs: 14, vx: [12, 14, 16], rx: [10, 115], ry: [.35, .8], lvl: 'mid' },
-    s2: { name: 'SUGAR KICK', type: 'jumpslam', st: 10, ac: 30, rc: 12, dmg: 90, hs: 20, bs: 12, vy: [-11, -12, -13], vx: [5, 6, 7], rx: [0, 110], ry: [.0, .55], lvl: 'high' },
+    s2: { name: 'SUGAR KICK', gb: true, kd: true, type: 'jumpslam', st: 10, ac: 30, rc: 12, dmg: 90, hs: 20, bs: 12, vy: [-11, -12, -13], vx: [5, 6, 7], rx: [0, 110], ry: [.0, .55], lvl: 'high' },
     s3: { name: 'LOLLIPOP SPIN', type: 'spin', st: 7, ac: 24, rc: 18, dmg: 112, hits: 4, hs: 14, bs: 8, vx: [4, 5, 6], rx: [-30, 120], ry: [.2, .8], lvl: 'mid' },
     su: { name: 'SUGAR STORM', type: 'rush', st: 4, ac: 36, rc: 24, dmg: 300, hits: 6, hs: 24, bs: 6, vx: [16, 16, 16], rx: [0, 140], ry: [.15, .85], lvl: 'mid', isSuper: true, inv: [1, 10] },
   },
@@ -68,7 +68,7 @@ const SPECIALS = {
     s1k: { name: 'MINT FOXFIRE', type: 'proj', st: 11, rc: 26, dmg: 70, hs: 17, bs: 10, speed: [7, 9, 11], proj: 'ball', lvl: 'mid' },
     s2: { name: 'TORNADO CLAW', type: 'rising', st: 3, ac: 16, rc: 26, dmg: [110, 130, 150], hits: 4, hs: 26, bs: 10, inv: [1, 8], vy: [-15, -16, -18], vx: 2, rx: [-30, 115], ry: [.1, 1.2], kd: true, lvl: 'mid' },
     s2k: { name: 'VALIANT LEAP', type: 'rising', st: 5, ac: 12, rc: 24, dmg: [100, 115, 130], hs: 28, bs: 10, inv: [1, 5], vy: [-12, -13, -14], vx: 6, rx: [10, 130], ry: [.4, 1.25], kd: true, lvl: 'mid' },
-    s3: { name: 'DRILL CLAW', type: 'rush', st: 7, ac: 14, rc: 22, dmg: 100, hits: 2, hs: 18, bs: 10, vx: [12, 14, 16], rx: [0, 120], ry: [.25, .85], kd: true, lvl: 'mid' },
+    s3: { name: 'DRILL CLAW', gb: true, type: 'rush', st: 7, ac: 14, rc: 22, dmg: 100, hits: 2, hs: 18, bs: 10, vx: [12, 14, 16], rx: [0, 120], ry: [.25, .85], kd: true, lvl: 'mid' },
     s3k: { name: 'MOON MASK DIVE', type: 'jumpslam', st: 8, ac: 30, rc: 18, dmg: 115, hs: 22, bs: 14, vy: [-12, -13, -14], vx: [5, 6, 7], rx: [0, 125], ry: [.3, .95], lvl: 'high' },
     s4: { name: 'DISC GUIDANCE', type: 'cmdgrab', st: 9, ac: 4, rc: 30, dmg: [140, 160, 180], range: [130, 145, 160], lvl: 'grab' },
   },
@@ -77,12 +77,12 @@ const SPECIALS = {
     s1k: { name: 'CROC BITE', type: 'cmdgrab', two: true, bite: true, st: 8, ac: 4, rc: 30, dmg: [190, 215, 240], range: [140, 160, 180], lvl: 'grab' },   // agarra y le da 2 mordidas antes de lanzarlo (↓↘→ + K)
     s3k: { name: 'GATOR SNAP', type: 'rush', bite: true, st: 7, ac: 16, rc: 22, dmg: [150, 170, 190], hits: 3, hs: 14, bs: 8, vx: [8, 9, 10], rx: [0, 130], ry: [.2, .9], kd: true, lvl: 'mid' },   // embiste y muerde 3 veces (↓↙← + K)
     s2: { name: 'FLYING KNEE', type: 'rising', st: 4, ac: 10, rc: 26, dmg: [110, 130, 150], hs: 30, bs: 10, inv: [1, 6], vy: [-12, -13, -14], vx: 5, rx: [0, 100], ry: [.3, 1.05], kd: true, lvl: 'mid' },
-    s3: { name: 'SUPERMAN PUNCH', type: 'jumpslam', st: 9, ac: 30, rc: 18, dmg: 120, hs: 24, bs: 14, vy: [-9, -10, -11], vx: [8, 9, 10], rx: [0, 130], ry: [.4, .9], lvl: 'high' },
+    s3: { name: 'SUPERMAN PUNCH', gb: true, kd: true, type: 'jumpslam', st: 9, ac: 30, rc: 18, dmg: 120, hs: 24, bs: 14, vy: [-9, -10, -11], vx: [8, 9, 10], rx: [0, 130], ry: [.4, .9], lvl: 'high' },
     su: { name: 'WALL CRUSHER', type: 'cmdgrab', ram: true, st: 4, ac: 4, rc: 36, dmg: 400, range: [1800, 1800, 1800], lvl: 'grab', isSuper: true, inv: [1, 6] },   // alcance de toda la pantalla
   },
   pig: {   // Jabaru: grappler (Zangief / Hugo). → ↓ ← + P = PIÑATA DRIVER
     s0: { name: 'PIÑATA DRIVER', type: 'cmdgrab', cg: true, st: 6, ac: 3, rc: 34, dmg: [200, 230, 260], range: [150, 160, 172], lvl: 'grab' },
-    s1: { name: 'BELT TACKLE', type: 'rush', st: 10, ac: 18, rc: 24, dmg: 110, hs: 22, bs: 12, vx: [10, 12, 14], rx: [0, 140], ry: [.2, .95], kd: true, lvl: 'mid' },
+    s1: { name: 'BELT TACKLE', gb: true, type: 'rush', st: 10, ac: 18, rc: 24, dmg: 110, hs: 22, bs: 12, vx: [10, 12, 14], rx: [0, 140], ry: [.2, .95], kd: true, lvl: 'mid' },
     s2: { name: 'HOG SPLASH', type: 'jumpslam', st: 8, ac: 30, rc: 20, dmg: 130, hs: 24, bs: 14, vy: [-11, -12, -13], vx: [6, 7, 8], rx: [-40, 150], ry: [0, .8], lvl: 'high' },
     s3: { name: 'PORK LARIAT', type: 'rush', st: 6, ac: 30, rc: 22, dmg: 120, hits: 3, hs: 16, bs: 8, vx: [3, 4, 5], rx: [-120, 170], ry: [.4, .95], inv: [1, 6], lvl: 'mid' },
     su: { name: 'FINAL FIESTA DRIVER', type: 'cmdgrab', cg: true, st: 2, ac: 4, rc: 40, dmg: 350, range: [175, 175, 175], lvl: 'grab', isSuper: true, inv: [1, 6] },
@@ -285,8 +285,10 @@ function buildMoves(ch, sa = 0) {
   for (const k in sp) out[k] = Object.assign({ id: k, special: !sp[k].isSuper }, sp[k]);
   // DIVE KICK (Karameru): en el aire, ↓ + patada media: cae en picada en diagonal hasta el suelo (golpe alto)
   if (ch.diveKick) out.jdive = { id: 'jdive', name: ch.diveKick, st: 5, ac: 70, rc: 3, dmg: Math.round(75 * ch.atk), rx: [0, 130], ry: [-.05, .4], hs: 17, bs: 10, push: 6,
-    lvl: 'high', str: 'M', hitstop: 8, air: true, kick: true, dive: [10, 14], landRc: 10 };
+    lvl: 'high', str: 'M', hitstop: 8, air: true, kick: true, dive: [10, 14], landRc: 10, gb: true, kd: true };   // la picada rebota al rival en el suelo
   const art = (SUPER_ARTS[ch.id] || [])[sa];
+  // LANZADOR (todos, M + H): usa el gancho del luchador; lo manda por los aires para super salto y combo aéreo
+  out.lau = Object.assign({}, out.cH, { id: 'lau', name: 'LANZADOR', crouch: false, st: 11, ac: 4, rc: 26, dmg: Math.round(70 * ch.atk), hs: 24, bs: 8, push: 4, str: 'M', hitstop: 10, launch: true, ry: [.35, 1.05], lvl: 'mid' });
   // ALPHA COUNTER (todos): al bloquear, ←↙↓ + golpe; gasta 1 nivel
   out.alpha = { id: 'alpha', name: 'ALPHA COUNTER', st: 3, ac: 5, rc: 20, dmg: 60, rx: [10, 155], ry: [.15, .95], hs: 22, bs: 14, push: 12, kd: true, lvl: 'mid', str: 'H', hitstop: 12, inv: [1, 14], special: true };
   // los 3 súpers están disponibles en combate, cada uno con su comando
