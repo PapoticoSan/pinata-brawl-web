@@ -128,6 +128,64 @@ if (KARA_ARTE) {
   Object.assign(CHARS.kara, { body: 'ka_bodyL', bodyL: 'ka_bodyL', bodyR: 'ka_bodyR', animTrail: true, swordSheet: true });   // animTrail: la estela y los brillos usan el cuadro que se ve
 }
 
+/* KARAMERU V2 (14 dic 2026). Pedido: «no me gusta el modelo y los movimientos que tiene, quiero rehacer a Karameru» y «conserva el menú y todo
+   lo que esté antes del versus screen, analiza este blender y añade este modelo para que sea movible». Es el modelo Karameru_V2.blend del autor,
+   con el aspecto de su video de pelea (papel, luz y tinta), sobre un esqueleto propio y movido con los mismos movimientos del juego.
+   Hojas assets/anim/kv_<clip>L|R.webp y cuerpo por lado assets/kv_bodyL|R.png (E:\Karameru_GGST: scripts/s72_v2_esqueleto.py arma el esqueleto,
+   s73_hojas_v2.py saca las hojas, s30_webp.py prefijo=kv las pasa a WebP y s75_juego_v2.py escribe este bloque). La hoja L trae el kanji 菓 ya
+   volteado: al espejarla se lee bien. Solo cambia lo que se ve en la pelea: golpes, tiempos y cajas siguen iguales.
+   El menú principal y la selección siguen con el Karameru de antes: su idle queda como idleSel y idleSelURL (js/render.js) lo usa a él;
+   CHARS.kara.body sigue siendo ka_bodyL (lo que muestra el menú si el idle aún no está listo) y solo bodyL/bodyR (la pelea) pasan a V2.
+   KARA_V2 = false vuelve a las hojas ka_* de arriba. Copia de este archivo antes del cambio: respaldos/antes_v2/anims.js */
+const KARA_V2 = true;
+if (KARA_ARTE && KARA_V2) {
+  const T = {   // clip: [cuadros, ancho, alto, ancla x, ancla y] de cada celda (renders/web_v2/kv_anims.json; 277 px por metro)
+    idle: [15, 360, 498, 168, 495], crouchIn: [3, 370, 507, 168, 495], crouchIdle: [6, 370, 402, 168, 390], crouchOut: [3, 373, 481, 168, 468],
+    block: [1, 397, 465, 168, 461], crouchBlock: [1, 370, 402, 168, 390], jumpN: [12, 363, 502, 168, 496], sL: [10, 427, 499, 168, 496],
+    sM: [10, 370, 498, 168, 495], sH: [10, 501, 515, 272, 511], cL: [10, 410, 403, 168, 391], cM: [10, 370, 402, 168, 390],
+    cH: [10, 544, 617, 315, 604], jL: [10, 385, 483, 155, 494], jM: [10, 345, 483, 155, 494], jH: [12, 429, 552, 223, 563],
+    sLK: [10, 448, 503, 168, 500], sMK: [10, 456, 509, 168, 506], sHK: [10, 432, 627, 170, 619], cLK: [10, 460, 411, 170, 398],
+    cMK: [10, 395, 412, 177, 392], cHK: [10, 465, 406, 173, 393], jLK: [10, 404, 485, 155, 496], jMK: [10, 444, 489, 157, 497],
+    jHK: [10, 424, 533, 193, 526], jdive: [10, 368, 495, 155, 497], t1: [10, 420, 498, 168, 495], t2: [10, 425, 500, 168, 495],
+    t3: [10, 431, 500, 174, 495], s2: [10, 378, 638, 188, 629], s3: [10, 471, 508, 168, 495], su: [10, 596, 502, 200, 495],
+    hitHi: [5, 399, 494, 210, 491], hitLo: [5, 377, 488, 188, 480], hitCr: [4, 368, 410, 179, 398], launch: [7, 533, 440, 279, 486],
+    knock: [6, 523, 356, 277, 355], rise: [6, 548, 449, 277, 436], ko: [4, 515, 374, 277, 355], dizzy: [8, 377, 485, 168, 482],
+    wall: [3, 287, 517, 141, 539], walk: [12, 427, 498, 203, 494], run: [8, 423, 496, 222, 481], dash: [4, 420, 465, 193, 472],
+    bdash: [5, 358, 507, 168, 504], win: [8, 358, 562, 168, 559], idleB1: [15, 360, 498, 168, 495], idleB2: [15, 360, 498, 168, 495],
+    crouchIdleB1: [6, 370, 402, 168, 390], crouchIdleB2: [6, 370, 402, 168, 390], walkB1: [12, 427, 498, 203, 494], walkB2: [12, 427, 498, 203, 494],
+  };
+  const clip = (nm, extra) => {
+    const [n, fw, fh, ax, ay] = T[nm];
+    const o = sd => { const img = 'kv_' + nm + sd; SRC[img] = 'assets/anim/' + img + '.webp'; return Object.assign({ img, n, cols: Math.min(n, 5), fw, fh, ax, ay, figH: 492, face: 1 }, extra); };
+    return { L: o('L'), R: o('R') };
+  };
+  const ANTES = ANIMS.kara, A = {}, HIT = { hit: [0, 3, 5] };   // mismos clips y tiempos que las hojas ka_*
+  A.idle = clip('idle', { len: 60 });
+  A.crouchIn = clip('crouchIn'); A.crouchIdle = clip('crouchIdle', { len: 60 }); A.crouchOut = clip('crouchOut');
+  A.block = clip('block'); A.crouchBlock = clip('crouchBlock');
+  A.jumpN = A.jumpF = A.jumpB = clip('jumpN');
+  for (const id of ['sL', 'sM', 'sH', 'cL', 'cM', 'cH', 'jL', 'jM', 'sLK', 'sMK', 'sHK', 'cLK', 'cMK', 'cHK', 'jLK', 'jMK', 'jHK', 'jdive', 't1', 't2', 't3', 's2', 's3', 'su']) A[id] = clip(id, HIT);
+  A.jH = clip('jH', { hit: [0, 3, 9] });
+  A.s1 = A.sL; A.alpha = A.t2; A.t5 = A.t3;
+  A.s4 = clip('block', { hit: [0, 1, 1] });
+  for (const id of ['hitHi', 'hitLo', 'hitCr', 'launch', 'knock', 'rise', 'ko', 'dizzy', 'wall', 'walk', 'run', 'dash', 'bdash', 'win']) A[id] = clip(id);
+  for (const b of ['B1', 'B2']) { A['idle' + b] = clip('idle' + b, { len: 60 }); A['crouchIdle' + b] = clip('crouchIdle' + b, { len: 60 }); A['walk' + b] = clip('walk' + b); }
+  A.idleSel = ANTES.idle;   // menú y selección: el idle del Karameru de antes (hojas ka_idle)
+  ANIMS.kara = A;
+  SRC.kv_bodyL = 'assets/kv_bodyL.png'; SRC.kv_bodyR = 'assets/kv_bodyR.png';
+  Object.assign(CHARS.kara, { bodyL: 'kv_bodyL', bodyR: 'kv_bodyR' });   // la pelea usa el cuerpo de cada lado; body (ka_bodyL) queda para el menú
+  const conIdleSel = () => {   // idleSelURL arma la imagen del menú y de la selección con el primer cuadro de A.idle: aquí ve el idle de antes
+    if (typeof idleSelURL !== 'function' || idleSelURL.idleSel) return;
+    const f0 = idleSelURL;
+    idleSelURL = Object.assign(function (id, face) {
+      const P = typeof SPR !== 'undefined' && SPR[id] && SPR[id].A; if (!P || !P.idleSel) return f0(id, face);
+      const v2 = P.idle; P.idle = P.idleSel; try { return f0(id, face); } finally { P.idle = v2; }
+    }, { idleSel: true });
+  };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', conIdleSel); else conIdleSel();   // después de cargar js/render.js
+}
+/* KARA_V2-FIN */
+
 /* RAGING DRAGON de Llamato: espalda, kanji de fondo y calavera con 9 cuadros de brillo */
 SRC.d_back = 'assets/anim/d_back3.png'; SRC.d_kanji = 'assets/anim/d_kanji.png'; SRC.d_skull = 'assets/anim/d_skull.png';
 for (const id in ANIMS) for (const nm in ANIMS[id]) {   // registra las hojas para que se carguen con el resto
