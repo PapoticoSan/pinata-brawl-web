@@ -61,8 +61,8 @@ const ANIM_FEEL = {
    Cada clip tiene su hoja por lado (L y R): la hoja L trae el kanji 菓 ya volteado para que al espejarla se lea bien.
    Los estados sin hoja (caminar, correr, recibir golpes, agarres, clones…) usan la pose del juego sobre el cuerpo nuevo.
    KARA_3D = false vuelve al modelo anterior (assets/k_body*.png). Copia de este archivo antes del cambio: respaldos/anims_antes_karameru3d.js */
-const KARA_3D = false;   // 1 ene 2027: pedido del autor, Karameru vuelve al modelo 2D de siempre (assets/k_body*.png); true = hojas kz_*
-const KARA_ARTE = false;   // ilustración nueva sobre el modelo (bloque de más abajo); false = vuelve a estas hojas kz_*
+const KARA_3D = true;
+const KARA_ARTE = true;   // ilustración nueva sobre el modelo (bloque de más abajo); false = vuelve a estas hojas kz_*
 if (KARA_3D && !KARA_ARTE) {
   const base = { fw: 600, fh: 480, ax: 248, ay: 442, figH: 281, face: 1 };
   const clip = (nm, n, extra) => { const o = sd => Object.assign({ img: 'kz_' + nm + sd, n, cols: Math.min(n, 5) }, base, extra); return { L: o('L'), R: o('R') }; };
