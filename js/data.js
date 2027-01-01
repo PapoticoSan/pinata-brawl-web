@@ -58,7 +58,7 @@ const SPECIALS = {
   },
   kara: {
     s1: { name: 'CANDY SHURIKEN', type: 'proj', burst: 3, st: 9, rc: 28, dmg: 30, hs: 16, bs: 10, speed: [9, 14, 20], proj: 'shuriken', w: 58, h: 58, lvl: 'mid', airOk: true },   // también en el aire: sale hacia abajo en diagonal
-    s2: { name: 'KATANA RISING', type: 'rising', st: 4, ac: 12, rc: 24, dmg: [95, 115, 135], hits: 2, hs: 28, bs: 10, inv: [1, 6], vy: [-13, -14, -16], vx: 4, rx: [-10, 140], ry: [.1, 1.15], kd: true, lvl: 'mid' },
+    s2: { name: 'KATANA RISING', type: 'rising', st: 4, ac: 12, rc: 24, dmg: [95, 115, 135], hits: 2, hs: 28, bs: 10, inv: [1, 6], vy: [-13, -14, -16], vx: 6, rx: [-10, 210], ry: [.1, 1.15], kd: true, lvl: 'mid' },
     s3: { name: 'SHADOW STEP', type: 'rush', st: 7, ac: 12, rc: 16, dmg: 95, hs: 20, bs: 12, vx: [13, 15, 17], rx: [10, 170], ry: [.3, .8], lvl: 'mid' },
     s4: { name: 'KAWARIMI', type: 'counter', st: 2, ac: 24, rc: 18, dmg: 0, lvl: 'mid' },
     su0: { name: 'KAGE BUNSHIN', type: 'clone', st: 8, ac: 2, rc: 24, dmg: 160, hits: 5, hs: 22, bs: 6, lvl: 'mid', isSuper: true, inv: [1, 10] },
@@ -104,7 +104,7 @@ const SPECIALS = {
 /* ---------- Luchadores (GDD §8). Nombres del juego + arquetipo del GDD ---------- */
 const CHARS = {
   llama: {
-    id: 'llama', name: 'LLAMATO', arche: 'Estándar', archeGdd: 'Standard', diff: 'Baja', body: 'l_body4', big: 'l_big2', icon: 'l_iconM', cut: 'l_cut',
+    id: 'llama', name: 'LLAMATO', arche: 'Estándar', archeGdd: 'Standard', diff: 'Baja', body: 'l_body', big: 'l_big2', icon: 'l_iconM', cut: 'l_cut',
     bodyFace: -1, bigFace: -1, iconFace: 1, h: 400, speed: 4.4, back: 3.4, jumpV: -21.5, jumpX: 4.8, dash: 10, atk: 1, def: 1,
     col: '#b46bff', col2: '#ffd21a', candy: 'gum', playable: true, normals: {},
     autoSu: { fwd: 'su', back: 'su2', down: 'su3', up: 'su4' },   // AUTO: SÚPER = Shoryureppa · atrás = Tatsumaki · ↓ = nivel 2 · ↑ = nivel 4
@@ -325,7 +325,7 @@ const SUPER_ARTS = {
   ],
   kara: [
     { name: 'GIANT SHURIKEN', stocks: 1, desc: 'Lanza un shuriken de caramelo gigante que golpea varias veces al atravesar al rival. También en el aire (baja en diagonal). 1 nivel.', move: { airOk: true, type: 'proj', st: 10, rc: 28, dmg: 250, hits: 5, hs: 18, bs: 8, speed: [4.5, 6, 8], proj: 'shuriken', w: 190, h: 190, lvl: 'mid', isSuper: true, inv: [1, 10] } },
-    { name: 'KAGE BUNSHIN', stocks: 2, desc: 'Invoca un clon marioneta detrás del rival durante 6 segundos: repite cada golpe que haga Karameru y se queda siempre pegado a la espalda del rival. El clon es una pared: no puede retroceder ni saltar hacia atrás. 2 niveles.', move: { cost: 2000, type: 'clone', st: 8, ac: 2, rc: 24, dmg: 320, hits: 20, dur: 360, hs: 16, bs: 8, lvl: 'mid', isSuper: true, inv: [1, 10] } },
+    { name: 'KAGE BUNSHIN', stocks: 2, desc: 'Manda por delante un clon marioneta que pelea solo durante 6 segundos: camina hacia el rival, lanza shurikens y usa los mismos golpes y especiales de Karameru (menos los súper). 2 niveles.', move: { cost: 2000, type: 'clone', st: 8, ac: 2, rc: 24, dmg: 320, hits: 20, dur: 360, hs: 16, bs: 8, lvl: 'mid', isSuper: true, inv: [1, 10] } },
     { name: 'CANDY LOTUS', stocks: 3, desc: 'Corre hacia el rival, lo sube por los aires y lo estampa girando contra el suelo. Con el clon activo lo agarran los dos y quita 40 % más. 3 niveles.', move: { cost: 3000, type: 'lotus', st: 6, ac: 22, rc: 30, dmg: 340, lvl: 'mid', isSuper: true, inv: [1, 10] } },
   ],
   kat: [
@@ -363,6 +363,7 @@ const STAGE_GEO = {
   llamadojo: { w: 3100, wl: 110, wr: 2990, maxGap: 1500, bgL: 0, bgR: 3100, zmin: .72, zmax: 1.15, zk: 1950, zoff: 1350 },   // arte 2000x667 a escala 1.55 (luchadores a la medida del dojo); zoom mínimo .72 para no ver más allá del techo y el piso
   hall: { w: 3584, wl: 122, wr: 3460, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: 1.15, zk: 1950, zoff: 1350 },
   parque_mexicano: { w: 3584, wl: 122, wr: 3460, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: .9, zk: 1950, zoff: 1350 },   // zoom máximo 90 % (antes 100 %; 14 dic 2026, «que la cámara esté más alejada»): al acercarse los luchadores la plaza se queda a la distancia del arranque; los faroles quedan bajo las barras de vida
+  cerezo: { w: 3584, wl: 122, wr: 3460, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: 1.0, zk: 1950, zoff: 1350 },
   factory: { w: 3584, wl: 122, wr: 3491, maxGap: 1700, bgL: -337, bgR: 3921, zmin: .65, zmax: 1.15, zk: 1950, zoff: 1350 },
 };
 const STAGES = [
@@ -372,6 +373,7 @@ const STAGES = [
   { id: 'llamadojo', name: 'LLAMA DOJO', desc: 'El dojo de Llamato: tatami, katanas, papel picado y piñatas.', music: 'llamadojo' },
   { id: 'hall', name: 'CANDY HALL', desc: 'Salón de fiesta con pastel gigante, globos y guirnaldas de luces.', music: 'fight' },
   { id: 'parque_mexicano', name: 'BLACKOUT PLAZA', desc: 'Parque mexicano de noche: en MODO INSULIN se va la luz.', music: 'plaza' },
+  { id: 'cerezo', name: 'CHERRY LOOKOUT', desc: 'Mirador de madera entre cerezos, faroles y pagodas bajo una luna enorme.', music: 'fight' },
 ];
 
 /* ---------- Tutorial (GDD §11 y plan 08) ---------- */
